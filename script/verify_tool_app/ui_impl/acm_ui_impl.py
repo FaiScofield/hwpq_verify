@@ -7,6 +7,8 @@ from dataclasses import dataclass
 import json
 import logging
 import os
+import subprocess
+import tempfile
 import time
 
 import numpy as np
@@ -70,6 +72,17 @@ try:
     from ...script.utils import clamp
 except ImportError:
     from script.utils import clamp
+
+
+def _resolve_exe_path(path: str) -> str:
+    """Resolve a relative exe path against the project root; '' stays ''."""
+    if not path:
+        return ""
+    if os.path.isabs(path):
+        return path
+    root = os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.dirname(os.path.abspath(__file__)))))
+    return os.path.join(root, path)
 
 try:
     from ..config_actions import (
@@ -219,7 +232,7 @@ class SingleCurveChartWidget(QWidget):
         self.h_cycle_closure = bool(enabled)
 
     def set_value_range(self, value_min: int, value_max: int) -> None:
-        """Replace the plotted raw value range (e.g. Lite uses +/-63 for H)."""
+        """Replace the plotted raw value range (e.g. HW_VOP_CLUSTER uses +/-127)."""
         if value_min >= value_max:
             return
         if self.value_range == (value_min, value_max):
@@ -663,11 +676,11 @@ class AcmUiController:
     _SUPPORTED_CLIP_TYPES: tuple[str, ...] = ("easy_clip", "radial_clip", "luma_clip")
     _ALGO_KEYS: tuple[str, ...] = ("VOP_VP_ACM", "SW_ACM", "EVIDEO_ACM", "SW_ACM_VARIANT", "HW_RK_LITE")
     _ALGO_DISPLAY_TEXTS: tuple[str, ...] = (
-        "HW_VOP (9,13,65,17)",
+        "HW_VOP_VP (9,13,65,17)",
         "SW_RK (9,13,65,65)",
         "SW_Sonnoc (9,13,65,65)",
         "SW_Variant (custom)",
-        "ACM_LITE_HSV",
+        "HW_VOP_CLUSTER (9, 8, 12+21=33, 17, HSV)",
     )
     _HW_ALGO_KEY = "VOP_VP_ACM"
     _LITE_ALGO_KEY = "HW_RK_LITE"
@@ -760,6 +773,10 @@ class AcmUiController:
         self._frozen_pixel_y: int | None = None
         self._colorspace_user_override = False
         self._suppress_colorspace_signal = False
+        # CModel EXE 模式（cbox_useExe）：勾选后图像由 acm_demo 处理。
+        self._use_exe = False
+        self._exe_path = ""
+        self._exe_work_dir = tempfile.gettempdir()
 
         # --- ACM algorithm instances ---
         from script.acm.acm_impls import (
@@ -832,7 +849,8 @@ class AcmUiController:
         if hasattr(self.ui, "radioButton_colorspace_hsv"):
             self.ui.radioButton_colorspace_hsv.setToolTip(
                 "HSV mode binds isLut4Rgb=1 (RGB/HSV LUT path); loading a config "
-                "with isLut4Rgb reflects back to this selection. HW_VOP is YUV-only."
+                "with isLut4Rgb reflects back to this selection. "
+                "HW_VOP_VP is YUV-only."
             )
         self._sync_clip_type_ui_state()
         self._on_acm_colorspace_changed()
@@ -929,12 +947,20 @@ class AcmUiController:
             lambda v: ui.spinBox_max_delta_s.setValue(v / 100.0))
         ui.spinBox_max_delta_s.valueChanged.connect(
             lambda v: ui.slider_max_delta_s.setValue(int(v * 100 + 0.5)))
-        self._connect_slider_spin(ui.slider_max_delta_h, ui.spinBox_max_delta_h)
+        # max_delta_h: slider runs in 0.5 deg units, the spin box in degrees
+        # (HW_VOP_CLUSTER needs the 0.5 deg granularity).
+        ui.slider_max_delta_h.valueChanged.connect(
+            lambda v: ui.spinBox_max_delta_h.setValue(v * 0.5))
+        ui.spinBox_max_delta_h.valueChanged.connect(
+            lambda v: ui.slider_max_delta_h.setValue(int(v * 2 + 0.5)))
         ui.slider_max_delta_y.valueChanged.connect(self._schedule_auto_run)
         ui.slider_max_delta_s.valueChanged.connect(self._schedule_auto_run)
         ui.slider_max_delta_h.valueChanged.connect(self._schedule_auto_run)
         ui.radioButton_colorspace_yhs.toggled.connect(self._on_acm_colorspace_changed)
         ui.radioButton_colorspace_hsv.toggled.connect(self._on_acm_colorspace_changed)
+        ui.cbox_useExe.toggled.connect(self._on_use_exe_toggled)
+        ui.btn_browseExe.clicked.connect(self._on_browse_exe)
+        ui.btn_openDir.clicked.connect(self._on_open_exe_dir)
         self.delta_chart_y.dataChanged.connect(
             lambda changed_index, values: self._on_delta_chart_changed("y", changed_index, values)
         )
@@ -1010,6 +1036,7 @@ class AcmUiController:
                 # last samples mirror each other for every algorithm.
                 chart.set_h_cycle_closure(True)
         self._sync_hue_axis_layout()
+        self._sync_delta_chart_axes()
         self._sync_offset_controls()
 
     # ------------------------------------------------------------------ #
@@ -1390,12 +1417,12 @@ class AcmUiController:
 
     def _sync_clip_type_ui_state(self) -> None:
         """Enable clip-type controls only for algorithms that actually consume them."""
-        is_supported = self.current_algo != self._HW_ALGO_KEY
+        is_supported = self.current_algo not in (self._HW_ALGO_KEY, self._LITE_ALGO_KEY)
         tooltip = ""
         if not is_supported:
             tooltip = (
-                "clip_type is only supported by software ACM paths; HW_VOP "
-                "ignores this setting."
+                "clip_type is only supported by software ACM paths; HW_VOP_VP / "
+                "HW_VOP_CLUSTER clip the YUV->RGB conversion per channel."
             )
         self.ui.comboBox_clip_type.setEnabled(is_supported)
         self.ui.comboBox_clip_type.setToolTip(tooltip)
@@ -1630,15 +1657,18 @@ class AcmUiController:
         # Replace the default→current resample result with a direct
         # old→new resize to avoid the default-length bottleneck.
         if old_len_h > 0 and old_len_h != new_len_h:
+            y_lo, y_hi = acm.DELTA_Y_CLAMP
+            s_lo, s_hi = acm.DELTA_S_CLAMP
+            h_lo, h_hi = acm.DELTA_H_CLAMP
             acm.lut_delta_ybyh = np.clip(
                 bicubic_resize_array_1d(saved_y, new_len_h),
-                ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX).astype(np.int16)
+                y_lo, y_hi).astype(np.int16)
             acm.lut_delta_sbyh = np.clip(
                 bicubic_resize_array_1d(saved_s, new_len_h),
-                ACM_DELTA_S_MIN, ACM_DELTA_S_MAX).astype(np.int16)
+                s_lo, s_hi).astype(np.int16)
             acm.lut_delta_hbyh = np.clip(
                 bicubic_resize_array_1d(saved_h, new_len_h),
-                ACM_DELTA_H_MIN, ACM_DELTA_H_MAX).astype(np.int16)
+                h_lo, h_hi).astype(np.int16)
 
         self._reload_gain_tables_from_acm()
 
@@ -2043,12 +2073,21 @@ class AcmUiController:
         smoothed = np.polyval(coeffs, x)
         return np.rint(smoothed).astype(values.dtype)
 
-    @staticmethod
-    def _delta_clip_range(curve_key: str) -> tuple[int, int]:
-        """Return the valid (low, high) clip range for a delta curve."""
+    def _delta_clip_range(self, curve_key: str) -> tuple[int, int]:
+        """Return the valid (low, high) clip range for a delta curve.
+
+        The range follows the active algorithm's raw code domain — legacy
+        tables clamp H to +/-64 (7-bit) and Y/S to +/-255, while
+        HW_VOP_CLUSTER uses S8 (+/-127) for all three channels. The chart's
+        adjustable span therefore always covers the full raw range; only the
+        normalisation (physical unit per raw) differs between algorithms.
+        """
+        acm = self._get_current_acm()
         if curve_key == "h":
-            return ACM_DELTA_H_MIN, ACM_DELTA_H_MAX
-        return ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX  # "y" and "s" share the same range
+            return acm.DELTA_H_CLAMP
+        if curve_key == "s":
+            return acm.DELTA_S_CLAMP
+        return acm.DELTA_Y_CLAMP  # "y"
 
     def _smooth_delta_curve(self, curve_key: str) -> None:
         """Apply the comboBox-selected smoothing/fitting to a delta curve.
@@ -2202,9 +2241,14 @@ class AcmUiController:
         return self._get_default_lut_lengths(algo_name)
 
     def _resize_delta_arrays_for_len_h(
-        self, len_h: int
+        self, len_h: int, dst_acm: object | None = None,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-        """Resize cached delta arrays to a target ``len_h`` for algorithm switches."""
+        """Resize cached delta arrays to a target ``len_h`` for algorithm switches.
+
+        ``dst_acm`` supplies the target algorithm's raw clamp ranges (the
+        switch happens before ``current_algo`` changes); defaults to the
+        module-wide legacy ranges.
+        """
         if self.full_delta_ybyh is None:
             return None
 
@@ -2217,21 +2261,25 @@ class AcmUiController:
 
         from script.acm.acm_impl_base import bicubic_resize_array_1d
 
+        dst = dst_acm if dst_acm is not None else self._get_current_acm()
+        y_lo, y_hi = dst.DELTA_Y_CLAMP
+        s_lo, s_hi = dst.DELTA_S_CLAMP
+        h_lo, h_hi = dst.DELTA_H_CLAMP
         return (
             np.clip(
                 bicubic_resize_array_1d(self.full_delta_ybyh, len_h),
-                ACM_DELTA_Y_MIN,
-                ACM_DELTA_Y_MAX,
+                y_lo,
+                y_hi,
             ).astype(np.int16),
             np.clip(
                 bicubic_resize_array_1d(self.full_delta_sbyh, len_h),
-                ACM_DELTA_S_MIN,
-                ACM_DELTA_S_MAX,
+                s_lo,
+                s_hi,
             ).astype(np.int16),
             np.clip(
                 bicubic_resize_array_1d(self.full_delta_hbyh, len_h),
-                ACM_DELTA_H_MIN,
-                ACM_DELTA_H_MAX,
+                h_lo,
+                h_hi,
             ).astype(np.int16),
         )
 
@@ -2257,21 +2305,24 @@ class AcmUiController:
     def _on_reset_max_delta(self) -> None:
         """Reset max delta controls to the active algorithm defaults."""
         is_lite = self._is_lite_algo()
-        # Lite normalises with RAW_RANGE / delta_range, so the controls mirror
-        # the default physical ranges (H 63 deg, Y 0.124, S 1.0).
-        default_y = 0.124 if is_lite else 0.25
+        # HW_VOP_CLUSTER normalises with RAW_RANGE / delta_range, so the
+        # controls mirror the default physical ranges (H 63.5 deg, Y 0.1241,
+        # S 1.0); 1 raw = 0.5 deg (H), 1/1023 (Y), 1/127 (S).
+        default_y = 0.1241 if is_lite else 0.25
         default_s = 1.0 if is_lite else 0.25
         slider_y = 12 if is_lite else 25
         slider_s = 100 if is_lite else 25
-        default_h = 63 if is_lite else 64
+        default_h = 63.5 if is_lite else 64
         self._set_slider_spin_value(
             self.ui.slider_max_delta_y, self.ui.spinBox_max_delta_y, slider_y)
         self.ui.spinBox_max_delta_y.setValue(default_y)
         self._set_slider_spin_value(
             self.ui.slider_max_delta_s, self.ui.spinBox_max_delta_s, slider_s)
         self.ui.spinBox_max_delta_s.setValue(default_s)
-        self._set_slider_spin_value(
-            self.ui.slider_max_delta_h, self.ui.spinBox_max_delta_h, default_h)
+        # max_delta_h: slider runs in 0.5 deg units, the spin box in degrees.
+        self._set_spinbox_value(
+            self.ui.slider_max_delta_h, int(default_h * 2 + 0.5))
+        self._set_spinbox_value(self.ui.spinBox_max_delta_h, default_h)
         self._apply_delta_range_to_acm()
         self._schedule_auto_run()
 
@@ -2440,29 +2491,34 @@ class AcmUiController:
         dy = self.ui.spinBox_max_delta_y.value()
         ds = self.ui.spinBox_max_delta_s.value()
         dh = self.ui.spinBox_max_delta_h.value()
-        self._get_current_acm().delta_range = (float(dy), float(ds), int(dh))
+        self._get_current_acm().delta_range = (float(dy), float(ds), float(dh))
         self._sync_delta_chart_axes()
 
     def _sync_delta_chart_axes(self) -> None:
         """Scale delta-chart Y labels to the active max-delta setting.
 
         The curves are still plotted in raw LUT units; only the tick labels
-        are converted. ACM_LITE normalises with ``RAW_RANGE / delta_range``,
-        so its H label scale is ``delta_range / RAW_RANGE`` while Y/S stay in
-        raw code units.
+        are converted. HW_VOP_CLUSTER tables are S8 (+/-127), so its Y axis
+        spans +/-127 raw codes mapped to physical units (1/1023 for Y, 1/127
+        for the multiplicative S gain, 0.5 deg per raw for H).
         """
         if self._is_lite_algo():
             acm = self._get_current_acm()
             dr = acm.delta_range
-            h_range = int(round(getattr(acm, "DELTA_H_RAW_RANGE", 63.0)))
-            self.delta_chart_y.set_axis_scale(1.0, 0)
-            self.delta_chart_s.set_axis_scale(1.0, 0)
+            y_range = int(round(getattr(acm, "DELTA_Y_RAW_RANGE", 127.0)))
+            s_range = int(round(getattr(acm, "DELTA_S_RAW_RANGE", 127.0)))
+            h_range = int(round(getattr(acm, "DELTA_H_RAW_RANGE", 127.0)))
+            self.delta_chart_y.set_value_range(-y_range, y_range)
+            self.delta_chart_y.set_axis_scale(float(dr[0]) / y_range, 3)
+            self.delta_chart_s.set_value_range(-s_range, s_range)
+            self.delta_chart_s.set_axis_scale(float(dr[1]) / s_range, 2)
             self.delta_chart_h.set_value_range(-h_range, h_range)
-            self.delta_chart_h.set_axis_scale(
-                float(dr[2]) / float(h_range), 0)
+            self.delta_chart_h.set_axis_scale(float(dr[2]) / h_range, 1)
             return
         dr = self._get_current_acm().delta_range
+        self.delta_chart_y.set_value_range(ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX)
         self.delta_chart_y.set_axis_scale(1.0, 0)
+        self.delta_chart_s.set_value_range(ACM_DELTA_S_MIN, ACM_DELTA_S_MAX)
         self.delta_chart_s.set_axis_scale(1.0, 0)
         self.delta_chart_h.set_value_range(ACM_DELTA_H_MIN, ACM_DELTA_H_MAX)
         self.delta_chart_h.set_axis_scale(
@@ -2554,6 +2610,10 @@ class AcmUiController:
         try:
             if not self._is_acm_enabled():
                 return True, src_frame
+            # exe 模式的临时文件放在宿主输出目录（不可用时回退系统临时目录）
+            out_dir = io_info.get("output_dir") if isinstance(io_info, dict) else None
+            if out_dir:
+                self._exe_work_dir = out_dir
             self._update_acm_gains()
             self._update_acm_offsets()
             self._update_ignore_gain_luts()
@@ -2616,10 +2676,14 @@ class AcmUiController:
         if work_wh is not None and (work_wh[0] < src_w or work_wh[1] < src_h):
             work_frame = self._downsample_frame(frame, work_wh[0], work_wh[1])
 
+        # exe 模式：把 CModel exe 包装成 acm_runner 注入处理域管线
+        runner = self._exe_runner_rgb if self._is_hsv_colorspace() else self._exe_runner_yuv
+        acm_runner = runner if self._use_exe else None
+
         if self._is_hsv_colorspace():
-            out_frame, preview_frame, readout = self._process_frame_hsv(work_frame)
+            out_frame, preview_frame, readout = self._process_frame_hsv(work_frame, acm_runner=acm_runner)
         else:
-            out_frame, preview_frame, readout = self._process_frame_yhs(work_frame)
+            out_frame, preview_frame, readout = self._process_frame_yhs(work_frame, acm_runner=acm_runner)
 
         if work_frame is not frame:
             out_frame = self._upsample_frame(out_frame, src_h, src_w)
@@ -2664,7 +2728,7 @@ class AcmUiController:
         )
 
     def _process_frame_yhs(
-        self, work_frame: ImageFrame,
+        self, work_frame: ImageFrame, acm_runner: Callable | None = None,
     ) -> tuple[ImageFrame, ImageFrame, AcmPixelReadoutCache]:
         """YHS 处理：步骤 1️⃣~6️⃣。处理域 = yuv444p full-range。
 
@@ -2672,6 +2736,8 @@ class AcmUiController:
         展开）。量化到 full-range 整数 YUV444 后交给 ACM do_acm（步骤 3️⃣/4️⃣
         的 YUV→YHS 转换与 LUT 应用在算法内部完成），输出回 full-range float
         后按输出格式/色彩空间编码（步骤 6️⃣）。
+        ``acm_runner``（CModel EXE 模式）替换 do_acm_u8/u10 调用，入参/出参
+        均为 full-range YUV444 planar（u8/u16）。
         Returns (输出帧 6️⃣, 预览帧 5️⃣, 读数缓存).
         """
         depth = work_frame.depth
@@ -2703,7 +2769,9 @@ class AcmUiController:
 
         # ---- 4️⃣ ACM 处理（YUV 路径） ----
         acm = self._get_current_acm()
-        if depth >= 10:
+        if acm_runner is not None:
+            output = acm_runner(input_planar)
+        elif depth >= 10:
             output = acm.do_acm_u10(input_planar)
         else:
             output = acm.do_acm_u8(input_planar)
@@ -2741,7 +2809,7 @@ class AcmUiController:
         return out_frame, preview_frame, readout
 
     def _process_frame_hsv(
-        self, work_frame: ImageFrame,
+        self, work_frame: ImageFrame, acm_runner: Callable | None = None,
     ) -> tuple[ImageFrame, ImageFrame, AcmPixelReadoutCache]:
         """HSV 处理：步骤 1️⃣~6️⃣。处理域 = full-range RGB。
 
@@ -2749,6 +2817,8 @@ class AcmUiController:
         量化到 full-range 整数 RGB [H,W,3] 后交给 ACM do_acm(isRgb=True)
         （步骤 3️⃣/4️⃣ 的 RGB→HSV 转换与 LUT 应用在算法内部完成，需
         is_lut4rgb），输出回 full-range float 后按输出格式/色彩空间编码。
+        ``acm_runner``（CModel EXE 模式）替换 do_acm_u8/u10 调用，入参为
+        full-range RGB [H,W,3]（u8/u16）、出参为 [C,H,W] planar。
         Returns (输出帧 6️⃣, 预览帧 5️⃣, 读数缓存).
         """
         depth = work_frame.depth
@@ -2785,7 +2855,9 @@ class AcmUiController:
                 f"{self.current_algo} does not support the HSV/RGB processing "
                 "path (its do_acm always runs the YUV path); "
                 "please use a software ACM path.")
-        if depth >= 10:
+        if acm_runner is not None:
+            output = acm_runner(rgb_u)                            # -> [C,H,W]
+        elif depth >= 10:
             output = acm.do_acm_u10(rgb_u, isRgb=True)           # -> [C,H,W]
         else:
             output = acm.do_acm_u8(rgb_u, isRgb=True)            # -> [C,H,W]
@@ -3194,7 +3266,8 @@ class AcmUiController:
         # Snapshot current UI state before switching
         old_acm = self._get_current_acm()
         target_len = self._resolve_target_lut_lengths(new_algo)
-        resized_deltas = self._resize_delta_arrays_for_len_h(target_len[2])
+        resized_deltas = self._resize_delta_arrays_for_len_h(
+            target_len[2], dst_acm=self.acm_instances[new_algo])
 
         # Switch to new instance
         self.current_algo = new_algo
@@ -3311,6 +3384,169 @@ class AcmUiController:
         self._schedule_auto_run()
 
     # ------------------------------------------------------------------ #
+    # CModel EXE mode (Use CModel EXE)                                   #
+    # ------------------------------------------------------------------ #
+
+    def _on_browse_exe(self) -> None:
+        """Pick the CModel executable; the path is kept as typed (relative ok)."""
+        current = _resolve_exe_path(self.ui.lineEdit_exe.text().strip())
+        start = os.path.dirname(current) if current else os.getcwd()
+        path, _ = QFileDialog.getOpenFileName(
+            None, "Select ACM Exe", start or os.getcwd(),
+            "Executable (*.exe);;All Files (*)")
+        if path:
+            self.ui.lineEdit_exe.setText(path)
+
+    def _on_open_exe_dir(self) -> None:
+        """Open the directory that contains the configured CModel executable."""
+        exe_path = _resolve_exe_path(self.ui.lineEdit_exe.text().strip())
+        target = os.path.dirname(exe_path) if os.path.isfile(exe_path) else exe_path
+        if target and os.path.isdir(target):
+            try:
+                os.startfile(target)
+            except Exception:
+                pass
+        else:
+            self._status_callback("ACM exe directory not found")
+
+    def _on_use_exe_toggled(self, checked: bool) -> None:
+        """cbox_useExe：校验通过才进入外部执行模式，否则弹窗并保持不选中。
+
+        进入 exe 模式后：Algorithm Type 锁定为 HW_VOP_CLUSTER 且不可修改，
+        Force LUT Length Setting 组禁用（C 模型的 LUT 维度为编译期定值）。
+        """
+        if checked and not self._use_exe:
+            path = _resolve_exe_path(self.ui.lineEdit_exe.text().strip())
+            if not path or not os.path.isfile(path):
+                QMessageBox.warning(
+                    self._win, "Use CModel EXE",
+                    f"ACM exe not found:\n{path or self.ui.lineEdit_exe.text()}")
+                self._uncheck_use_exe()
+                self._status_callback("ACM exe mode not enabled")
+                return
+            self._use_exe = True
+            self._exe_path = path
+            self._apply_exe_mode_ui()
+            self._status_callback(f"ACM exe mode: {path}")
+            self._schedule_auto_run()
+            return
+        if not checked and self._use_exe:
+            self._use_exe = False
+            self._exe_path = ""
+            self._restore_exe_mode_ui()
+            self._status_callback("ACM exe mode disabled")
+            self._schedule_auto_run()
+
+    def _uncheck_use_exe(self) -> None:
+        """不触发信号地把 cbox_useExe 置回未选中。"""
+        self.ui.cbox_useExe.blockSignals(True)
+        self.ui.cbox_useExe.setChecked(False)
+        self.ui.cbox_useExe.blockSignals(False)
+
+    def _apply_exe_mode_ui(self) -> None:
+        """exe 模式 UI 约束：算法类型锁定 HW_VOP_CLUSTER、LUT 长度组禁用。"""
+        self.ui.comboBox_algo_type.setCurrentIndex(
+            self._ALGO_KEYS.index(self._LITE_ALGO_KEY))
+        self.ui.comboBox_algo_type.setEnabled(False)
+        self.ui.groupBox_lut_lengths.setEnabled(False)
+
+    def _restore_exe_mode_ui(self) -> None:
+        """退出 exe 模式后恢复算法选择与 LUT 长度组。"""
+        self.ui.comboBox_algo_type.setEnabled(True)
+        self.ui.groupBox_lut_lengths.setEnabled(True)
+
+    def _exe_runner_yuv(self, input_planar: np.ndarray) -> np.ndarray:
+        """acm_runner for the YHS path: run the CModel exe on full-range
+        YUV444 planar data (u8/u16) and return the processed planes.
+
+        The exe consumes 10-bit LSB planar YUV444 (fmt 0x13) and returns the
+        same layout, so the planes are expanded to 10 bit before writing and
+        rounded back to the working depth after reading.
+        """
+        depth = 8 if input_planar.dtype == np.uint8 else 10
+        planes = [self._expand_plane_10bit(p) for p in input_planar]
+        h, w = planes[0].shape
+        out_planes = self._run_acm_exe(planes, w, h, fmt=0x13, clrspc=5)
+        return self._narrow_planes_10bit(out_planes, depth)
+
+    def _exe_runner_rgb(self, rgb_hwc: np.ndarray) -> np.ndarray:
+        """acm_runner for the HSV path: run the CModel exe on full-range
+        [H, W, 3] RGB data (u8/u16) and return [C, H, W] planes.
+
+        The exe consumes 10-bit LSB planar RGB (fmt 0x12) and adjusts the
+        pixels directly without any colour-space conversion.
+        """
+        depth = 8 if rgb_hwc.dtype == np.uint8 else 10
+        planes = [self._expand_plane_10bit(rgb_hwc[..., i]) for i in range(3)]
+        h, w = planes[0].shape
+        out_planes = self._run_acm_exe(planes, w, h, fmt=0x12, clrspc=1)
+        return self._narrow_planes_10bit(out_planes, depth)
+
+    def _expand_plane_10bit(self, plane: np.ndarray) -> np.ndarray:
+        """Bit-replicate an 8-bit plane into the fixed 10-bit domain."""
+        x = plane.astype(np.int64)
+        if plane.dtype == np.uint8:
+            return (x << 2) | (x >> 6)
+        return x
+
+    def _narrow_planes_10bit(self, planes, depth: int) -> np.ndarray:
+        """Round 10-bit planes back to the working depth (u8: round>>2)."""
+        dtype = np.uint8 if depth == 8 else np.uint16
+        out = np.empty((3,) + planes[0].shape, dtype=dtype)
+        for i, x in enumerate(planes):
+            if depth == 8:
+                out[i] = np.clip((x + 2) >> 2, 0, 255)
+            else:
+                out[i] = np.clip(x, 0, 1023)
+        return out
+
+    def _run_acm_exe(self, planes, w: int, h: int, fmt: int, clrspc: int) -> list:
+        """Write the 10-bit planar input, run acm_demo (HW_VOP_CLUSTER) and
+        read back the processed planes.
+
+        The exe writes the destination frame followed by a copy of the source
+        when nb_frame == 1, so only the first ``w*h*3`` u16 values are the
+        processed output.
+        """
+        exe_path = _resolve_exe_path(self.ui.lineEdit_exe.text().strip())
+        if not exe_path or not os.path.isfile(exe_path):
+            raise RuntimeError(f"ACM exe not found: {exe_path}")
+        work_dir = self._exe_work_dir or tempfile.gettempdir()
+        input_tmp = os.path.join(work_dir, f"_acm_exe_input_{w}x{h}.yuv")
+        output_tmp = os.path.join(work_dir, f"_acm_exe_output_{w}x{h}.yuv")
+        config_tmp = os.path.join(work_dir, "_acm_exe_config.json")
+
+        acm = self._get_current_acm()
+        with open(input_tmp, "wb") as f:
+            for plane in planes:
+                plane.astype("<u2").tofile(f)
+        if not acm.dump_exe_json(config_tmp):
+            raise RuntimeError("failed to dump the exe config json")
+        cmd = [
+            exe_path,
+            "-i", input_tmp,
+            "-o", output_tmp,
+            "-c", config_tmp,
+            "-w", str(w), "-g", str(h),
+            "-f", f"{fmt:#x}", "-r", str(clrspc),
+            "-F", f"{fmt:#x}", "-R", str(clrspc),
+            "-n", "1",
+            "-a", "1",  # select ACM_VER_VOP_CLUSTER inside acm_demo
+        ]
+        result = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=300)
+        if result.returncode != 0:
+            tail = (result.stderr or result.stdout or "")[-400:]
+            raise RuntimeError(f"ACM exe failed (rc={result.returncode}): {tail}")
+        if not os.path.isfile(output_tmp):
+            raise RuntimeError("ACM exe produced no output file")
+        raw = np.fromfile(output_tmp, dtype="<u2", count=w * h * 3)
+        if raw.size != w * h * 3:
+            raise RuntimeError("ACM exe output file is truncated")
+        return [raw[0:w * h].reshape(h, w),
+                raw[w * h:2 * w * h].reshape(h, w),
+                raw[2 * w * h:3 * w * h].reshape(h, w)]
+
+    # ------------------------------------------------------------------ #
     # Config persistence                                                 #
     # ------------------------------------------------------------------ #
 
@@ -3329,7 +3565,7 @@ class AcmUiController:
         without touching delta chart data.
         """
         acm = self._get_current_acm()
-        self.ui.groupBox_lut_lengths.setEnabled(True)
+        self.ui.groupBox_lut_lengths.setEnabled(not self._use_exe)
         self._set_slider_spin_value(self.ui.slider_len_y, self.ui.spinBox_len_y, acm.len_y)
         self._set_slider_spin_value(self.ui.slider_len_s, self.ui.spinBox_len_s, acm.len_s)
         self._set_slider_spin_value(self.ui.slider_len_h, self.ui.spinBox_len_h, acm.len_h)

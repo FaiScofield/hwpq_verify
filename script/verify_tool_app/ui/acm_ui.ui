@@ -6,14 +6,80 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>851</width>
-    <height>520</height>
+    <width>958</width>
+    <height>526</height>
    </rect>
   </property>
   <property name="windowTitle">
    <string>ACM Config</string>
   </property>
   <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <layout class="QHBoxLayout" name="horizontalLayout_exe">
+     <item>
+      <widget class="QCheckBox" name="cbox_useExe">
+       <property name="toolTip">
+        <string>勾选后由 CModel EXE（acm_demo）处理图像，算法类型锁定为 HW_VOP_CLUSTER</string>
+       </property>
+       <property name="text">
+        <string>Use CModel EXE:</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLineEdit" name="lineEdit_exe">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="MinimumExpanding" vsizetype="Fixed">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="text">
+        <string>output/bin/acm_sim_exe.exe</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btn_browseExe">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="toolTip">
+        <string>选择 ACM 可执行文件</string>
+       </property>
+       <property name="text">
+        <string>Browse</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btn_openDir">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="toolTip">
+        <string>打开EXE所在目录</string>
+       </property>
+       <property name="text">
+        <string>Explore</string>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="Line" name="line_exe_sep">
+       <property name="orientation">
+        <enum>Qt::Orientation::Vertical</enum>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
    <item>
     <layout class="QHBoxLayout" name="horizontalLayout_algo">
      <item>
@@ -75,7 +141,7 @@
       <widget class="QComboBox" name="comboBox_algo_type">
        <item>
         <property name="text">
-         <string>HW_VOP (9,13,65,17)</string>
+         <string>HW_VOP_VP (9,13,65,17)</string>
         </property>
        </item>
        <item>
@@ -95,7 +161,7 @@
        </item>
        <item>
         <property name="text">
-         <string>ACM_LITE_HSV</string>
+         <string>HW_VOP_CLUSTER (9, 8, 12+21=33, 17, HSV)</string>
         </property>
        </item>
       </widget>
@@ -266,15 +332,21 @@
        </widget>
       </item>
       <item row="1" column="8">
-       <widget class="QSpinBox" name="spinBox_max_delta_h">
-        <property name="minimum">
+       <widget class="QDoubleSpinBox" name="spinBox_max_delta_h">
+        <property name="decimals">
          <number>1</number>
         </property>
+        <property name="minimum">
+         <double>0.500000000000000</double>
+        </property>
         <property name="maximum">
-         <number>180</number>
+         <double>180.000000000000000</double>
+        </property>
+        <property name="singleStep">
+         <double>0.500000000000000</double>
         </property>
         <property name="value">
-         <number>64</number>
+         <double>64.000000000000000</double>
         </property>
        </widget>
       </item>
@@ -335,7 +407,7 @@
       <item row="1" column="2">
        <widget class="QDoubleSpinBox" name="spinBox_max_delta_y">
         <property name="decimals">
-         <number>2</number>
+         <number>4</number>
         </property>
         <property name="minimum">
          <double>0.000000000000000</double>
@@ -381,16 +453,16 @@
       <item row="1" column="7">
        <widget class="QSlider" name="slider_max_delta_h">
         <property name="minimum">
-         <number>1</number>
+         <number>2</number>
         </property>
         <property name="maximum">
-         <number>180</number>
+         <number>360</number>
         </property>
         <property name="singleStep">
          <number>1</number>
         </property>
         <property name="value">
-         <number>64</number>
+         <number>128</number>
         </property>
         <property name="orientation">
          <enum>Qt::Orientation::Horizontal</enum>
@@ -1055,6 +1127,10 @@
   </layout>
  </widget>
  <tabstops>
+  <tabstop>cbox_useExe</tabstop>
+  <tabstop>lineEdit_exe</tabstop>
+  <tabstop>btn_browseExe</tabstop>
+  <tabstop>btn_openDir</tabstop>
   <tabstop>checkBox_enable_acm</tabstop>
   <tabstop>radioButton_colorspace_yhs</tabstop>
   <tabstop>radioButton_colorspace_hsv</tabstop>

@@ -1,14 +1,16 @@
 """
 Copyright   : Copyright (c) 2026 by Rockchip. All right reserved.
 FilePath    : gen_acm_lite_bg.py
-Description : Generate the ACM_LITE delta-chart background images.
+Description : Generate the HW_VOP_CLUSTER delta-chart background images.
 
-The Lite path runs in HSV with a 0..360 deg hue axis, so the backgrounds use
-the same semantics as the runtime pipeline:
+The cluster path runs in HSV with a 0..360 deg hue axis, so the backgrounds
+use the same semantics as the runtime pipeline (rkpq_acm_cluster):
 
-  * Delta Y: V is offset additively around 0.5 (top = +1, bottom = -1)
-  * Delta S: S is scaled multiplicatively (top = +100%, bottom = 0%)
-  * Delta H: hue is rotated by +/-96 deg (top = +96, bottom = -96)
+  * Delta Y: V is offset additively around 0.5, the chart top/bottom maps to
+    +/-delta_range.y (default 127/1023 = 0.1241)
+  * Delta S: S is scaled multiplicatively (1 + dS), top = +100% (x2),
+    bottom = -100% (x0) around the 0.5 baseline
+  * Delta H: hue is rotated by +/-delta_range.h (default 127 x 0.5 = 63.5 deg)
 
 Horizontal axis is the source hue (0..360 deg, closed at both ends), matching
 the point-based hue table used by AcmImplHwRkLite.
@@ -22,7 +24,8 @@ import numpy as np
 
 WIDTH = 480
 HEIGHT = 270
-DELTA_H_DEG = 96.0
+DELTA_Y_MAX = 0.25  # default delta_range.y of HW_VOP_CLUSTER
+DELTA_H_DEG = 64    # default delta_range.h of HW_VOP_CLUSTER
 
 
 def _hsv_to_bgr(hue_deg: np.ndarray, sat: np.ndarray, val: np.ndarray) -> np.ndarray:
@@ -43,10 +46,14 @@ def _hue_axis() -> np.ndarray:
 
 
 def generate_delta_y() -> np.ndarray:
-    """Build the Delta Y background: additive V offset around the mid level."""
+    """Build the Delta Y background: additive V offset around the mid level.
+
+    The chart's top/bottom edges map to +/-delta_range.y, so the displayed V
+    spans 0.5 +/- 0.1241 with the default cluster delta range.
+    """
     hue = _hue_axis()
     delta_v = np.linspace(1.0, -1.0, HEIGHT, dtype=np.float32)[:, None]
-    val = np.clip(0.5 + 0.5 * delta_v, 0.0, 1.0)
+    val = np.clip(0.5 + DELTA_Y_MAX * delta_v, 0.0, 1.0)
     val = np.repeat(val, WIDTH, axis=1)
     sat = np.ones_like(val)
     return _hsv_to_bgr(hue, sat, val)
@@ -63,7 +70,7 @@ def generate_delta_s() -> np.ndarray:
 
 
 def generate_delta_h() -> np.ndarray:
-    """Build the Delta H background: hue rotated by +/-96 deg."""
+    """Build the Delta H background: hue rotated by +/-delta_range.h."""
     hue = _hue_axis()
     delta_h = np.linspace(DELTA_H_DEG, -DELTA_H_DEG, HEIGHT, dtype=np.float32)[:, None]
     out_hue = np.mod(hue + delta_h, 360.0)
@@ -73,14 +80,14 @@ def generate_delta_h() -> np.ndarray:
 
 
 def main() -> None:
-    """Generate the three Lite background images into the resource folder."""
+    """Generate the three cluster background images into the resource folder."""
     out_dir = os.path.normpath(os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "verify_tool_app", "resource"))
+        os.path.dirname(os.path.abspath(__file__))))
     os.makedirs(out_dir, exist_ok=True)
     for name, image in (
-        ("Lite_Y_deltaImg.bmp", generate_delta_y()),
-        ("Lite_S_deltaImg.bmp", generate_delta_s()),
-        ("Lite_H_deltaImg.bmp", generate_delta_h()),
+        ("AcmLite_Y_deltaImg.bmp", generate_delta_y()),
+        ("AcmLite_S_deltaImg.bmp", generate_delta_s()),
+        ("AcmLite_H_deltaImg.bmp", generate_delta_h()),
     ):
         path = os.path.join(out_dir, name)
         cv2.imwrite(path, image)
