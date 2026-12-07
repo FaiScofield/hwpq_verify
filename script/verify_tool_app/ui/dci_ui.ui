@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>895</width>
-    <height>636</height>
+    <height>623</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -20,9 +20,9 @@
       <number>0</number>
      </property>
      <item>
-      <widget class="QLabel" name="label_exe">
+      <widget class="QCheckBox" name="cbox_useExe">
        <property name="text">
-        <string>DCI EXE</string>
+        <string>Use CModel EXE:</string>
        </property>
       </widget>
      </item>
@@ -67,7 +67,7 @@
         <string>打开EXE所在目录</string>
        </property>
        <property name="text">
-        <string>Open Dir</string>
+        <string>Explore</string>
        </property>
       </widget>
      </item>

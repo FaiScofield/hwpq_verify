@@ -16,7 +16,7 @@
      <item>
       <widget class="QCheckBox" name="cbox_useExe">
        <property name="text">
-        <string>Use SHP EXE:</string>
+        <string>Use CModel EXE:</string>
        </property>
       </widget>
      </item>
