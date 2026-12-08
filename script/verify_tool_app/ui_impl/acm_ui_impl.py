@@ -200,6 +200,9 @@ class SingleCurveChartWidget(QWidget):
         # ticks follow the active max-delta setting without moving the curve.
         self.axis_scale = 1.0
         self.axis_decimals = 0
+        # Custom Y-axis tick values (raw chart values). None keeps the default
+        # 9 evenly spaced ticks across value_range.
+        self.axis_ticks: list[float] | None = None
         self.padding = 40
         self.sample_positions: list[float] = []
         self.sample_values: list[float] = []
@@ -261,6 +264,18 @@ class SingleCurveChartWidget(QWidget):
             return
         self.axis_scale = scale
         self.axis_decimals = decimals
+        self.update()
+
+    def set_axis_ticks(self, ticks: list[float] | None) -> None:
+        """Set explicit Y-axis tick values; None restores the default 9 ticks.
+
+        The ticks are raw chart values (before ``axis_scale`` conversion) and
+        the horizontal grid lines follow their real positions.
+        """
+        ticks = [float(t) for t in ticks] if ticks else None
+        if ticks == self.axis_ticks:
+            return
+        self.axis_ticks = ticks
         self.update()
 
     def set_hue_partition_axis(
@@ -468,10 +483,15 @@ class SingleCurveChartWidget(QWidget):
             )
             painter.drawPixmap(chart_rect.topLeft(), bg)
 
-        # Horizontal grid lines (light gray dashed)
+        # Horizontal grid lines (light gray dashed), drawn at the tick values
+        value_min, value_max = self.value_range
+        if self.axis_ticks is not None:
+            tick_values = list(self.axis_ticks)
+        else:
+            tick_values = [value_min + (value_max - value_min) * idx / 8 for idx in range(9)]
         painter.setPen(QPen(QColor(140, 140, 140), 0.5, Qt.DashLine))
-        for idx in range(9):
-            y_pos = self.padding + chart_height * idx / 8
+        for tick in tick_values:
+            y_pos = self._value_to_y(tick)
             painter.drawLine(self.padding, int(y_pos), width - self.padding, int(y_pos))
 
         # Zero line
@@ -559,13 +579,11 @@ class SingleCurveChartWidget(QWidget):
                 text_rect = self._clamp_text_rect(QRect(int(x_pos) - 18, int(height - self.padding + 6), 36, 14))
                 painter.drawText(text_rect, Qt.AlignCenter, str(idx))
 
-        # Y-axis range labels: nine evenly spaced ticks, converted to the
-        # physical unit of the active max-delta setting
-        value_min, value_max = self.value_range
-        for idx in range(9):
-            raw_value = value_min + (value_max - value_min) * idx / 8
-            painter.drawText(5, int(self._value_to_y(raw_value) + 4),
-                             self._format_value(raw_value))
+        # Y-axis labels: one per tick, converted to the physical unit of the
+        # active max-delta setting
+        for tick in tick_values:
+            painter.drawText(5, int(self._value_to_y(tick) + 4),
+                             self._format_value(tick))
 
         # Integer-indexed points: small filled circles + value label
         # (even indices above the curve, odd indices below the curve)
@@ -2497,32 +2515,36 @@ class AcmUiController:
     def _sync_delta_chart_axes(self) -> None:
         """Scale delta-chart Y labels to the active max-delta setting.
 
-        The curves are still plotted in raw LUT units; only the tick labels
-        are converted. HW_VOP_CLUSTER tables are S8 (+/-127), so its Y axis
-        spans +/-127 raw codes mapped to physical units (1/1023 for Y, 1/127
-        for the multiplicative S gain, 0.5 deg per raw for H).
+        HW_VOP_CLUSTER shows all three delta charts in the S8 raw-code domain
+        with the plot area spanning exactly +/-127. The ticks are
+        [-127, -96, -64, -32, 0, 32, 64, 96, 127]: the inner spacing is a
+        constant 32 codes and only the two edge steps are 31 (a symmetric
+        +/-127 range cannot land on a 32 grid at both ends). The normalisation
+        (physical unit per raw code) lives inside the algorithm and differs
+        per ACM version, so the UI keeps the raw axis.
         """
         if self._is_lite_algo():
-            acm = self._get_current_acm()
-            dr = acm.delta_range
-            y_range = int(round(getattr(acm, "DELTA_Y_RAW_RANGE", 127.0)))
-            s_range = int(round(getattr(acm, "DELTA_S_RAW_RANGE", 127.0)))
-            h_range = int(round(getattr(acm, "DELTA_H_RAW_RANGE", 127.0)))
-            self.delta_chart_y.set_value_range(-y_range, y_range)
-            self.delta_chart_y.set_axis_scale(float(dr[0]) / y_range, 3)
-            self.delta_chart_s.set_value_range(-s_range, s_range)
-            self.delta_chart_s.set_axis_scale(float(dr[1]) / s_range, 2)
-            self.delta_chart_h.set_value_range(-h_range, h_range)
-            self.delta_chart_h.set_axis_scale(float(dr[2]) / h_range, 1)
+            self.delta_chart_y.set_value_range(-127, 127)
+            self.delta_chart_y.set_axis_scale(1.0, 0)
+            self.delta_chart_y.set_axis_ticks([-127, -96, -64, -32, 0, 32, 64, 96, 127])
+            self.delta_chart_s.set_value_range(-127, 127)
+            self.delta_chart_s.set_axis_scale(1.0, 0)
+            self.delta_chart_s.set_axis_ticks([-127, -96, -64, -32, 0, 32, 64, 96, 127])
+            self.delta_chart_h.set_value_range(-127, 127)
+            self.delta_chart_h.set_axis_scale(1.0, 0)
+            self.delta_chart_h.set_axis_ticks([-127, -96, -64, -32, 0, 32, 64, 96, 127])
             return
         dr = self._get_current_acm().delta_range
         self.delta_chart_y.set_value_range(ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX)
         self.delta_chart_y.set_axis_scale(1.0, 0)
+        self.delta_chart_y.set_axis_ticks(None)
         self.delta_chart_s.set_value_range(ACM_DELTA_S_MIN, ACM_DELTA_S_MAX)
         self.delta_chart_s.set_axis_scale(1.0, 0)
+        self.delta_chart_s.set_axis_ticks(None)
         self.delta_chart_h.set_value_range(ACM_DELTA_H_MIN, ACM_DELTA_H_MAX)
         self.delta_chart_h.set_axis_scale(
             float(dr[2]) / float(ACM_DELTA_H_MAX), 0)
+        self.delta_chart_h.set_axis_ticks(None)
 
     def _schedule_auto_run(self) -> None:
         """Debounce ACM processing after UI edits."""
