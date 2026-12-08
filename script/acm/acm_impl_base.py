@@ -284,6 +284,12 @@ class AcmImplBase:
     # valid clip strategies
     _CLIP_TYPES = ("easy_clip", "radial_clip", "luma_clip")
 
+    # Raw delta LUT clamp ranges; subclasses may widen them (the HW_VOP_CLUSTER
+    # path uses S8 tables, i.e. +/-127 for all three delta channels).
+    DELTA_Y_CLAMP = (ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX)
+    DELTA_S_CLAMP = (ACM_DELTA_S_MIN, ACM_DELTA_S_MAX)
+    DELTA_H_CLAMP = (ACM_DELTA_H_MIN, ACM_DELTA_H_MAX)
+
     def __init__(
         self,
         len_y: int = 9,
@@ -301,9 +307,9 @@ class AcmImplBase:
         assert len(delta_range) == 3, f"delta_range must be a 3-tuple (y, s, h), got {delta_range}"
         dy, ds, dh = delta_range
         assert dy > 0 and ds > 0 and dh > 0, f"delta_range elements must be > 0, got {delta_range}"
-        assert isinstance(dh, int), f"delta_range.h must be int (degrees), got {type(dh)}"
+        assert isinstance(dh, (int, float)), f"delta_range.h must be a number (degrees), got {type(dh)}"
         assert clip_type in self._CLIP_TYPES, f"unknown clip_type: {clip_type}"
-        self.delta_range = (float(dy), float(ds), int(dh))
+        self.delta_range = (float(dy), float(ds), float(dh))
         self.use_cordic = use_cordic
         self.is_lut4rgb = is_lut4rgb
         self.clip_type = clip_type
@@ -323,12 +329,12 @@ class AcmImplBase:
         self._init_lens(len_y, len_s, len_h, len_hd)
         self._init_luts()
 
-        self._print_len("default", self._default_len_y, self._default_len_s, self._default_len_h, self._default_len_hd)
-        self._print_len("current", self.len_y, self.len_s, self.len_h, self.len_hd)
-        print(
-            f"[ACM] delta_range: (y={self.delta_range[0]}, s={self.delta_range[1]}, h={self.delta_range[2]}), "
-            f"use_cordic: {self.use_cordic}, clip_type: {self.clip_type}"
-        )
+        # self._print_len("default", self._default_len_y, self._default_len_s, self._default_len_h, self._default_len_hd)
+        # self._print_len("current", self.len_y, self.len_s, self.len_h, self.len_hd)
+        # print(
+        #     f"[ACM] delta_range: (y={self.delta_range[0]}, s={self.delta_range[1]}, h={self.delta_range[2]}), "
+        #     f"use_cordic: {self.use_cordic}, clip_type: {self.clip_type}"
+        # )
 
     # ------------------------------------------------------------------
     # length / LUT init helpers
@@ -423,9 +429,9 @@ class AcmImplBase:
         dy, ds, dh = value
         if dy <= 0 or ds <= 0 or dh <= 0:
             raise ValueError(f"delta_range elements must be > 0, got {value}")
-        if not isinstance(dh, int):
-            raise ValueError(f"delta_range.h must be int (degrees), got {type(dh)}")
-        self.delta_range = (float(dy), float(ds), int(dh))
+        if not isinstance(dh, (int, float)):
+            raise ValueError(f"delta_range.h must be a number (degrees), got {type(dh)}")
+        self.delta_range = (float(dy), float(ds), float(dh))
         print(f"[ACM] set delta_range: (y={self.delta_range[0]}, s={self.delta_range[1]}, h={self.delta_range[2]})")
 
     def set_use_cordic(self, value: bool) -> None:
@@ -443,13 +449,13 @@ class AcmImplBase:
 
         if self._default_lut_delta_ybyh.shape[0] != self.len_h:
             self.lut_delta_ybyh = np.clip(
-                resample_1d(self._default_lut_delta_ybyh, self.len_h), ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX
+                resample_1d(self._default_lut_delta_ybyh, self.len_h), self.DELTA_Y_CLAMP[0], self.DELTA_Y_CLAMP[1]
             ).astype(np.int16)
             self.lut_delta_sbyh = np.clip(
-                resample_1d(self._default_lut_delta_sbyh, self.len_h), ACM_DELTA_S_MIN, ACM_DELTA_S_MAX
+                resample_1d(self._default_lut_delta_sbyh, self.len_h), self.DELTA_S_CLAMP[0], self.DELTA_S_CLAMP[1]
             ).astype(np.int16)
             self.lut_delta_hbyh = np.clip(
-                resample_1d(self._default_lut_delta_hbyh, self.len_h), ACM_DELTA_H_MIN, ACM_DELTA_H_MAX
+                resample_1d(self._default_lut_delta_hbyh, self.len_h), self.DELTA_H_CLAMP[0], self.DELTA_H_CLAMP[1]
             ).astype(np.int16)
             print(f"[ACM] resample delta LUT: {self._default_len_h} => {self.len_h} ({method})")
         else:
@@ -484,13 +490,13 @@ class AcmImplBase:
         # 1D delta LUTs
         if self._default_lut_delta_ybyh.shape[0] != self.lut_delta_ybyh.shape[0]:
             self._default_lut_delta_ybyh = np.clip(
-                bicubic_resize_array_1d(self.lut_delta_ybyh, self._default_len_h), ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX
+                bicubic_resize_array_1d(self.lut_delta_ybyh, self._default_len_h), self.DELTA_Y_CLAMP[0], self.DELTA_Y_CLAMP[1]
             ).astype(np.int16)
             self._default_lut_delta_sbyh = np.clip(
-                bicubic_resize_array_1d(self.lut_delta_sbyh, self._default_len_h), ACM_DELTA_S_MIN, ACM_DELTA_S_MAX
+                bicubic_resize_array_1d(self.lut_delta_sbyh, self._default_len_h), self.DELTA_S_CLAMP[0], self.DELTA_S_CLAMP[1]
             ).astype(np.int16)
             self._default_lut_delta_hbyh = np.clip(
-                bicubic_resize_array_1d(self.lut_delta_hbyh, self._default_len_h), ACM_DELTA_H_MIN, ACM_DELTA_H_MAX
+                bicubic_resize_array_1d(self.lut_delta_hbyh, self._default_len_h), self.DELTA_H_CLAMP[0], self.DELTA_H_CLAMP[1]
             ).astype(np.int16)
             print(f"[ACM] sync delta LUT to default: {self.lut_delta_ybyh.shape[0]} " f"=> {self._default_len_h}")
         else:
@@ -1022,9 +1028,9 @@ class AcmImplBase:
             lut_gain_hbys = linear_resize_array_2d(lut_gain_hbys, target_s, target_hd)
 
         ## write into default set, then propagate to current set (uses bicubic)
-        self._default_lut_delta_ybyh = np.clip(lut_delta_ybyh, ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX).astype(np.int16)
-        self._default_lut_delta_sbyh = np.clip(lut_delta_sbyh, ACM_DELTA_S_MIN, ACM_DELTA_S_MAX).astype(np.int16)
-        self._default_lut_delta_hbyh = np.clip(lut_delta_hbyh, ACM_DELTA_H_MIN, ACM_DELTA_H_MAX).astype(np.int16)
+        self._default_lut_delta_ybyh = np.clip(lut_delta_ybyh, self.DELTA_Y_CLAMP[0], self.DELTA_Y_CLAMP[1]).astype(np.int16)
+        self._default_lut_delta_sbyh = np.clip(lut_delta_sbyh, self.DELTA_S_CLAMP[0], self.DELTA_S_CLAMP[1]).astype(np.int16)
+        self._default_lut_delta_hbyh = np.clip(lut_delta_hbyh, self.DELTA_H_CLAMP[0], self.DELTA_H_CLAMP[1]).astype(np.int16)
         self._default_lut_gain_ybyy = np.clip(lut_gain_ybyy, ACM_GAIN_MIN, ACM_GAIN_MAX).astype(np.int8)
         self._default_lut_gain_sbyy = np.clip(lut_gain_sbyy, ACM_GAIN_MIN, ACM_GAIN_MAX).astype(np.int8)
         self._default_lut_gain_hbyy = np.clip(lut_gain_hbyy, ACM_GAIN_MIN, ACM_GAIN_MAX).astype(np.int8)

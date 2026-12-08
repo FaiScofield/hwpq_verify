@@ -11,8 +11,9 @@ import os
 import signal
 import subprocess
 import sys
+from collections import deque
 
-ACM_APP_VERSION = "v1.1"
+ACM_APP_VERSION = "v1.2"
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(os.path.dirname(CURRENT_DIR))
 
@@ -84,7 +85,17 @@ def _ensure_generated_ui_modules():
 _ensure_generated_ui_modules()
 
 from PySide6.QtCore import QSignalBlocker, QTimer, Qt
-from PySide6.QtWidgets import QApplication, QMainWindow, QScrollArea, QVBoxLayout
+from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QHBoxLayout,
+    QMainWindow,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+)
 
 if __package__:
     from .ui_impl.io_ui_impl import IoUiController, IoUiWidget
@@ -96,6 +107,56 @@ else:
     from ui_impl.acm_ui_impl import AcmUiController, AcmUiWidget
     from script.verify_tool_app.ui_impl.preview_ui_impl import PreviewUiController, PreviewUiWidget
     from ui_gen.app_mainwindow import Ui_TestAppWindow
+
+
+class _LogViewerDialog(QDialog):
+    """Non-modal read-only viewer for the application log file.
+
+    Keeps a tail of the log (capped by block count) so huge log files do not
+    grow the dialog memory without bound; "Reload" re-reads the file and
+    "Open File" hands the raw file to the system default viewer.
+    """
+
+    TAIL_LINES = 20000
+
+    def __init__(self, log_path: str, parent=None):
+        super().__init__(parent)
+        self._log_path = log_path
+        self.setWindowTitle(f"App Log - {os.path.basename(log_path)}")
+        self.resize(900, 600)
+        layout = QVBoxLayout(self)
+        self.text_edit = QPlainTextEdit(self)
+        self.text_edit.setReadOnly(True)
+        self.text_edit.setMaximumBlockCount(self.TAIL_LINES)
+        self.text_edit.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        layout.addWidget(self.text_edit)
+        btn_row = QHBoxLayout()
+        btn_row.addStretch(1)
+        self.btn_reload = QPushButton("Reload", self)
+        self.btn_open = QPushButton("Open File", self)
+        btn_row.addWidget(self.btn_reload)
+        btn_row.addWidget(self.btn_open)
+        layout.addLayout(btn_row)
+        self.btn_reload.clicked.connect(self.reload)
+        self.btn_open.clicked.connect(self._open_file)
+
+    def reload(self) -> None:
+        """Load the log tail into the viewer and scroll to the newest line."""
+        try:
+            with open(self._log_path, "r", encoding="utf-8", errors="replace") as f:
+                tail = deque(f, maxlen=self.TAIL_LINES)
+            self.text_edit.setPlainText("".join(tail))
+        except OSError as exc:
+            self.text_edit.setPlainText(f"Failed to read log: {exc}")
+        scrollbar = self.text_edit.verticalScrollBar()
+        scrollbar.setValue(scrollbar.maximum())
+
+    def _open_file(self) -> None:
+        """Hand the raw log file to the system default viewer."""
+        try:
+            os.startfile(self._log_path)
+        except OSError as exc:
+            QMessageBox.warning(self, "App Log", f"Failed to open log file:\n{exc}")
 
 
 class AcmTestAppWindow(QMainWindow):
@@ -152,6 +213,9 @@ class AcmTestAppWindow(QMainWindow):
         self.preview_ctrl.set_full_res_output_provider(self.acm_ctrl.get_full_res_output)
         self.preview_ctrl.set_pixel_selection_callback(self._on_preview_pixel_selection_changed)
         self._install_view_menu()
+        self._log_dialog: _LogViewerDialog | None = None
+        self.ui.actionAbout_This_App.triggered.connect(self._show_about)
+        self.ui.actionAPP_LOG.triggered.connect(self._show_app_log)
         # Propagate ACM enabled state to preview for BothInLeft mode.
         self.acm_ctrl.ui.checkBox_enable_acm.toggled.connect(self.preview_ctrl.set_acm_enabled)
         self.preview_ctrl.set_acm_enabled(self.acm_ctrl.ui.checkBox_enable_acm.isChecked())
@@ -189,6 +253,31 @@ class AcmTestAppWindow(QMainWindow):
         self.ui.actionPreview.setChecked(visible)
         del blocker
         self._syncing_preview_action = False
+
+    def _show_about(self) -> None:
+        """Show the About dialog for the ACM test application."""
+        QMessageBox.about(
+            self,
+            "About ACM Test App",
+            f"<h3>ACM Test App {ACM_APP_VERSION}</h3>"
+            "<p>ACM (Auto Color Management) verification and tuning tool:<br>"
+            "algorithm/LUT editing with live preview, pixel readout and "
+            "CModel EXE (acm_demo) cross verification.</p>"
+            "<p>Copyright (c) 2026 by Rockchip Electronics Co., Ltd.</p>",
+        )
+
+    def _show_app_log(self) -> None:
+        """Open the non-modal log viewer; reuse the existing instance."""
+        if not os.path.isfile(DEFAULT_LOG_FILE):
+            QMessageBox.information(
+                self, "App Log", f"Log file not found:\n{DEFAULT_LOG_FILE}")
+            return
+        if self._log_dialog is None:
+            self._log_dialog = _LogViewerDialog(DEFAULT_LOG_FILE, self)
+        self._log_dialog.reload()
+        self._log_dialog.show()
+        self._log_dialog.raise_()
+        self._log_dialog.activateWindow()
 
     def _mount_host_page(self, host_page, child_widget, use_scroll_area: bool = False):
         """Mount a reusable child widget into a host tab page."""

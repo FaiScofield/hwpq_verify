@@ -6,6 +6,9 @@ Date        : 2026-06-14
 Description : Concrete ACM implementation subclasses.
 
     * AcmImplHwRk       - hardware ACM, 4 LUTs at (9, 13, 65, 17)
+    * AcmImplHwRkLite   - HW_VOP_CLUSTER (ACM_LITE HSV), fixed-point sync of
+                          rkpq_acm_cluster.cpp, coarse/fine hue partition
+                          (default 12+20 intervals)
     * AcmImplSwRk       - software ACM matching RK semantics, (9, 13, 65, 65)
     * AcmImplSwEvideo   - evideo ACM, (9, 13, 65, 65) with wider delta range
     * AcmImplSwVariant  - any (y, s, h, h2) with h2 <= h
@@ -14,6 +17,7 @@ LastEditTime: 2026-06-14
 
 import os
 import sys
+import json
 import argparse
 import numpy as np
 from typing import Optional
@@ -21,9 +25,14 @@ from typing import Optional
 if __package__:
     from .acm_impl_base import (
         AcmImplBase,
+        ACM_DELTA_Y_MIN,
         ACM_DELTA_Y_MAX,
+        ACM_DELTA_S_MIN,
         ACM_DELTA_S_MAX,
+        ACM_DELTA_H_MIN,
         ACM_DELTA_H_MAX,
+        ACM_LEN_H_MAX,
+        ACM_LEN_H_MIN,
         ACM_HSV_GRAY_THRESHOLD_S,
         linear_resize_array_1d,
         linear_resize_array_2d,
@@ -31,15 +40,21 @@ if __package__:
         bicubic_resize_array_2d,
     )
     from ..bcsh.hsv_adjust import rgb_to_hsv, hsv_to_rgb
+    from ..csc.get_csc_coefs import g_y2r_mat_bt709, g_r2y_mat_bt709
     from . import cordic
     from .. import utils as utl
 else:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
     from acm_impl_base import (
         AcmImplBase,
+        ACM_DELTA_Y_MIN,
         ACM_DELTA_Y_MAX,
+        ACM_DELTA_S_MIN,
         ACM_DELTA_S_MAX,
+        ACM_DELTA_H_MIN,
         ACM_DELTA_H_MAX,
+        ACM_LEN_H_MAX,
+        ACM_LEN_H_MIN,
         ACM_HSV_GRAY_THRESHOLD_S,
         linear_resize_array_1d,
         linear_resize_array_2d,
@@ -47,8 +62,112 @@ else:
         bicubic_resize_array_2d,
     )
     from bcsh.hsv_adjust import rgb_to_hsv, hsv_to_rgb
+    from csc.get_csc_coefs import g_y2r_mat_bt709, g_r2y_mat_bt709
     import cordic
     import utils as utl
+
+
+# ---------------------------------------------------------------------------
+# HW_VOP_CLUSTER fixed-point helpers (replicate rkpq_acm_cluster.cpp)
+# ---------------------------------------------------------------------------
+_CLUSTER_RCP_BITS = 21
+_CLUSTER_RCP6_BITS = 24
+_CLUSTER_RCP_MAX = 1023
+
+_CLUSTER_TABLES: tuple | None = None
+
+
+def _cluster_rcp_tables() -> tuple:
+    """Build the reciprocal lookup tables of rkpq_acm_cluster.cpp (lazily).
+
+    rcp[k]  = round(2^21 / k)    -- S = C/V, indexed by V (M)
+    rcp6[k] = round(2^24 / (6k)) -- H = diff/(6C), indexed by C (chroma)
+    """
+    global _CLUSTER_TABLES
+    if _CLUSTER_TABLES is None:
+        k = np.arange(1, _CLUSTER_RCP_MAX + 1, dtype=np.int64)
+        rcp = np.zeros(_CLUSTER_RCP_MAX + 1, dtype=np.int64)
+        rcp[1:] = ((1 << _CLUSTER_RCP_BITS) + (k >> 1)) // k
+        rcp6 = np.zeros(_CLUSTER_RCP_MAX + 1, dtype=np.int64)
+        rcp6[1:] = ((1 << _CLUSTER_RCP6_BITS) + 3 * k) // (6 * k)
+        _CLUSTER_TABLES = (rcp, rcp6)
+    return _CLUSTER_TABLES
+
+
+def _cluster_mul_q(a, b, rsh: int):
+    """Signed fixed-point multiply with round: round(a*b / 2^rsh).
+
+    Matches acm_mul_q() including the sign-aware rounding bias; numpy's
+    arithmetic right shift on negatives replicates the C ``p >> 31`` term.
+    """
+    p = a * b
+    return (p + (1 << (rsh - 1)) + (p >> 31)) >> rsh
+
+
+def _cluster_div_2047_round(x):
+    """Fast division by FIX_S_ONE(2047), matching div_2047_round()."""
+    q = (x + 1024 + (x >> 31)) >> 11  # round(x/2048)
+    r = (q + 1024 + (q >> 31)) >> 11  # round(q/2048)
+    return q + r                      # ~ x/2047
+
+
+def _cluster_sample_delta_lut(lut: np.ndarray, h_idx_q6_7):
+    """1D delta LUT sampling with packed q6_7 index (sample_delta_lut())."""
+    i0 = h_idx_q6_7 >> 7
+    w1 = h_idx_q6_7 & 127
+    w0 = 128 - w1
+    i1 = np.minimum(i0 + 1, lut.size - 1)
+    num = lut[i0] * w0 + lut[i1] * w1
+    return (num + 64 + (num >> 15)) >> 7
+
+
+def _cluster_sample_gain_lut2d(lut2d: np.ndarray, ys_idx_q3_7, hd_idx_q4_7):
+    """2D gain LUT sampling, layout [axis][hue] (sample_gain_lut2d())."""
+    h0 = hd_idx_q4_7 >> 7
+    wh1 = hd_idx_q4_7 & 127
+    wh0 = 128 - wh1
+    h1 = np.minimum(h0 + 1, lut2d.shape[1] - 1)
+    y0 = ys_idx_q3_7 >> 7
+    wy1 = ys_idx_q3_7 & 127
+    wy0 = 128 - wy1
+    y1 = np.minimum(y0 + 1, lut2d.shape[0] - 1)
+    top = lut2d[y0, h0] * wh0 + lut2d[y0, h1] * wh1
+    bot = lut2d[y1, h0] * wh0 + lut2d[y1, h1] * wh1
+    top = (top + 64 + (top >> 15)) >> 7
+    bot = (bot + 64 + (bot >> 15)) >> 7
+    out = top * wy0 + bot * wy1
+    return (out + 64 + (out >> 15)) >> 7
+
+
+# 13-bit CSC coefficient tables (acm_csc_y2r_table / acm_csc_r2y_table).
+# Index [cs][limited]: cs 0=BT601, 1=BT709, 2=BT2020; limited: 0=full, 1=limited.
+_CLUSTER_CSC_Y2R = (
+    ((8192, 0, 11485, 8192, -2819, -5850, 8192, 14516, 0, -5880320, 4438528, -7432192),
+     (9567, 0, 13113, 9567, -3219, -6679, 9567, 16574, 0, -7326144, 4455488, -9098176)),
+    ((8192, 0, 12901, 8192, -1535, -3835, 8192, 15201, 0, -6605312, 2749440, -7782912),
+     (9567, 0, 14729, 9567, -1752, -4378, 9567, 17356, 0, -8153536, 2526272, -9498560)),
+    ((8192, 0, 12080, 8192, -1348, -4681, 8192, 15412, 0, -6184960, 3086848, -7890944),
+     (9567, 0, 13792, 9567, -1539, -5344, 9567, 17597, 0, -7673792, 2911808, -9621952)),
+)
+_CLUSTER_CSC_R2Y = (
+    ((2449, 4809, 934, -1382, -2714, 4096, 4096, -3430, -666, 0, 4194304, 4194304),
+     (2097, 4118, 800, -1211, -2377, 3588, 3587, -3004, -583, 524288, 4194304, 4194304)),
+    ((1742, 5859, 591, -939, -3157, 4096, 4096, -3720, -376, 0, 4194304, 4194304),
+     (1491, 5017, 507, -822, -2765, 3587, 3588, -3259, -329, 524288, 4194304, 4194304)),
+    ((2152, 5554, 486, -1144, -2952, 4096, 4096, -3767, -329, 0, 4194304, 4194304),
+     (1843, 4756, 416, -1002, -2586, 3588, 3588, -3299, -289, 524288, 4194304, 4194304)),
+)
+
+# Hexagon segment channel roles: TAB[seg] = {M channel, m channel, changing
+# channel} with channel indices 0/1/2 = R/G/B (hsv2rgb hexwalk).
+_CLUSTER_HEX_TAB = (
+    (0, 2, 1),
+    (1, 2, 0),
+    (1, 0, 2),
+    (2, 0, 1),
+    (2, 1, 0),
+    (0, 1, 2),
+)
 
 
 # ---------------------------------------------------------------------------
@@ -310,6 +429,717 @@ class AcmImplHwRk(AcmImplBase):
         out[1] = UO.astype(out.dtype)
         out[2] = VO.astype(out.dtype)
         return out
+
+
+# ---------------------------------------------------------------------------
+# AcmImplHwRkLite
+# ---------------------------------------------------------------------------
+class AcmImplHwRkLite(AcmImplBase):
+    """RK HW_VOP_CLUSTER (ACM_LITE HSV) color adjustment.
+
+    Fixed-point replication of ``rkpq_acm_cluster.cpp`` (RK VOP cluster ACM).
+    Processing domain is RGB/HSV: YUV input is converted to RGB through the
+    13-bit fixed CSC tables first, then to HSV for H/V/S adjustment, and
+    converted back at the end. The 1D delta LUTs (dY/dH/dS by H) use a
+    two-segment hue partition:
+
+      * fine segment   [0, 60]  with ``n_fine`` intervals (default 12, 5 deg)
+      * coarse segment (60, 360) with ``n_coarse`` intervals (default 20, 15 deg)
+
+    The table is point based: index 0 is 0 deg and the last point duplicates
+    360 deg (= 0 deg), so hardware can interpolate the closing segment
+    without address wrapping. ``len_h = n_fine + n_coarse + 1``.
+
+    The 2D gain LUTs keep the legacy 17-point hue axis (``len_hd``) and are
+    sampled uniformly starting from 0 deg. ``GainY_byY``, ``GainS_byY``,
+    ``GainS_byS`` and ``GainY_byS`` are all sampled; ``GainH_byY`` and
+    ``GainH_byS`` are ignored (their tables stay at the identity value for
+    config compatibility).
+
+    Fixed-point conventions (rkpq_acm_cluster.h):
+      * delta tables are S8: 1 raw = 1/1023 (Y), 0.5 deg (H), 1/127 (S gain)
+      * gain tables are S8:  ``gain = raw / 127`` (raw 127 = 1.0x)
+      * global gains are Q8: register range [0, 1023] with 256 = 1.0x
+      * S is Q11 with 1.0 = 2047 (FIX_S_ONE), hue is Q14 (360 deg = 16384)
+      * chroma protect is a hard threshold on C = max-min (Q10, default 20)
+    """
+
+    HUE_START_DEG = 0.0
+    HUE_FINE_SPAN_DEG = 60.0
+    HUE_COARSE_SPAN_DEG = 300.0
+
+    # Fixed-point conventions of rkpq_acm_cluster.cpp
+    FIX_BITS_H = 14
+    FIX_H_ONE = 1 << FIX_BITS_H           # 16384 == 360 deg
+    FIX_H_60_DEG = FIX_H_ONE // 6         # 2730, fine/coarse boundary
+    FIX_BITS_S = 11
+    FIX_S_ONE = (1 << FIX_BITS_S) - 1     # 2047, S normalized full scale
+    PIX_ONE = 1023                        # fixed 10-bit pixel peak
+    GAIN_ONE = 256                        # global gain neutral (Q8)
+
+    # S8 raw delta clamp (rkpq_acm_cluster uses S8 tables for all deltas).
+    DELTA_Y_CLAMP = (-127, 127)
+    DELTA_S_CLAMP = (-127, 127)
+    DELTA_H_CLAMP = (-127, 127)
+
+    # Raw full-scale code ranges of the cluster delta tables. The normalisation
+    # denominator is ``RAW_RANGE / delta_range``, so one raw code maps to
+    # ``delta_range / RAW_RANGE`` in physical units. With the default
+    # delta_range this yields 0.5 deg per raw for H, 1/1023 for Y and 1/127
+    # for the multiplicative S gain.
+    DELTA_H_RAW_RANGE = 127.0
+    DELTA_Y_RAW_RANGE = 127.0
+    DELTA_S_RAW_RANGE = 127.0
+
+    # 2D gain table names kept by the base class; the Lite path samples the
+    # first four and leaves the deleted ones untouched.
+    LITE_GAIN_LUTS = ("gain_ybyy", "gain_sbyy", "gain_sbys", "gain_ybys")
+    REMOVED_GAIN_LUTS = ("gain_hbyy", "gain_hbys")
+
+    def __init__(
+        self,
+        len_y: int = 9,
+        len_s: int = 8,
+        n_coarse: int = 20,
+        n_fine: int = 12,
+        len_h2: int = 17,
+        delta_range: tuple = (0.1241, 1.0, 63.5),
+        use_cordic: bool = True,
+        limited_range: bool = False,
+        chroma_protect: float = ACM_HSV_GRAY_THRESHOLD_S,
+    ):
+        n_coarse = int(n_coarse)
+        n_fine = int(n_fine)
+        # Point-based table: the last point duplicates 360 deg (0 deg).
+        len_h = n_coarse + n_fine + 1
+        if n_coarse < 1 or n_fine < 1:
+            raise ValueError(f"n_coarse/n_fine must be >= 1, got ({n_coarse}, {n_fine})")
+        if not (ACM_LEN_H_MIN <= len_h <= ACM_LEN_H_MAX):
+            raise ValueError(f"n_coarse + n_fine + 1 must be in [{ACM_LEN_H_MIN}, {ACM_LEN_H_MAX}], got {len_h}")
+        if int(len_h2) > 0 and len_h < int(len_h2):
+            raise ValueError(f"len_h ({len_h}) must be >= len_hd ({len_h2})")
+
+        super().__init__(
+            len_y=len_y,
+            len_s=len_s,
+            len_h=len_h,
+            len_hd=len_h2,
+            delta_range=delta_range,
+            use_cordic=use_cordic,
+        )
+        self.name = "AcmImplHwRkLite"
+        self.n_coarse = n_coarse
+        self.n_fine = n_fine
+        self.is_lut4rgb = True
+        self.limited_range = bool(limited_range)
+        self.chroma_protect = float(np.clip(chroma_protect, 0.0, 1.0))
+        self._init_lite_gain_luts()
+        print(
+            f"[ACM] created AcmImplHwRkLite: fine={n_fine}, coarse={n_coarse}, "
+            f"len_h={len_h}, gain hue axis={self.len_hd}, clip type={self.clip_type}"
+        )
+
+    # ------------------------------------------------------------------
+    # Lite configuration helpers
+    # ------------------------------------------------------------------
+    def _init_lite_gain_luts(self) -> None:
+        """Reset Lite gain LUTs to the identity gain value.
+
+        Lite uses the same ``gain = raw / 127`` convention as the legacy
+        paths, so 127 means 1.0x. The tables are set explicitly here to keep
+        the Lite identity independent of the base-class defaults.
+        """
+        for name in self.LITE_GAIN_LUTS + self.REMOVED_GAIN_LUTS:
+            for attr in (f"lut_{name}", f"_default_lut_{name}"):
+                if hasattr(self, attr):
+                    getattr(self, attr)[...] = 127
+
+    def set_hue_partition(self, n_coarse: int, n_fine: int, kernel: np.ndarray = None) -> None:
+        """Change the coarse/fine hue partition with hue-aware resampling.
+
+        ``n_coarse`` / ``n_fine`` count intervals over [60, 360) and [0, 60)
+        respectively. The table is point based, so ``len_h = n_coarse +
+        n_fine + 1`` and the last point duplicates 360 deg. The current 1D
+        delta LUTs are resampled by hue angle (not by array index) so that
+        switching between partitions preserves the tuning curve. The resampled
+        tables also become the new default set, so later ``set_len`` calls use
+        the new partition as the canonical reference.
+        """
+        n_coarse = int(n_coarse)
+        n_fine = int(n_fine)
+        if n_coarse < 1 or n_fine < 1:
+            raise ValueError(f"n_coarse/n_fine must be >= 1, got ({n_coarse}, {n_fine})")
+        total = n_coarse + n_fine + 1
+        if not (ACM_LEN_H_MIN <= total <= ACM_LEN_H_MAX):
+            raise ValueError(f"n_coarse + n_fine + 1 must be in [{ACM_LEN_H_MIN}, {ACM_LEN_H_MAX}], got {total}")
+        if total < self.len_hd:
+            raise ValueError(f"len_h ({total}) must be >= len_hd ({self.len_hd})")
+
+        old_n_coarse, old_n_fine = self.n_coarse, self.n_fine
+        old_luts = (
+            self.lut_delta_ybyh.copy(),
+            self.lut_delta_sbyh.copy(),
+            self.lut_delta_hbyh.copy(),
+        )
+
+        self.n_coarse = n_coarse
+        self.n_fine = n_fine
+        self.set_len(self.len_y, self.len_s, total, self.len_hd, kernel)
+
+        old_total = old_n_coarse + old_n_fine + 1
+        if len(old_luts[0]) != old_total:
+            print(
+                f"[ACM] hue partition resample skipped: current len_h({len(old_luts[0])}) "
+                f"!= old partition({old_total})"
+            )
+            return
+
+        old_angles = self._hue_grid(old_n_coarse, old_n_fine)
+        new_angles = self._hue_grid(n_coarse, n_fine)
+        new_y = self._circular_resample(old_angles, new_angles, old_luts[0])
+        new_s = self._circular_resample(old_angles, new_angles, old_luts[1])
+        new_h = self._circular_resample(old_angles, new_angles, old_luts[2])
+
+        self._default_lut_delta_ybyh = np.clip(
+            np.rint(new_y), self.DELTA_Y_CLAMP[0], self.DELTA_Y_CLAMP[1]
+        ).astype(np.int16)
+        self._default_lut_delta_sbyh = np.clip(
+            np.rint(new_s), self.DELTA_S_CLAMP[0], self.DELTA_S_CLAMP[1]
+        ).astype(np.int16)
+        self._default_lut_delta_hbyh = np.clip(
+            np.rint(new_h), self.DELTA_H_CLAMP[0], self.DELTA_H_CLAMP[1]
+        ).astype(np.int16)
+        self._default_len_h = total
+        self.lut_delta_ybyh = self._default_lut_delta_ybyh.copy()
+        self.lut_delta_sbyh = self._default_lut_delta_sbyh.copy()
+        self.lut_delta_hbyh = self._default_lut_delta_hbyh.copy()
+        self._sync_hue_closure()
+        print(f"[ACM] hue partition changed to fine={n_fine}, coarse={n_coarse} (len_h={total})")
+
+    def _sync_hue_closure(self) -> None:
+        """Force the last hue-table point to equal index 0 (closed table).
+
+        The 1D tables are point based with the final point at 360 deg, so the
+        closing point must mirror index 0 for hardware interpolation. Both the
+        running and the default tables are kept closed.
+        """
+        for name in ("delta_ybyh", "delta_sbyh", "delta_hbyh"):
+            lut = getattr(self, f"lut_{name}", None)
+            if lut is not None and lut.size > 1:
+                lut[-1] = lut[0]
+            default = getattr(self, f"_default_lut_{name}", None)
+            if default is not None and default.size > 1:
+                default[-1] = default[0]
+
+    def _sync_hue_partition_from_len(self) -> None:
+        """Keep n_coarse/n_fine consistent when len_h changes externally."""
+        total = int(self.len_h)
+        if getattr(self, "n_coarse", 0) + getattr(self, "n_fine", 0) + 1 == total:
+            return
+        intervals = max(2, total - 1)
+        # Keep the documented fine-segment share (12 / 32 ~= 0.375).
+        self.n_fine = max(1, int(round(intervals * 0.375)))
+        self.n_coarse = intervals - self.n_fine
+        print(f"[ACM] hue partition re-split to fine={self.n_fine}, coarse={self.n_coarse}")
+
+    def _promote_current_to_default(self) -> None:
+        """Promote the current tables/lengths to the canonical default set."""
+        self._default_len_y = self.len_y
+        self._default_len_s = self.len_s
+        self._default_len_h = self.len_h
+        self._default_len_hd = self.len_hd
+        self._default_lut_delta_ybyh = self.lut_delta_ybyh.copy()
+        self._default_lut_delta_sbyh = self.lut_delta_sbyh.copy()
+        self._default_lut_delta_hbyh = self.lut_delta_hbyh.copy()
+        for name in self.LITE_GAIN_LUTS + self.REMOVED_GAIN_LUTS:
+            setattr(self, f"_default_lut_{name}", getattr(self, f"lut_{name}").copy())
+
+    def set_len(self, len_y: int, len_s: int, len_h: int, len_hd: int = 0, kernel: np.ndarray = None) -> None:
+        """Set LUT lengths; len_h is re-split when the partition changes."""
+        if int(len_hd) > 0 and int(len_h) < int(len_hd):
+            raise ValueError(f"len_h ({len_h}) must be >= len_hd ({len_hd})")
+        super().set_len(len_y, len_s, len_h, len_hd, kernel)
+        self._sync_hue_partition_from_len()
+        self._promote_current_to_default()
+        self._sync_hue_closure()
+
+    def set_step(
+        self, step_y: float, step_s: float, step_h: float, step_h2: float = 0.0, kernel: np.ndarray = None
+    ) -> None:
+        """Set LUT steps; keep the coarse/fine partition consistent."""
+        super().set_step(step_y, step_s, step_h, step_h2, kernel)
+        self._sync_hue_partition_from_len()
+        self._promote_current_to_default()
+        self._sync_hue_closure()
+
+    def set_global_gains(self, gain_y: int, gain_s: int, gain_h: int) -> None:
+        """Set global gains in [0, 1023] (256 = 1.0x, 1023 ~= 4.0x)."""
+        super().set_global_gains(
+            int(np.clip(gain_y, 0, 1023)),
+            int(np.clip(gain_s, 0, 1023)),
+            int(np.clip(gain_h, 0, 1023)),
+        )
+
+    def set_limited_range(self, limited: bool) -> None:
+        """Select limited-range (True) or full-range (False) YUV I/O."""
+        self.limited_range = bool(limited)
+        print(f"[ACM] set limited range: {self.limited_range}")
+
+    # ------------------------------------------------------------------
+    # Config persistence
+    # ------------------------------------------------------------------
+    def dump_json(self, filename: str = "") -> bool:
+        """Write the Lite config including the hue partition and HSV options."""
+        if not filename:
+            super().dump_json("")
+            return True
+        ok = super().dump_json(filename)
+        if not ok:
+            return False
+        try:
+            with open(filename, "r") as f:
+                data = json.load(f)
+            acm = data.get("pq_tuning_param", {}).get("acm", data)
+            acm["acmLite"] = 1
+            acm["acmHuePartitionCoarse"] = int(self.n_coarse)
+            acm["acmHuePartitionFine"] = int(self.n_fine)
+            acm["acmLimitedRange"] = int(bool(self.limited_range))
+            acm["acmChromaProtect"] = float(self.chroma_protect)
+            with open(filename, "w") as f:
+                json.dump(data, f, indent=4, ensure_ascii=False, cls=utl.CompactArrayEncoder)
+            return True
+        except Exception as exc:
+            print(f"[ACM] dump Lite config failed: {exc}")
+            return False
+
+    def load_json(self, filename: str) -> bool:
+        """Load a config and restore the Lite hue partition and HSV options."""
+        if not os.path.exists(filename) or not filename.endswith(".json"):
+            return super().load_json(filename)
+
+        try:
+            with open(filename, "r") as f:
+                raw = json.load(f)
+            acm_data = raw.get("pq_tuning_param", {}).get("acm", raw.get("acm", raw))
+        except Exception:
+            return super().load_json(filename)
+
+        is_lite = bool(acm_data.get("acmLite", 0))
+        total = max(
+            ACM_LEN_H_MIN,
+            min(ACM_LEN_H_MAX, int(acm_data.get("lutLengthH", self.n_coarse + self.n_fine + 1))),
+        )
+        n_coarse = self.n_coarse
+        n_fine = self.n_fine
+        if is_lite:
+            n_coarse = int(acm_data.get("acmHuePartitionCoarse", -1))
+            n_fine = int(acm_data.get("acmHuePartitionFine", -1))
+            if n_coarse < 1 or n_fine < 1 or n_coarse + n_fine + 1 != total:
+                # Missing or legacy partition: fall back to the default ratio.
+                intervals = max(2, total - 1)
+                n_fine = max(1, int(round(intervals * 0.375)))
+                n_coarse = intervals - n_fine
+            # Align canonical lengths with the file so the base loader does
+            # not resample the 1D delta LUTs by array index.
+            self.n_coarse, self.n_fine = n_coarse, n_fine
+            self._default_len_h = total
+            self._default_len_y = int(acm_data.get("lutLengthY", self._default_len_y))
+            self._default_len_s = int(acm_data.get("lutLengthS", self._default_len_s))
+            self._default_len_hd = min(int(acm_data.get("lutLengthHD", self._default_len_hd)), total)
+            self.len_y = self._default_len_y
+            self.len_s = self._default_len_s
+            self.len_h = total
+            self.len_hd = self._default_len_hd
+
+        ok = super().load_json(filename)
+        if not ok:
+            return False
+
+        if is_lite:
+            self.limited_range = bool(acm_data.get("acmLimitedRange", 0))
+            self.chroma_protect = float(
+                np.clip(acm_data.get("acmChromaProtect", self.chroma_protect), 0.0, 1.0)
+            )
+            self.n_coarse, self.n_fine = n_coarse, n_fine
+            self._default_len_h = total
+        else:
+            # Legacy config: keep the Lite table closed with the default split.
+            total = int(self.len_h)
+            intervals = max(2, total - 1)
+            self.n_fine = max(1, int(round(intervals * 0.375)))
+            self.n_coarse = intervals - self.n_fine
+            self._default_len_h = total
+
+        self._sync_hue_closure()
+
+        # Removed gain tables are not used by the Lite path; keep them at the
+        # identity gain so the UI shows neutral data.
+        for name in self.REMOVED_GAIN_LUTS:
+            for attr in (f"lut_{name}", f"_default_lut_{name}"):
+                if hasattr(self, attr):
+                    getattr(self, attr)[...] = 127
+        self.b_lut_ready = True
+        print(f"[ACM] loaded Lite config: fine={self.n_fine}, coarse={self.n_coarse}, len_h={self.len_h}")
+        return True
+
+    # ------------------------------------------------------------------
+    # Public processing entry
+    # ------------------------------------------------------------------
+    def do_acm_u8(self, planar_data: np.ndarray, isRgb: bool = False, use_cordic: Optional[bool] = None) -> np.ndarray:
+        """Apply HW_VOP_CLUSTER to an 8-bit RGB or YUV444 planar image.
+
+        The C model is fixed 10-bit, so 8-bit planes are bit-replicated into
+        the 10-bit domain before processing and rounded back afterwards — the
+        same conversion the verification exe performs on 8-bit inputs.
+        """
+        del use_cordic
+        if isRgb:
+            return self._do_acm_rgb_lite(planar_data)
+        return self._do_acm_yuv_lite(planar_data, depth=8)
+
+    def do_acm_u10(self, planar_data: np.ndarray, isRgb: bool = False, use_cordic: Optional[bool] = None) -> np.ndarray:
+        """Apply HW_VOP_CLUSTER to a 10-bit RGB or YUV444 planar image."""
+        del use_cordic
+        if isRgb:
+            return self._do_acm_rgb_lite(planar_data)
+        return self._do_acm_yuv_lite(planar_data, depth=10)
+
+    # ------------------------------------------------------------------
+    # Bit-depth / domain conversion (the C model is fixed 10-bit)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _to_10bit(plane: np.ndarray) -> np.ndarray:
+        """Expand a pixel plane into the fixed 10-bit domain (u8: bit replication)."""
+        x = plane.astype(np.int64)
+        if plane.dtype == np.uint8:
+            return (x << 2) | (x >> 6)  # 8 -> 10 bit replication, 255 -> 1023
+        return x
+
+    @staticmethod
+    def _from_10bit_planes(planes, depth: int, dtype) -> np.ndarray:
+        """Round fixed 10-bit planes back to the target bit depth ([3, H, W])."""
+        out = np.empty((3,) + planes[0].shape, dtype=dtype)
+        for i, x in enumerate(planes):
+            if depth == 8:
+                out[i] = np.clip((x + 2) >> 2, 0, 255)
+            else:
+                out[i] = np.clip(x, 0, 1023)
+        return out
+
+    @staticmethod
+    def _csc_yuv_to_rgb(y, u, v, limited: bool, cs: int = 1):
+        """13-bit fixed-point YUV444 -> RGB (acm_csc_y2r_table, no normalization)."""
+        c = _CLUSTER_CSC_Y2R[cs][1 if limited else 0]
+
+        def _conv(c0, c1, c2, off):
+            acc = c0 * y + c1 * u + c2 * v + off
+            acc = (acc + (1 << 12) + (acc >> 31)) >> 13
+            return np.clip(acc, 0, 1023)
+
+        return (
+            _conv(c[0], c[1], c[2], c[9]),
+            _conv(c[3], c[4], c[5], c[10]),
+            _conv(c[6], c[7], c[8], c[11]),
+        )
+
+    @staticmethod
+    def _csc_rgb_to_yuv(r, g, b, limited: bool, cs: int = 1):
+        """13-bit fixed-point RGB -> YUV444 (acm_csc_r2y_table, no normalization)."""
+        c = _CLUSTER_CSC_R2Y[cs][1 if limited else 0]
+
+        def _conv(c0, c1, c2, off):
+            acc = c0 * r + c1 * g + c2 * b + off
+            acc = (acc + (1 << 12) + (acc >> 31)) >> 13
+            return np.clip(acc, 0, 1023)
+
+        return (
+            _conv(c[0], c[1], c[2], c[9]),
+            _conv(c[3], c[4], c[5], c[10]),
+            _conv(c[6], c[7], c[8], c[11]),
+        )
+
+    def _do_acm_rgb_lite(self, planar_data: np.ndarray) -> np.ndarray:
+        """Apply the fixed-point cluster chain to a full-range [H, W, 3] RGB image."""
+        if planar_data.ndim != 3 or planar_data.shape[2] != 3:
+            raise ValueError(f"RGB input must be [H, W, 3], got {planar_data.shape}")
+        depth = 8 if planar_data.dtype == np.uint8 else 10
+        r = self._to_10bit(planar_data[..., 0])
+        g = self._to_10bit(planar_data[..., 1])
+        b = self._to_10bit(planar_data[..., 2])
+        r2, g2, b2 = self._proc_cluster_planes(r, g, b)
+        return self._from_10bit_planes((r2, g2, b2), depth, np.uint8 if depth == 8 else np.uint16)
+
+    def _do_acm_yuv_lite(self, planar_data: np.ndarray, depth: int) -> np.ndarray:
+        """Apply the fixed-point cluster chain to a YUV444 planar image."""
+        if planar_data.ndim != 3 or planar_data.shape[0] != 3:
+            raise ValueError(f"YUV input must be [3, H, W], got {planar_data.shape}")
+        y = self._to_10bit(planar_data[0])
+        u = self._to_10bit(planar_data[1])
+        v = self._to_10bit(planar_data[2])
+        r, g, b = self._csc_yuv_to_rgb(y, u, v, self.limited_range)
+        r2, g2, b2 = self._proc_cluster_planes(r, g, b)
+        y2, u2, v2 = self._csc_rgb_to_yuv(r2, g2, b2, self.limited_range)
+        return self._from_10bit_planes((y2, u2, v2), depth, np.uint8 if depth == 8 else np.uint16)
+
+    def apply_hue_preserve(self, rgb: np.ndarray) -> np.ndarray:
+        """YUV->RGB gamut mapping: plain per-channel clip (C model behavior).
+
+        ``rkpq_acm_cluster::yuv444_to_rgb()`` simply clips to [0, 1023]; the
+        hue-preserve clip strategies of the float reference are not used.
+        """
+        return np.clip(rgb, 0.0, 1.0)
+
+    # ------------------------------------------------------------------
+    # Fixed-point HSV core (replicates rkvop_pq_acm_cluster)
+    # ------------------------------------------------------------------
+    @classmethod
+    def _rgb2hsv_fix(cls, r, g, b):
+        """Fixed-point rgb2hsv with rcp/rcp6 tables (replicates rgb2hsv()).
+
+        Input planes are the fixed 10-bit domain; returns (h14 Q14, s11 Q11,
+        v10 pixel domain, c10 chroma).
+        """
+        rcp, rcp6 = _cluster_rcp_tables()
+        M = np.maximum(np.maximum(r, g), b)
+        m = np.minimum(np.minimum(r, g), b)
+        C = M - m
+        s_q11 = _cluster_mul_q(C, rcp[M], _CLUSTER_RCP_BITS - cls.FIX_BITS_S)
+        s11 = np.clip(s_q11, 0, cls.FIX_S_ONE)
+        h14 = np.zeros_like(C)
+        nz = C > 0
+        if np.any(nz):
+            r6 = rcp6[C[nz]]
+            sh = _CLUSTER_RCP6_BITS - cls.FIX_BITS_H
+            hR = (_cluster_mul_q(g[nz] - b[nz], r6, sh) + cls.FIX_H_ONE) & (cls.FIX_H_ONE - 1)
+            hG = _cluster_mul_q(b[nz] - r[nz], r6, sh) + 5461
+            hB = _cluster_mul_q(r[nz] - g[nz], r6, sh) + 10923
+            Mn = M[nz]
+            mR = Mn == r[nz]
+            mG = (Mn == g[nz]) & ~mR
+            mB = (Mn == b[nz]) & ~(mR | mG)
+            h14[nz] = np.where(mR, hR, np.where(mG, hG, hB))
+        return h14, s11, M, C
+
+    @classmethod
+    def _hsv2rgb_fix(cls, h14, s11, v):
+        """Fixed-point hsv2rgb hexagon walk (replicates hsv2rgb()).
+
+        C is reconstructed with div_2047_round, then the segment TAB maps
+        M/m/mid onto R/G/B; gray pixels (S==0) pass V through unchanged.
+        """
+        gray = s11 == 0
+        C = _cluster_div_2047_round(s11 * v)
+        m = v - C
+        t = h14 * 6
+        seg = np.clip(t >> cls.FIX_BITS_H, 0, 5)
+        f14 = t & (cls.FIX_H_ONE - 1)
+        dm = (C * f14 + (1 << (cls.FIX_BITS_H - 1))) >> cls.FIX_BITS_H
+        mid = np.where((seg & 1) == 1, v - dm, m + dm)
+        tab = np.array(_CLUSTER_HEX_TAB)
+        # TAB[seg] = {M channel, m channel, changing channel} as CHANNEL indices
+        mch = tab[seg, 0]  # channel index that receives M
+        dch = tab[seg, 2]  # channel index that receives mid (the rest get m)
+        ch = np.empty((3,) + v.shape, dtype=np.int64)
+        for c in range(3):
+            ch[c] = np.where(mch == c, v, np.where(dch == c, mid, m))
+        return np.where(gray, v, np.clip(ch, 0, cls.PIX_ONE))
+
+    def _hue_index_q6_7(self, h14):
+        """Hue position for the 1D delta LUTs, packed q6_7 (idx<<7 | weight).
+
+        The fine segment [0, 60 deg] holds ``n_fine`` intervals and the coarse
+        segment (60, 360) holds ``n_coarse`` intervals. With the default
+        12/20 split the arithmetic is bit-exact with proc_pixel(); other
+        splits use the same rational layout.
+        """
+        n_fine, n_coarse = self.n_fine, self.n_coarse
+        is_fine = h14 <= self.FIX_H_60_DEG
+        q_fine = (h14 * 6 * n_fine + 64) >> 7
+        h_coarse = h14 - self.FIX_H_60_DEG
+        den = 5 * self.FIX_H_ONE
+        q_coarse = n_fine * 128 + (h_coarse * n_coarse * 768 + (den >> 1)) // den
+        return np.where(is_fine, q_fine, q_coarse)
+
+    def _proc_cluster_planes(self, r, g, b):
+        """Fixed-point pixel chain (replicates proc_pixel()) on 10-bit planes.
+
+        Applies the hard chroma-protect gate, samples the 1D delta LUTs on the
+        coarse/fine hue partition and the 2D gain LUTs, then applies delta
+        H -> V -> S and reconstructs RGB. Also fills the pixel-intermediate
+        caches consumed by the UI readout.
+        """
+        h14, s11, v10, c10 = self._rgb2hsv_fix(r, g, b)
+
+        # ---- chroma protect: hard pass-through below the threshold ----
+        thr = int(np.clip(round(self.chroma_protect * self.PIX_ONE), 0, self.PIX_ONE))
+        protect = c10 < thr
+
+        # ---- hue position for the 1D delta LUTs (coarse/fine partition) ----
+        h_idx_q6_7 = self._hue_index_q6_7(h14)
+        dy_raw = _cluster_sample_delta_lut(self.lut_delta_ybyh.astype(np.int64), h_idx_q6_7)
+        dh_raw = _cluster_sample_delta_lut(self.lut_delta_hbyh.astype(np.int64), h_idx_q6_7)
+        ds_raw = _cluster_sample_delta_lut(self.lut_delta_sbyh.astype(np.int64), h_idx_q6_7)
+
+        # ---- positions for the 2D gain LUTs (q4_7 hue / q3_7 v / q3_7 s) ----
+        hd_idx_q4_7 = (h14 + 4) >> 3
+        ys_v_q3_7 = v10
+        ys_s_q3_7 = s11 >> 1
+        if self.ignore_gain_luts:
+            neutral = np.full_like(dy_raw, 127)
+            gain_yy = gain_sy = gain_ss = gain_ys = neutral
+        else:
+            gain_yy = _cluster_sample_gain_lut2d(self.lut_gain_ybyy.astype(np.int64), ys_v_q3_7, hd_idx_q4_7)
+            gain_sy = _cluster_sample_gain_lut2d(self.lut_gain_sbyy.astype(np.int64), ys_v_q3_7, hd_idx_q4_7)
+            gain_ys = _cluster_sample_gain_lut2d(self.lut_gain_ybys.astype(np.int64), ys_s_q3_7, hd_idx_q4_7)
+            gain_ss = _cluster_sample_gain_lut2d(self.lut_gain_sbys.astype(np.int64), ys_s_q3_7, hd_idx_q4_7)
+
+        # ---- delta_h: hue rotation (0.5 deg per raw, Q14) ----
+        dh0_q14 = dh_raw * 23 - (dh_raw >> 2)
+        dh1_q14 = _cluster_mul_q(dh0_q14, self.gain_h, 8)
+        h_new = (h14 + dh1_q14) & (self.FIX_H_ONE - 1)
+
+        # ---- delta_y: additive brightness delta on V ----
+        dv0 = _cluster_mul_q(dy_raw, gain_yy, 4)
+        dv1 = _cluster_mul_q(dv0, gain_ys, 7)
+        dv2 = _cluster_mul_q(dv1, self.gain_y, 11)
+        v_new = np.clip(v10 + dv2, 0, self.PIX_ONE)
+
+        # ---- delta_s: multiplicative saturation gain (Q11) ----
+        ds0_q11 = (ds_raw << 4) + (ds_raw >> 3)
+        ds1_q11 = _cluster_mul_q(ds0_q11, gain_sy, 4)
+        ds2_q11 = _cluster_mul_q(ds1_q11, gain_ss, 7)
+        ds3_q11 = _cluster_mul_q(ds2_q11, self.gain_s, 11)
+        s_gain_q11 = np.maximum(self.FIX_S_ONE + ds3_q11, 0)
+        s_new = np.clip(
+            (s11 * s_gain_q11 + (1 << (self.FIX_BITS_S - 1))) >> self.FIX_BITS_S, 0, self.FIX_S_ONE
+        )
+
+        r2, g2, b2 = self._hsv2rgb_fix(h_new, s_new, v_new)
+        r2 = np.where(protect, r, r2)
+        g2 = np.where(protect, g, g2)
+        b2 = np.where(protect, b, b2)
+
+        # ---- pixel intermediates for the UI readout ----
+        dr_y, dr_s, dr_h = self.delta_range
+        self._last_delta_y_raw = (dy_raw * float(dr_y) / self.DELTA_Y_RAW_RANGE).copy()
+        self._last_delta_s_raw = (ds_raw * float(dr_s) / self.DELTA_S_RAW_RANGE).copy()
+        self._last_delta_h_raw = (dh_raw * float(dr_h) / self.DELTA_H_RAW_RANGE).copy()
+        self._last_gain_yy = (gain_yy / 127.0).copy()
+        self._last_gain_ys = (gain_ys / 127.0).copy()
+        self._last_gain_sy = (gain_sy / 127.0).copy()
+        self._last_gain_ss = (gain_ss / 127.0).copy()
+        self._last_gain_hy = np.ones_like(self._last_gain_yy)
+        self._last_gain_hs = np.ones_like(self._last_gain_yy)
+        self._last_intermediate_shape = h14.shape
+        self._final_delta_y = (dv2 / float(self.PIX_ONE)).copy()
+        self._final_delta_s = (s_gain_q11 / float(self.FIX_S_ONE) - 1.0).copy()
+        self._final_delta_h = (dh1_q14 * 360.0 / self.FIX_H_ONE).copy()
+        return r2, g2, b2
+
+    # ------------------------------------------------------------------
+    # LUT sampling helpers
+    # ------------------------------------------------------------------
+    def _hue_grid(self, n_coarse: int, n_fine: int) -> np.ndarray:
+        """Return hue angles in degrees for the point-based hue table.
+
+        Index 0 is 0 deg. The fine segment [0, 60) uses ``n_fine`` intervals,
+        the coarse segment [60, 360) uses ``n_coarse`` intervals, and the last
+        point duplicates 360 deg (same value as index 0). The returned length
+        is ``n_fine + n_coarse + 1``.
+        """
+        fine = np.linspace(
+            0.0, self.HUE_FINE_SPAN_DEG, n_fine + 1, dtype=np.float32)
+        coarse = np.linspace(
+            self.HUE_FINE_SPAN_DEG,
+            self.HUE_FINE_SPAN_DEG + self.HUE_COARSE_SPAN_DEG,
+            n_coarse + 1,
+            dtype=np.float32,
+        )[1:]
+        return np.concatenate([fine, coarse])
+
+    @staticmethod
+    def _circular_resample(
+        old_angles: np.ndarray, new_angles: np.ndarray, old_values: np.ndarray
+    ) -> np.ndarray:
+        """Resample 1D LUT values by hue angle on a closed 0..360 grid.
+
+        Both angle arrays are expected to be the output of :meth:`_hue_grid`:
+        monotonically increasing from 0 to 360 deg with the last value
+        mirroring the first one.
+        """
+        angles = np.asarray(old_angles, dtype=np.float32)
+        values = np.asarray(old_values, dtype=np.float32)
+        new = np.clip(np.asarray(new_angles, dtype=np.float32), 0.0, 360.0)
+        return np.interp(new, angles, values).astype(np.float32)
+
+    def _hue_pos_coarse_fine(self, h_deg: np.ndarray):
+        """Map hue to a fractional index in the point-based hue table.
+
+        Index 0 is 0 deg, ``n_fine`` intervals cover [0, 60) and ``n_coarse``
+        intervals cover [60, 360). The last point duplicates 360 deg, so the
+        closing segment interpolates against it without address wrapping.
+        """
+        n_coarse = self.n_coarse
+        n_fine = self.n_fine
+        n_hue = n_coarse + n_fine + 1
+
+        h = np.mod(h_deg, 360.0)
+        is_fine = h < self.HUE_FINE_SPAN_DEG
+        u_fine = h / self.HUE_FINE_SPAN_DEG * n_fine
+        u_coarse = n_fine + (h - self.HUE_FINE_SPAN_DEG) / self.HUE_COARSE_SPAN_DEG * n_coarse
+        u = np.where(is_fine, u_fine, u_coarse)
+
+        i0 = np.clip(np.floor(u).astype(np.int32), 0, n_hue - 2)
+        i1 = i0 + 1
+        f = np.clip(u - i0, 0.0, 1.0).astype(np.float32)
+        return i0, i1, f
+
+    # ------------------------------------------------------------------
+    # Exe-compatible config dump (rkpq_acm_cluster::load_json key names)
+    # ------------------------------------------------------------------
+    def dump_exe_json(self, filename: str) -> bool:
+        """Write an exe-compatible config for the HW_VOP_CLUSTER CModel demo.
+
+        ``rkpq_acm_cluster::load_json()`` expects ``pq_tuning_param.acm`` to be
+        an ARRAY holding C key names (lutDeltaY / lutGainYbyY / yhsGains /
+        chromaProtect / ...), which differs from the GUI's own JSON layout.
+        Tables are dumped in the raw code domain (S8 delta, gain 127 = 1.0x,
+        chromaProtect as a Q10 integer).
+        """
+        try:
+            acm = {
+                "lutLensYsh": utl.NoIndent(
+                    [int(self.len_y), int(self.len_s), int(self.len_h), int(self.len_hd)]
+                ),
+                "nbFineH": int(self.n_fine),
+                "nbCarseH": int(self.n_coarse),
+                "lutDeltaY": utl.NoIndent(np.clip(self.lut_delta_ybyh, -127, 127).astype(int).tolist()),
+                "lutDeltaH": utl.NoIndent(np.clip(self.lut_delta_hbyh, -127, 127).astype(int).tolist()),
+                "lutDeltaS": utl.NoIndent(np.clip(self.lut_delta_sbyh, -127, 127).astype(int).tolist()),
+                "lut2dAxis4hd": 1,
+                "lutGainYbyY": utl.NoIndent(np.clip(self.lut_gain_ybyy, -128, 127).astype(int).flatten().tolist()),
+                "lutGainSbyY": utl.NoIndent(np.clip(self.lut_gain_sbyy, -128, 127).astype(int).flatten().tolist()),
+                "lutGainYbyS": utl.NoIndent(np.clip(self.lut_gain_ybys, -128, 127).astype(int).flatten().tolist()),
+                "lutGainSbyS": utl.NoIndent(np.clip(self.lut_gain_sbys, -128, 127).astype(int).flatten().tolist()),
+                "enable": 1,
+                "chromaProtect": int(np.clip(round(self.chroma_protect * 1023), 0, 1023)),
+                "yhsGains": utl.NoIndent(
+                    [
+                        int(np.clip(self.gain_y, 0, 1023)),
+                        int(np.clip(self.gain_h, 0, 1023)),
+                        int(np.clip(self.gain_s, 0, 1023)),
+                    ]
+                ),
+            }
+            data = {"pq_tuning_param": {"acm": [acm]}}
+            json_data = json.dumps(data, indent=4, ensure_ascii=False, cls=utl.CompactArrayEncoder)
+            with open(filename, "w") as f:
+                f.write(json_data)
+            print(f"[ACM] exe config saved to file '{filename}'")
+            return True
+        except Exception as exc:
+            print(f"[ACM] dump exe config failed: {exc}")
+            return False
 
 
 # ---------------------------------------------------------------------------

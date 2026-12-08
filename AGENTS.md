@@ -58,10 +58,10 @@ CLI 交互式工具（主入口）:
 python script/cli_helper_main.py [RK3572|RK3576|RK3538]
 ```
 
-PQ 统一 GUI 验证工具:
+PQ 链式流水线 GUI 宿主 (PySide6):
 
 ```bash
-python script/verify_tool_app/pq_verify_tool.py
+python script/verify_tool_app/test_app_pq.py
 ```
 
 ACM 专用测试应用 (PySide6):
@@ -102,9 +102,9 @@ python script/verify_tool_app/test_app_acm.py
 
 ### GUI 验证工具
 
-GUI 层统一工具使用 **PySimpleGUI**，ACM 测试应用使用 **PySide6 (Qt)**：
+GUI 层调试工具统一使用 **PySide6 (Qt)**：
 
-- [pq_verify_tool.py](script/verify_tool_app/pq_verify_tool.py): 多 Tab 流水线工具 (I/O → CSC → DCI → SHP)。模块通过 Tab 模式注册：每个 `ui_*.py` 导出 `TAB_LABEL`、`build_controls()`、`process()` 和事件处理函数。
+- [test_app_pq.py](script/verify_tool_app/test_app_pq.py): 链式流水线宿主窗口 (I/O → CSC → DCI → SHP 等)，模块以 `ui_impl/*_ui_impl.py` 控制器 + Tab 模式接入。
 - [test_app_acm.py](script/verify_tool_app/test_app_acm.py): 独立的 ACM 可视化工具，支持实时 HSV 图表、LUT 曲线图、像素级 H-marker 同步。
 - [ui_gen/](script/verify_tool_app/ui_gen/): 从 `.ui` 文件自动生成的 PySide6 UI 类（已在 `.gitignore` 中忽略，不要手动修改）。
 - [ui_impl/](script/verify_tool_app/ui_impl/): 手写的 UI 控制器和 widget 实现（当需要修改 UI 行为时，应修改这里的文件）。

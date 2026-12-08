@@ -4,20 +4,28 @@ ACM tab controller — encapsulates all ACM-related UI behavior and state.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+import json
 import logging
 import os
+import subprocess
+import tempfile
 import time
 
 import numpy as np
 from PySide6.QtCore import QRect, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QFileDialog,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QMainWindow,
     QMessageBox,
+    QPushButton,
     QSizePolicy,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -64,6 +72,17 @@ try:
     from ...script.utils import clamp
 except ImportError:
     from script.utils import clamp
+
+
+def _resolve_exe_path(path: str) -> str:
+    """Resolve a relative exe path against the project root; '' stays ''."""
+    if not path:
+        return ""
+    if os.path.isabs(path):
+        return path
+    root = os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.dirname(os.path.abspath(__file__)))))
+    return os.path.join(root, path)
 
 try:
     from ..config_actions import (
@@ -171,6 +190,19 @@ class SingleCurveChartWidget(QWidget):
         self.value_range = value_range
         self.curve_color = curve_color
         self.values: list[int] = [0]
+        # Legacy uniform tables duplicate the hue boundary at index 0 / N-1;
+        # ACM_LITE uses a circular coarse/fine table where they differ.
+        self.h_cycle_closure = True
+        # (n_coarse, n_fine, coarse_span_deg, fine_span_deg) when the axis
+        # follows ACM_LITE hue angles; None keeps the legacy uniform spacing.
+        self.hue_partition: tuple[int, int, float, float] | None = None
+        # Y-axis labels show raw LUT values multiplied by this factor, so the
+        # ticks follow the active max-delta setting without moving the curve.
+        self.axis_scale = 1.0
+        self.axis_decimals = 0
+        # Custom Y-axis tick values (raw chart values). None keeps the default
+        # 9 evenly spaced ticks across value_range.
+        self.axis_ticks: list[float] | None = None
         self.padding = 40
         self.sample_positions: list[float] = []
         self.sample_values: list[float] = []
@@ -197,6 +229,138 @@ class SingleCurveChartWidget(QWidget):
         """Replace the underlying integer-indexed LUT values and repaint."""
         self.values = [int(v) for v in values]
         self.update()
+
+    def set_h_cycle_closure(self, enabled: bool) -> None:
+        """Enable or disable mirrored first/last sample values."""
+        self.h_cycle_closure = bool(enabled)
+
+    def set_value_range(self, value_min: int, value_max: int) -> None:
+        """Replace the plotted raw value range (e.g. HW_VOP_CLUSTER uses +/-127)."""
+        if value_min >= value_max:
+            return
+        if self.value_range == (value_min, value_max):
+            return
+        self.value_range = (value_min, value_max)
+        self.update()
+
+    def set_background_image(self, path: str) -> None:
+        """Load a chart background image; an empty or missing path clears it."""
+        pixmap = QPixmap(path) if path and os.path.isfile(path) else None
+        if pixmap is not None and pixmap.isNull():
+            pixmap = None
+        self._bg_pixmap = pixmap
+        self.update()
+
+    def set_axis_scale(self, scale: float, decimals: int = 0) -> None:
+        """Scale the Y-axis labels without moving the plotted curve.
+
+        ``scale`` converts a raw LUT value into the physical unit shown on the
+        axis (degrees for delta-H, normalised delta for delta-Y/S), so the
+        ticks follow the active max-delta setting.
+        """
+        scale = float(scale) if scale > 0 else 1.0
+        decimals = max(0, int(decimals))
+        if abs(scale - self.axis_scale) < 1e-9 and decimals == self.axis_decimals:
+            return
+        self.axis_scale = scale
+        self.axis_decimals = decimals
+        self.update()
+
+    def set_axis_ticks(self, ticks: list[float] | None) -> None:
+        """Set explicit Y-axis tick values; None restores the default 9 ticks.
+
+        The ticks are raw chart values (before ``axis_scale`` conversion) and
+        the horizontal grid lines follow their real positions.
+        """
+        ticks = [float(t) for t in ticks] if ticks else None
+        if ticks == self.axis_ticks:
+            return
+        self.axis_ticks = ticks
+        self.update()
+
+    def set_hue_partition_axis(
+        self,
+        n_coarse: int | None,
+        n_fine: int | None,
+        coarse_span_deg: float = 300.0,
+        fine_span_deg: float = 60.0,
+    ) -> None:
+        """Enable or disable the ACM_LITE coarse/fine hue axis layout.
+
+        With the layout enabled the horizontal axis is drawn by hue angle
+        instead of by LUT index: the fine segment [0, fine_span) uses
+        ``n_fine`` intervals and the coarse segment [fine_span, 360) uses
+        ``n_coarse`` intervals. The table is point based, so its length is
+        ``n_fine + n_coarse + 1``.
+
+        Passing ``None`` (or a non-positive partition) restores the legacy
+        uniform index spacing used by the other algorithms.
+        """
+        if not n_coarse or not n_fine or n_coarse < 1 or n_fine < 1:
+            self.hue_partition = None
+        else:
+            self.hue_partition = (
+                int(n_coarse),
+                int(n_fine),
+                max(1.0, float(coarse_span_deg)),
+                max(1.0, float(fine_span_deg)),
+            )
+        self.update()
+
+    def _index_ratio(self, index: float) -> float:
+        """Map a fractional LUT index to a normalised X position in [0, 1].
+
+        Legacy tables spread every index evenly. ACM_LITE lays the axis out
+        by hue angle so the dense fine segment keeps its real angular
+        resolution instead of being stretched to the same width as the
+        coarse segment.
+        """
+        n = len(self.values)
+        if n <= 1:
+            return 0.0
+        idx = float(index)
+        if self.hue_partition is None:
+            return clamp(idx / (n - 1), 0.0, 1.0)
+        n_coarse, n_fine, coarse_span, fine_span = self.hue_partition
+        if n_coarse < 1 or n_fine < 1 or n_coarse + n_fine + 1 != n:
+            # Partition and table length are out of sync; fall back to the
+            # uniform spacing until the next sync.
+            return clamp(idx / (n - 1), 0.0, 1.0)
+        if idx <= n_fine:
+            angle = idx / n_fine * fine_span
+        else:
+            angle = fine_span + (idx - n_fine) / n_coarse * coarse_span
+        return clamp(angle / (coarse_span + fine_span), 0.0, 1.0)
+
+    def _ratio_to_x(self, ratio: float) -> float:
+        """Convert a normalised X position into widget coordinates."""
+        chart_width = self.width() - 2 * self.padding
+        return self.padding + chart_width * clamp(ratio, 0.0, 1.0)
+
+    def _tick_indices(self) -> list[int]:
+        """Return the LUT indices that receive an X-axis tick label.
+
+        ACM_LITE compresses the whole fine segment into the first sixth of
+        the axis, so labelling every index would overlap; use a coarser
+        stride per segment instead.
+        """
+        n = len(self.values)
+        if n < 2:
+            return []
+        if self.hue_partition is None:
+            return list(range(0, n, 2))
+        n_coarse, n_fine = self.hue_partition[0], self.hue_partition[1]
+        if n_coarse < 1 or n_fine < 1 or n_coarse + n_fine + 1 != n:
+            return list(range(0, n, 2))
+        fine_step = max(1, int(round(n_fine / 3.0)))
+        coarse_step = max(1, int(round(n_coarse / 5.0)))
+        ticks = list(range(0, n_fine + 1, fine_step))
+        if ticks[-1] != n_fine:
+            ticks.append(n_fine)
+        ticks.extend(range(n_fine + coarse_step, n, coarse_step))
+        if ticks[-1] != n - 1:
+            ticks.append(n - 1)
+        return ticks
 
     def get_values(self) -> list[int]:
         """Return the integer-indexed LUT values."""
@@ -253,30 +417,33 @@ class SingleCurveChartWidget(QWidget):
         self.update()
 
     def _value_to_y(self, value: int | float) -> float:
-        """Map a chart value to widget coordinates."""
+        """Map a chart value to widget coordinates, clamped to the plot area."""
         value_min, value_max = self.value_range
         chart_height = self.height() - 2 * self.padding
         ratio = (value - value_min) / (value_max - value_min)
-        return self.padding + chart_height * (1 - ratio)
+        y_pos = self.padding + chart_height * (1 - ratio)
+        return clamp(y_pos, float(self.padding), float(self.height() - self.padding))
+
+    def _format_value(self, value: float) -> str:
+        """Format a raw chart value in the physical unit shown on the Y axis."""
+        value_min, value_max = self.value_range
+        clipped = clamp(float(value), float(value_min), float(value_max))
+        display = clipped * self.axis_scale
+        if self.axis_decimals > 0:
+            return f"{display:.{self.axis_decimals}f}"
+        return str(int(round(display)))
 
     def _index_position(self, index: int) -> tuple[float, float]:
         """Return the widget-space position for an integer-indexed point."""
-        chart_width = self.width() - 2 * self.padding
-        n = len(self.values)
-        x_pos = self.padding
-        if n > 1:
-            x_pos = self.padding + chart_width * index / (n - 1)
-        y_pos = self._value_to_y(self.values[index] if 0 <= index < n else 0)
+        x_pos = self._ratio_to_x(self._index_ratio(index))
+        y_pos = self._value_to_y(self.values[index] if 0 <= index < len(self.values) else 0)
         return x_pos, y_pos
 
     def _sample_position(self, index: int) -> tuple[float, float]:
         """Return the widget-space position for a sample point."""
-        chart_width = self.width() - 2 * self.padding
-        n = len(self.values)
         x_pos = self.padding
-        if n > 1 and 0 <= index < len(self.sample_positions):
-            ratio = self.sample_positions[index] / (n - 1)
-            x_pos = self.padding + chart_width * clamp(ratio, 0.0, 1.0)
+        if 0 <= index < len(self.sample_positions):
+            x_pos = self._ratio_to_x(self._index_ratio(self.sample_positions[index]))
         y_value = self.sample_values[index] if 0 <= index < len(self.sample_values) else 0.0
         return x_pos, self._value_to_y(y_value)
 
@@ -284,19 +451,13 @@ class SingleCurveChartWidget(QWidget):
         """Map the input H index to the widget x position."""
         if self.reference_h_index is None or len(self.values) <= 1:
             return None
-        chart_width = self.width() - 2 * self.padding
-        ratio = self.reference_h_index / max(1, len(self.values) - 1)
-        ratio = clamp(ratio, 0.0, 1.0)
-        return self.padding + chart_width * ratio
+        return self._ratio_to_x(self._index_ratio(self.reference_h_index))
 
     def _reference_x_position_out(self) -> float | None:
         """Map the output H index to the widget x position."""
         if self.reference_h_index_out is None or len(self.values) <= 1:
             return None
-        chart_width = self.width() - 2 * self.padding
-        ratio = self.reference_h_index_out / max(1, len(self.values) - 1)
-        ratio = clamp(ratio, 0.0, 1.0)
-        return self.padding + chart_width * ratio
+        return self._ratio_to_x(self._index_ratio(self.reference_h_index_out))
 
     def paintEvent(self, event: object) -> None:
         """Paint the chart background, integer-indexed points and sample points."""
@@ -322,16 +483,30 @@ class SingleCurveChartWidget(QWidget):
             )
             painter.drawPixmap(chart_rect.topLeft(), bg)
 
-        # Horizontal grid lines (light gray dashed)
+        # Horizontal grid lines (light gray dashed), drawn at the tick values
+        value_min, value_max = self.value_range
+        if self.axis_ticks is not None:
+            tick_values = list(self.axis_ticks)
+        else:
+            tick_values = [value_min + (value_max - value_min) * idx / 8 for idx in range(9)]
         painter.setPen(QPen(QColor(140, 140, 140), 0.5, Qt.DashLine))
-        for idx in range(9):
-            y_pos = self.padding + chart_height * idx / 8
+        for tick in tick_values:
+            y_pos = self._value_to_y(tick)
             painter.drawLine(self.padding, int(y_pos), width - self.padding, int(y_pos))
 
         # Zero line
         painter.setPen(QPen(QColor(100, 100, 100), 2, Qt.DashLine))
         mid_y = self._value_to_y(0)
         painter.drawLine(self.padding, int(mid_y), width - self.padding, int(mid_y))
+
+        # Fine/coarse hue partition divider (ACM_LITE only)
+        if self.hue_partition is not None:
+            n_coarse, n_fine = self.hue_partition[0], self.hue_partition[1]
+            if n_coarse > 0 and n_fine > 0 and n_coarse + n_fine + 1 == n:
+                x_div = self._ratio_to_x(self._index_ratio(float(n_fine)))
+                painter.setPen(QPen(QColor(120, 120, 120), 1, Qt.DashLine))
+                painter.drawLine(int(x_div), self.padding,
+                                 int(x_div), height - self.padding)
 
         # H_in reference line (dark dashed)
         ref_x = self._reference_x_position()
@@ -383,23 +558,32 @@ class SingleCurveChartWidget(QWidget):
                 x1, y1 = self._index_position(idx)
                 x2, y2 = self._index_position(idx + 1)
                 painter.drawLine(int(x1), int(y1), int(x2), int(y2))
+            # ACM_LITE hue tables are circular: close the curve from the last
+            # entry back to index 0 at the far right edge.
+            if self.h_cycle_closure and self.hue_partition is not None:
+                x1, y1 = self._index_position(n - 1)
+                painter.drawLine(
+                    int(x1), int(y1),
+                    int(self._ratio_to_x(1.0)), int(self._value_to_y(self.values[0])))
 
-        # X-axis tick labels every 2 points
+        # X-axis tick labels (stride adapts to the coarse/fine hue partition)
         font = painter.font()
         font.setPointSize(9)
         painter.setFont(font)
         painter.setPen(QColor(40, 40, 40))
         if n >= 2:
-            for idx in range(0, n, 2):
+            for idx in self._tick_indices():
                 x_pos, _ = self._index_position(idx)
                 painter.drawLine(int(x_pos), int(height - self.padding),
                                  int(x_pos), int(height - self.padding + 4))
                 text_rect = self._clamp_text_rect(QRect(int(x_pos) - 18, int(height - self.padding + 6), 36, 14))
                 painter.drawText(text_rect, Qt.AlignCenter, str(idx))
 
-        # Y-axis range labels
-        for value in (255, 192, 128, 64, 0, -64, -128, -192, -255):
-            painter.drawText(5, int(self._value_to_y(value) + 4), str(value))
+        # Y-axis labels: one per tick, converted to the physical unit of the
+        # active max-delta setting
+        for tick in tick_values:
+            painter.drawText(5, int(self._value_to_y(tick) + 4),
+                             self._format_value(tick))
 
         # Integer-indexed points: small filled circles + value label
         # (even indices above the curve, odd indices below the curve)
@@ -413,7 +597,7 @@ class SingleCurveChartWidget(QWidget):
             else:
                 text_rect = QRect(int(x_pos) - 22, int(y_pos) + 8, 44, 14)
             text_rect = self._clamp_text_rect(text_rect)
-            painter.drawText(text_rect, Qt.AlignCenter, str(int(self.values[idx])))
+            painter.drawText(text_rect, Qt.AlignCenter, self._format_value(self.values[idx]))
 
         # Sample-point overlay: white dashed hollow circles (filled when selected).
         sample_radius = 4
@@ -469,12 +653,13 @@ class SingleCurveChartWidget(QWidget):
             new_value = int(round(value_min + ratio * (value_max - value_min)))
             self.sample_values[self.dragging_sample] = new_value
             # H-cycle closure: sample 0 and sample n-1 share the same value.
-            n_vals = len(self.sample_values)
-            if n_vals > 1:
-                if self.dragging_sample == 0:
-                    self.sample_values[n_vals - 1] = new_value
-                elif self.dragging_sample == n_vals - 1:
-                    self.sample_values[0] = new_value
+            if self.h_cycle_closure:
+                n_vals = len(self.sample_values)
+                if n_vals > 1:
+                    if self.dragging_sample == 0:
+                        self.sample_values[n_vals - 1] = new_value
+                    elif self.dragging_sample == n_vals - 1:
+                        self.sample_values[0] = new_value
             self.samplePointChanged.emit(self.dragging_sample, list(self.sample_values))
             self.update()
             return
@@ -507,17 +692,35 @@ class AcmUiController:
     """Controls the ACM tab: algorithm selection, delta editing, and LUT visualization."""
 
     _SUPPORTED_CLIP_TYPES: tuple[str, ...] = ("easy_clip", "radial_clip", "luma_clip")
-    _ALGO_KEYS: tuple[str, ...] = ("VOP_VP_ACM", "SW_ACM", "EVIDEO_ACM", "SW_ACM_VARIANT")
+    _ALGO_KEYS: tuple[str, ...] = ("VOP_VP_ACM", "SW_ACM", "EVIDEO_ACM", "SW_ACM_VARIANT", "HW_RK_LITE")
     _ALGO_DISPLAY_TEXTS: tuple[str, ...] = (
-        "HW_VOP (9,13,65,17)",
+        "HW_VOP_VP (9,13,65,17)",
         "SW_RK (9,13,65,65)",
         "SW_Sonnoc (9,13,65,65)",
-        "ACM_LITE (custom)",
+        "SW_Variant (custom)",
+        "HW_VOP_CLUSTER (9, 8, 12+21=33, 17, HSV)",
     )
     _HW_ALGO_KEY = "VOP_VP_ACM"
-    # 支持 RGB/HSV 处理路径的算法（do_acm 尊重 isRgb：SW_RK/SW_Sonnoc 走基类
-    # _do_acm_rgb，ACM_LITE 走自身 _do_acm_rgb_variant；HW_VOP 恒走 YUV）。
-    _RGB_PATH_ALGOS: tuple[str, ...] = ("SW_ACM", "EVIDEO_ACM", "SW_ACM_VARIANT")
+    _LITE_ALGO_KEY = "HW_RK_LITE"
+    # Gain tabs: each tab shows the delta curve on top, then the by-Y and by-S
+    # sub tables. Entries are (table widget name, delta key, gain blocks).
+    _GAIN_TABLES: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] = (
+        ("table_gainY", "y", (("ybyy", "GainY by Y"), ("ybys", "GainY by S"))),
+        ("table_gainS", "s", (("sbyy", "GainS by Y"), ("sbys", "GainS by S"))),
+        ("table_gainH", "h", (("hbyy", "GainH by Y"), ("hbys", "GainH by S"))),
+    )
+    # Delta-chart background images: (legacy, Lite). The Lite set follows the
+    # 0..360 deg HSV axis and its delta semantics.
+    _RESOURCE_DIR = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resource")
+    _DELTA_BG_IMAGES: dict[str, tuple[str, str]] = {
+        "y": ("Acm_Y_deltaImg.bmp", "AcmLite_Y_deltaImg.bmp"),
+        "s": ("Acm_S_deltaImg.bmp", "AcmLite_S_deltaImg.bmp"),
+        "h": ("Acm_H_deltaImg.bmp", "AcmLite_H_deltaImg.bmp"),
+    }
+    # 支持 RGB/HSV 处理路径的算法：软件路径走基类 _do_acm_rgb，
+    # ACM_LITE 走自身 _do_acm_rgb_lite；HW_VOP 恒走 YUV。
+    _RGB_PATH_ALGOS: tuple[str, ...] = ("SW_ACM", "EVIDEO_ACM", "SW_ACM_VARIANT", "HW_RK_LITE")
 
     # ------------------------------------------------------------------ #
     # Initialization                                                     #
@@ -588,18 +791,31 @@ class AcmUiController:
         self._frozen_pixel_y: int | None = None
         self._colorspace_user_override = False
         self._suppress_colorspace_signal = False
+        # CModel EXE 模式（cbox_useExe）：勾选后图像由 acm_demo 处理。
+        self._use_exe = False
+        self._exe_path = ""
+        self._exe_work_dir = tempfile.gettempdir()
 
         # --- ACM algorithm instances ---
-        from script.acm.acm_impls import AcmImplHwRk, AcmImplSwRk, AcmImplSwEvideo, AcmImplSwVariant
+        from script.acm.acm_impls import (
+            AcmImplHwRk,
+            AcmImplHwRkLite,
+            AcmImplSwRk,
+            AcmImplSwEvideo,
+            AcmImplSwVariant,
+        )
 
         self.acm_instances = {
             "VOP_VP_ACM": AcmImplHwRk(),
             "SW_ACM": AcmImplSwRk(),
             "EVIDEO_ACM": AcmImplSwEvideo(),
             "SW_ACM_VARIANT": AcmImplSwVariant(),
+            "HW_RK_LITE": AcmImplHwRkLite(),
         }
         self.current_algo = "VOP_VP_ACM"
         self._apply_algo_display_names()
+        # Row index -> (lut suffix, local row) for the 2D gain table editors.
+        self._gain_row_maps: dict[str, list[tuple[str, int] | None]] = {}
 
         # --- Delta chart state ---
         self.full_delta_ybyh = None
@@ -615,16 +831,16 @@ class AcmUiController:
         self._suppress_sample_signal = False
 
         # --- Chart widgets (hosted inside ACM tab) ---
-        _res_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "resource")
+        _res_dir = self._RESOURCE_DIR
         self.delta_chart_y = SingleCurveChartWidget(
             (ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX), QColor(255, 200, 0),
-            bg_image_path=os.path.join(_res_dir, "Y_deltaImg.bmp"))
+            bg_image_path=os.path.join(_res_dir, self._DELTA_BG_IMAGES["y"][0]))
         self.delta_chart_s = SingleCurveChartWidget(
             (ACM_DELTA_S_MIN, ACM_DELTA_S_MAX), QColor(0, 180, 0),
-            bg_image_path=os.path.join(_res_dir, "S_deltaImg.bmp"))
+            bg_image_path=os.path.join(_res_dir, self._DELTA_BG_IMAGES["s"][0]))
         self.delta_chart_h = SingleCurveChartWidget(
             (ACM_DELTA_H_MIN, ACM_DELTA_H_MAX), QColor(0, 100, 255),
-            bg_image_path=os.path.join(_res_dir, "H_deltaImg.bmp"))
+            bg_image_path=os.path.join(_res_dir, self._DELTA_BG_IMAGES["h"][0]))
         for host, chart in (
             (self.ui.widget_delta_y_host, self.delta_chart_y),
             (self.ui.widget_delta_s_host, self.delta_chart_s),
@@ -651,12 +867,15 @@ class AcmUiController:
         if hasattr(self.ui, "radioButton_colorspace_hsv"):
             self.ui.radioButton_colorspace_hsv.setToolTip(
                 "HSV mode binds isLut4Rgb=1 (RGB/HSV LUT path); loading a config "
-                "with isLut4Rgb reflects back to this selection. HW_VOP is YUV-only."
+                "with isLut4Rgb reflects back to this selection. "
+                "HW_VOP_VP is YUV-only."
             )
         self._sync_clip_type_ui_state()
         self._on_acm_colorspace_changed()
         self._sync_ctrl_point_slider(self._get_current_acm().len_h)
         self._reload_delta_controls_from_acm()
+        self._sync_lite_options_state()
+        self._setup_gain_tables()
         self._on_lut_visualization_toggled(bool(self.ui.checkBox_lut_config.isChecked()))
 
     def _is_acm_enabled(self) -> bool:
@@ -746,12 +965,20 @@ class AcmUiController:
             lambda v: ui.spinBox_max_delta_s.setValue(v / 100.0))
         ui.spinBox_max_delta_s.valueChanged.connect(
             lambda v: ui.slider_max_delta_s.setValue(int(v * 100 + 0.5)))
-        self._connect_slider_spin(ui.slider_max_delta_h, ui.spinBox_max_delta_h)
+        # max_delta_h: slider runs in 0.5 deg units, the spin box in degrees
+        # (HW_VOP_CLUSTER needs the 0.5 deg granularity).
+        ui.slider_max_delta_h.valueChanged.connect(
+            lambda v: ui.spinBox_max_delta_h.setValue(v * 0.5))
+        ui.spinBox_max_delta_h.valueChanged.connect(
+            lambda v: ui.slider_max_delta_h.setValue(int(v * 2 + 0.5)))
         ui.slider_max_delta_y.valueChanged.connect(self._schedule_auto_run)
         ui.slider_max_delta_s.valueChanged.connect(self._schedule_auto_run)
         ui.slider_max_delta_h.valueChanged.connect(self._schedule_auto_run)
         ui.radioButton_colorspace_yhs.toggled.connect(self._on_acm_colorspace_changed)
         ui.radioButton_colorspace_hsv.toggled.connect(self._on_acm_colorspace_changed)
+        ui.cbox_useExe.toggled.connect(self._on_use_exe_toggled)
+        ui.btn_browseExe.clicked.connect(self._on_browse_exe)
+        ui.btn_openDir.clicked.connect(self._on_open_exe_dir)
         self.delta_chart_y.dataChanged.connect(
             lambda changed_index, values: self._on_delta_chart_changed("y", changed_index, values)
         )
@@ -808,16 +1035,413 @@ class AcmUiController:
     def _apply_algo_display_names(self) -> None:
         """Refresh the visible algorithm names shown by the combo box."""
         combo = self.ui.comboBox_algo_type
+        while combo.count() < len(self._ALGO_DISPLAY_TEXTS):
+            combo.addItem("")
         for index, text in enumerate(self._ALGO_DISPLAY_TEXTS):
             if index < combo.count():
                 combo.setItemText(index, text)
 
+    def _is_lite_algo(self, algo_name: str | None = None) -> bool:
+        """Return True when the active (or given) algorithm is ACM_LITE HSV."""
+        return (algo_name or self.current_algo) == self._LITE_ALGO_KEY
+
+    def _sync_lite_options_state(self) -> None:
+        """Configure chart closure and shared controls for the active algo."""
+        for name in ("delta_chart_y", "delta_chart_s", "delta_chart_h"):
+            chart = getattr(self, name, None)
+            if chart is not None:
+                # The hue table stores its closing point, so the first and
+                # last samples mirror each other for every algorithm.
+                chart.set_h_cycle_closure(True)
+        self._sync_hue_axis_layout()
+        self._sync_delta_chart_axes()
+        self._sync_offset_controls()
+
+    # ------------------------------------------------------------------ #
+    # 2D gain tables                                                     #
+    # ------------------------------------------------------------------ #
+
+    def _setup_gain_tables(self) -> None:
+        """Prepare the three gain tables and connect their edit signals."""
+        for table_name, _, _ in self._GAIN_TABLES:
+            table = getattr(self.ui, table_name, None)
+            if table is None:
+                continue
+            table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
+            table.cellChanged.connect(
+                lambda row, col, name=table_name: self._on_gain_table_cell_changed(name, row, col))
+        self._reload_gain_tables_from_acm()
+
+    def _lite_unsupported_gain_luts(self, acm: object) -> set[str]:
+        """Return the gain LUT suffixes that the Lite path does not consume."""
+        if not self._is_lite_algo():
+            return set()
+        return {name[len("gain_"):] for name in getattr(acm, "REMOVED_GAIN_LUTS", ())}
+
+    def _reload_gain_tables_from_acm(self) -> None:
+        """Rebuild the three gain tables from the active ACM instance."""
+        acm = self._get_current_acm()
+        unsupported = self._lite_unsupported_gain_luts(acm)
+        for table_name, delta_key, blocks in self._GAIN_TABLES:
+            table = getattr(self.ui, table_name, None)
+            if table is None:
+                continue
+            table.blockSignals(True)
+            try:
+                self._fill_gain_table(table, acm, delta_key, blocks, unsupported, table_name)
+            finally:
+                table.blockSignals(False)
+
+    def _fill_gain_table(
+        self,
+        table: QTableWidget,
+        acm: object,
+        delta_key: str,
+        blocks: tuple[tuple[str, str], ...],
+        unsupported: set[str],
+        table_name: str,
+    ) -> None:
+        """Fill one gain tab: delta curve on top, then by-Y and by-S sub tables."""
+        delta_values = np.asarray(
+            getattr(acm, f"lut_delta_{delta_key}byh"), dtype=np.int16)
+        luts: list[tuple[str, str, np.ndarray]] = []
+        for suffix, caption in blocks:
+            lut = getattr(acm, f"lut_gain_{suffix}", None)
+            if lut is not None:
+                luts.append((suffix, caption, np.asarray(lut)))
+        if not luts:
+            return
+
+        # The delta curve is 1D with len_h entries, so it sets the table width.
+        col_count = max([delta_values.size] + [lut.shape[1] for _, _, lut in luts])
+        row_count = 2 + sum(lut.shape[0] + 1 for _, _, lut in luts)
+        table.clearSpans()
+        table.clear()
+        table.setRowCount(row_count)
+        table.setColumnCount(col_count)
+        table.setHorizontalHeaderLabels([f"H{i}" for i in range(col_count)])
+
+        row_labels: list[str] = []
+        row_map: list[tuple[str, int] | None] = []
+        row = 0
+
+        # ---- Delta block: one editable row aligned with the hue axis ----
+        self._set_gain_block_header(
+            table, row, col_count,
+            f"Delta {delta_key.upper()} by H  [1 x {delta_values.size}]",
+            table_name, f"delta_{delta_key}", True)
+        row_labels.append("")
+        row_map.append(None)
+        row += 1
+
+        row_labels.append("d" + delta_key.upper())
+        row_map.append((f"delta_{delta_key}", 0))
+        for c in range(col_count):
+            item = QTableWidgetItem(str(int(delta_values[c])))
+            item.setTextAlignment(Qt.AlignCenter)
+            table.setItem(row, c, item)
+        row += 1
+
+        # ---- Gain blocks ----
+        for suffix, caption, lut in luts:
+            editable = suffix not in unsupported
+            self._set_gain_block_header(
+                table, row, col_count,
+                f"{caption}  [{lut.shape[0]} x {lut.shape[1]}]",
+                table_name, suffix, editable)
+            row_labels.append("")
+            row_map.append(None)
+            row += 1
+
+            # Suffix layout is "<gain>by<axis>", e.g. ybyy = GainY by Y.
+            axis = "Y" if suffix.endswith("y") else "S"
+            for r in range(lut.shape[0]):
+                row_labels.append(f"{axis}{r}")
+                row_map.append((suffix, r))
+                for c in range(lut.shape[1]):
+                    # Unsupported Lite tables stay at the identity gain (127).
+                    value = int(lut[r, c]) if editable else 127
+                    item = QTableWidgetItem(str(value))
+                    item.setTextAlignment(Qt.AlignCenter)
+                    if not editable:
+                        item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable)
+                        item.setBackground(QColor(246, 246, 246))
+                    table.setItem(row + r, c, item)
+            row += lut.shape[0]
+
+        table.setVerticalHeaderLabels(row_labels)
+        self._autosize_gain_table(table)
+        self._gain_row_maps[table_name] = row_map
+
+    def _set_gain_block_header(
+        self,
+        table: QTableWidget,
+        row: int,
+        col_count: int,
+        caption: str,
+        table_name: str,
+        block: str,
+        enabled: bool,
+    ) -> None:
+        """Create a merged title row with Clear/Reset buttons for one block."""
+        table.setSpan(row, 0, 1, min(col_count, 16))
+        host = QWidget()
+        layout = QHBoxLayout(host)
+        layout.setContentsMargins(6, 2, 6, 2)
+        layout.setSpacing(6)
+        layout.addWidget(QLabel(caption))
+        layout.addStretch(1)
+        for text, handler in (
+            ("Clear", self._on_gain_block_clear),
+            ("Reset", self._on_gain_block_reset),
+        ):
+            button = QPushButton(text)
+            button.setFixedHeight(22)
+            button.setEnabled(enabled)
+            button.clicked.connect(
+                lambda _checked=False, n=table_name, b=block, fn=handler: fn(n, b))
+            layout.addWidget(button)
+        table.setCellWidget(row, 0, host)
+        table.setRowHeight(row, 30)
+
+    @staticmethod
+    def _autosize_gain_table(table: QTableWidget) -> None:
+        """Shrink table columns to their content while keeping a compact width."""
+        table.resizeColumnsToContents()
+        table.verticalHeader().setDefaultSectionSize(22)
+        for c in range(table.columnCount()):
+            table.setColumnWidth(c, max(36, min(table.columnWidth(c), 64)))
+
+    def _on_gain_table_cell_changed(self, table_name: str, row: int, col: int) -> None:
+        """Write one edited delta/gain cell back to the active ACM instance."""
+        acm = self._get_current_acm()
+        row_map = self._gain_row_maps.get(table_name, [])
+        if not (0 <= row < len(row_map)):
+            return
+        entry = row_map[row]
+        if entry is None:
+            return
+        suffix, local_row = entry
+        table = getattr(self.ui, table_name, None)
+        item = table.item(row, col) if table is not None else None
+        if item is None:
+            return
+
+        try:
+            value = int(item.text())
+        except ValueError:
+            value = None
+
+        if suffix.startswith("delta_"):
+            key = suffix[len("delta_"):]
+            full = getattr(self, f"full_delta_{key}byh", None)
+            if full is None or not (0 <= col < len(full)):
+                return
+            lo, hi = self._delta_clip_range(key)
+            value = int(full[col]) if value is None else max(lo, min(hi, value))
+            if str(value) != item.text():
+                table.blockSignals(True)
+                item.setText(str(value))
+                table.blockSignals(False)
+            if int(full[col]) != value:
+                full[col] = value
+                # Closed table: editing either end updates the other.
+                if col == 0:
+                    full[-1] = value
+                elif col == len(full) - 1:
+                    full[0] = value
+                self._apply_delta_curve_to_chart(key)
+            return
+
+        if suffix in self._lite_unsupported_gain_luts(acm):
+            return
+        lut = getattr(acm, f"lut_gain_{suffix}", None)
+        if lut is None or not (0 <= col < lut.shape[1]):
+            return
+        value = int(lut[local_row, col]) if value is None else max(
+            ACM_GAIN_MIN, min(ACM_GAIN_MAX, value))
+        if str(value) != item.text():
+            table.blockSignals(True)
+            item.setText(str(value))
+            table.blockSignals(False)
+        lut[local_row, col] = value
+        self._update_lut_visualization()
+        self._schedule_auto_run()
+
+    def _apply_delta_curve_to_chart(self, key: str) -> None:
+        """Push one cached delta curve to its chart, samples and ACM LUT."""
+        full = getattr(self, f"full_delta_{key}byh", None)
+        if full is None:
+            return
+        getattr(self, f"delta_chart_{key}").set_values(full)
+        self._recompute_sample_points(len(full), self.ctrl_point_count, force=True)
+        self._refresh_sample_overlays()
+        self._apply_full_delta_to_acm()
+        self._update_lut_visualization()
+        self._schedule_auto_run()
+
+    def _set_delta_curve_values(self, key: str, values: np.ndarray) -> None:
+        """Replace one full-length delta curve and refresh its chart and LUT."""
+        full = getattr(self, f"full_delta_{key}byh", None)
+        if full is None:
+            return
+        lo, hi = self._delta_clip_range(key)
+        source = np.asarray(values, dtype=np.float32)
+        if source.shape != full.shape:
+            from script.acm.acm_impl_base import linear_resize_array_1d
+            source = linear_resize_array_1d(source, len(full))
+        full[:] = np.clip(np.rint(source), lo, hi).astype(np.int16)
+        # Closed point-based hue table: the last entry mirrors index 0.
+        full[-1] = full[0]
+        self._apply_delta_curve_to_chart(key)
+
+    def _refresh_gain_block_rows(self, table_name: str, suffix: str) -> None:
+        """Refresh the cells of one gain sub table from the ACM LUT."""
+        table = getattr(self.ui, table_name, None)
+        acm = self._get_current_acm()
+        lut = getattr(acm, f"lut_gain_{suffix}", None)
+        row_map = self._gain_row_maps.get(table_name, [])
+        if table is None or lut is None:
+            return
+        table.blockSignals(True)
+        try:
+            for row, entry in enumerate(row_map):
+                if entry is None or entry[0] != suffix:
+                    continue
+                local_row = entry[1]
+                for col in range(min(table.columnCount(), lut.shape[1])):
+                    item = table.item(row, col)
+                    if item is not None:
+                        item.setText(str(int(lut[local_row, col])))
+        finally:
+            table.blockSignals(False)
+
+    def _refresh_delta_rows_in_gain_tables(self) -> None:
+        """Sync the delta rows of the gain tables from the cached curves."""
+        for table_name, delta_key, _ in self._GAIN_TABLES:
+            table = getattr(self.ui, table_name, None)
+            full = getattr(self, f"full_delta_{delta_key}byh", None)
+            row_map = self._gain_row_maps.get(table_name, [])
+            if table is None or full is None:
+                continue
+            target = f"delta_{delta_key}"
+            table.blockSignals(True)
+            try:
+                for row, entry in enumerate(row_map):
+                    if entry is None or entry[0] != target:
+                        continue
+                    for col in range(min(table.columnCount(), len(full))):
+                        item = table.item(row, col)
+                        text = str(int(full[col]))
+                        if item is not None and item.text() != text:
+                            item.setText(text)
+            finally:
+                table.blockSignals(False)
+
+    def _on_gain_block_clear(self, table_name: str, block: str) -> None:
+        """Clear one delta/gain block to its neutral value (0 / 127)."""
+        acm = self._get_current_acm()
+        if block.startswith("delta_"):
+            key = block[len("delta_"):]
+            full = getattr(self, f"full_delta_{key}byh", None)
+            if full is not None:
+                self._set_delta_curve_values(key, np.zeros_like(full))
+            return
+        lut = getattr(acm, f"lut_gain_{block}", None)
+        if lut is None:
+            return
+        lut[...] = 127
+        self._refresh_gain_block_rows(table_name, block)
+        self._update_lut_visualization()
+        self._schedule_auto_run()
+
+    def _on_gain_block_reset(self, table_name: str, block: str) -> None:
+        """Restore one delta/gain block from the ACM default tables."""
+        acm = self._get_current_acm()
+        if block.startswith("delta_"):
+            key = block[len("delta_"):]
+            default = getattr(acm, f"_default_lut_delta_{key}byh", None)
+            if default is not None:
+                self._set_delta_curve_values(key, default)
+            return
+        lut = getattr(acm, f"lut_gain_{block}", None)
+        default = getattr(acm, f"_default_lut_gain_{block}", None)
+        if lut is None or default is None:
+            return
+        source = np.asarray(default)
+        if source.shape != lut.shape:
+            from script.acm.acm_impl_base import linear_resize_array_2d
+            source = np.rint(linear_resize_array_2d(
+                source.astype(np.float32), lut.shape[0], lut.shape[1]))
+        lut[...] = np.clip(source, ACM_GAIN_MIN, ACM_GAIN_MAX)
+        self._refresh_gain_block_rows(table_name, block)
+        self._update_lut_visualization()
+        self._schedule_auto_run()
+
+    def _sync_hue_axis_layout(self) -> None:
+        """Apply the coarse/fine hue axis layout to all three delta charts.
+
+        ACM_LITE uses a point-based hue table: the fine segment [0, 60) takes
+        ``n_fine`` intervals, the coarse segment [60, 360) takes ``n_coarse``
+        intervals, and the last point duplicates 0 deg. Legacy algorithms keep
+        the uniform index axis.
+        """
+        if self._is_lite_algo():
+            acm = self._get_current_acm()
+            n_coarse = int(getattr(acm, "n_coarse", 0))
+            n_fine = int(getattr(acm, "n_fine", 0))
+            coarse_span = float(getattr(acm, "HUE_COARSE_SPAN_DEG", 300.0))
+            fine_span = float(getattr(acm, "HUE_FINE_SPAN_DEG", 60.0))
+        else:
+            n_coarse = n_fine = 0
+            coarse_span, fine_span = 300.0, 60.0
+        for name in ("delta_chart_y", "delta_chart_s", "delta_chart_h"):
+            chart = getattr(self, name, None)
+            if chart is not None:
+                chart.set_hue_partition_axis(
+                    n_coarse, n_fine, coarse_span, fine_span)
+        self._sync_delta_backgrounds()
+
+    def _sync_delta_backgrounds(self) -> None:
+        """Select the background image set that matches the active algorithm.
+
+        The Lite set is generated from the HSV pipeline (0..360 deg hue axis,
+        additive V, multiplicative S and +/-96 deg H rotation); the legacy set
+        keeps the original images used by ``AcmImplHwRk``.
+        """
+        is_lite = self._is_lite_algo()
+        for key, (legacy_name, lite_name) in self._DELTA_BG_IMAGES.items():
+            chart = getattr(self, f"delta_chart_{key}", None)
+            if chart is not None:
+                chart.set_background_image(os.path.join(
+                    self._RESOURCE_DIR, lite_name if is_lite else legacy_name))
+
+    def _sync_offset_controls(self) -> None:
+        """Enable RGB offset controls only for HSV paths that consume them."""
+        enabled = self.ui.radioButton_colorspace_hsv.isChecked() and not self._is_lite_algo()
+        for widget in (
+            self.ui.label_offset_wr,
+            self.ui.slider_offset_wr,
+            self.ui.spinBox_offset_wr,
+            self.ui.label_offset_wg,
+            self.ui.slider_offset_wg,
+            self.ui.spinBox_offset_wg,
+            self.ui.label_offset_wb,
+            self.ui.slider_offset_wb,
+            self.ui.spinBox_offset_wb,
+            self.ui.button_reset_offset,
+        ):
+            widget.setEnabled(enabled)
+
     def _sync_clip_type_ui_state(self) -> None:
         """Enable clip-type controls only for algorithms that actually consume them."""
-        is_supported = self.current_algo != self._HW_ALGO_KEY
+        is_supported = self.current_algo not in (self._HW_ALGO_KEY, self._LITE_ALGO_KEY)
         tooltip = ""
         if not is_supported:
-            tooltip = "clip_type is only supported by software ACM paths; HW_VOP ignores this setting."
+            tooltip = (
+                "clip_type is only supported by software ACM paths; HW_VOP_VP / "
+                "HW_VOP_CLUSTER clip the YUV->RGB conversion per channel."
+            )
         self.ui.comboBox_clip_type.setEnabled(is_supported)
         self.ui.comboBox_clip_type.setToolTip(tooltip)
         if hasattr(self.ui, "label_clip_type"):
@@ -827,9 +1451,9 @@ class AcmUiController:
     def _sync_algo_options_enabled(self) -> None:
         """Enable algorithm options based on the ACM colorspace selection.
 
-        All algorithms are available under YHS; only the last two software
-        paths (SW_Sonnoc / ACM_LITE) are available under HSV. If the current
-        selection is not allowed under HSV, fall back to the first allowed one.
+        All algorithms are available under YHS; software/HSV-capable paths
+        (index >= 2) are available under HSV. If the current selection is not
+        allowed under HSV, fall back to the first allowed one.
         """
         combo = self.ui.comboBox_algo_type
         is_hsv = self.ui.radioButton_colorspace_hsv.isChecked()
@@ -915,6 +1539,10 @@ class AcmUiController:
         [0, 360)。两者都线性映射到 [0, len_h-1]。
         """
         acm = self._get_current_acm()
+        if hasattr(acm, "_hue_pos_coarse_fine"):
+            i0, _i1, frac = acm._hue_pos_coarse_fine(
+                np.array([float(h_deg)], dtype=np.float32))
+            return float(i0[0] + frac[0])
         if self._is_hsv_colorspace():
             h_f = (float(h_deg) % 360.0) / 360.0
         else:
@@ -983,7 +1611,11 @@ class AcmUiController:
             # Per-channel labels: each chart only shows its own delta/gain values.
             y_in  = f'orig_dY={dy:.2f}, final_dY={dy*gyy*gys:.3f}'
             y_out = f'gain_yy={gyy:.3f}, gain_ys={gys:.3f}'
-            s_in  = f'orig_dS={ds:.2f}, final_dS={ds*gsy*gss:.3f}'
+            if self._is_lite_algo():
+                g_s_global = self._get_current_acm().gain_s / 256.0
+                s_in = f'orig_dS={ds:.2f}, final_dS_gain={1.0 + ds*gsy*gss*g_s_global:.3f}'
+            else:
+                s_in = f'orig_dS={ds:.2f}, final_dS={ds*gsy*gss:.3f}'
             s_out = f'gain_sy={gsy:.3f}, gain_ss={gss:.3f}'
             h_in  = f'orig_dH={dh:.2f}, final_dH={dh*ghy*ghs:.3f}'
             h_out = f'gain_hy={ghy:.3f}, gain_hs={ghs:.3f}'
@@ -1000,11 +1632,9 @@ class AcmUiController:
     def _apply_lut_lengths(self) -> None:
         """Apply the current spinBox LUT lengths to the active ACM instance.
 
-        Instead of going through the default-length intermediate (which doubles
-        bicubic resampling error and causes values to drift toward zero when
-        shrinking), we snapshot the current LUT, let ``set_len`` configure the
-        new lengths, then directly resize the snapshot to the new length in
-        a single step.
+        For ACM_LITE the 1D delta LUTs are resampled by hue angle through
+        ``set_hue_partition``; other algorithms keep the legacy single-step
+        index-based resize.
         """
         acm = self._get_current_acm()
         from script.acm.acm_impl_base import bicubic_resize_array_1d
@@ -1018,55 +1648,99 @@ class AcmUiController:
         new_len_y = self.ui.spinBox_len_y.value()
         new_len_s = self.ui.spinBox_len_s.value()
         new_len_h = self.ui.spinBox_len_h.value()
-        new_len_h2 = self.ui.spinBox_len_h2.value()
+        new_len_h2 = min(self.ui.spinBox_len_h2.value(), new_len_h)
 
         # Persist current edits to the default set (needed for algorithm
         # switches and config saves), then apply the new length config.
         acm.sync_to_default()
+
+        if self._is_lite_algo():
+            if new_len_h < acm.len_hd:
+                # Shrink the 2D gain hue axis first so set_hue_partition can
+                # accept a smaller total len_h.
+                acm.set_len(acm.len_y, acm.len_s, acm.len_h, new_len_h)
+            if new_len_h != acm.len_h:
+                # Point-based table: len_h = intervals + 1. Keep the
+                # documented fine-segment share (12 / 32 ~= 0.375).
+                intervals = max(2, new_len_h - 1)
+                n_fine = max(1, int(round(intervals * 0.375)))
+                acm.set_hue_partition(intervals - n_fine, n_fine)
+            if (new_len_y, new_len_s, new_len_h2) != (acm.len_y, acm.len_s, acm.len_hd):
+                acm.set_len(new_len_y, new_len_s, acm.len_h, new_len_h2)
+            self._reload_gain_tables_from_acm()
+            return
+
         acm.set_len(new_len_y, new_len_s, new_len_h, new_len_h2)
 
         # Replace the default→current resample result with a direct
         # old→new resize to avoid the default-length bottleneck.
         if old_len_h > 0 and old_len_h != new_len_h:
+            y_lo, y_hi = acm.DELTA_Y_CLAMP
+            s_lo, s_hi = acm.DELTA_S_CLAMP
+            h_lo, h_hi = acm.DELTA_H_CLAMP
             acm.lut_delta_ybyh = np.clip(
                 bicubic_resize_array_1d(saved_y, new_len_h),
-                ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX).astype(np.int16)
+                y_lo, y_hi).astype(np.int16)
             acm.lut_delta_sbyh = np.clip(
                 bicubic_resize_array_1d(saved_s, new_len_h),
-                ACM_DELTA_S_MIN, ACM_DELTA_S_MAX).astype(np.int16)
+                s_lo, s_hi).astype(np.int16)
             acm.lut_delta_hbyh = np.clip(
                 bicubic_resize_array_1d(saved_h, new_len_h),
-                ACM_DELTA_H_MIN, ACM_DELTA_H_MAX).astype(np.int16)
+                h_lo, h_hi).astype(np.int16)
+
+        self._reload_gain_tables_from_acm()
 
     # ------------------------------------------------------------------ #
     # Control-point logic                                                #
     # ------------------------------------------------------------------ #
 
-    @staticmethod
-    def _normalize_ctrl_point_count(len_h: int, value: int) -> int:
-        """Clamp the control-point count to the valid range [4, len_h]."""
-        return max(4, min(int(value), int(len_h)))
+    def _normalize_ctrl_point_count(self, len_h: int, value: int) -> int:
+        """Clamp the control-point count to the valid range.
+
+        The point-based hue table stores its closing point, so the upper bound
+        is ``len_h`` for every algorithm.
+        """
+        max_value = max(4, int(len_h))
+        return max(4, min(int(value), max_value))
+
+    def _is_wrap_sample(self, index: int) -> bool:
+        """Return whether a sample index is a UI-only wrap sample.
+
+        The point-based hue table stores the closing point itself, so no
+        extra UI-only wrap sample is used anymore.
+        """
+        del index
+        return False
 
     def _update_ctrl_point_hint(self, len_h: int) -> None:
         """Refresh the displayed control-point hint text."""
+        if self._is_lite_algo():
+            acm = self._get_current_acm()
+            # Report the angular resolution so the coarse/fine ratio is visible.
+            fine_step = (float(getattr(acm, "HUE_FINE_SPAN_DEG", 60.0))
+                         / max(1, int(acm.n_fine)))
+            coarse_step = (float(getattr(acm, "HUE_COARSE_SPAN_DEG", 300.0))
+                           / max(1, int(acm.n_coarse)))
+            self.ui.label_delta_hint.setText(
+                f"(len_h: {len_h}, fine: {acm.n_fine}@{fine_step:.1f}deg [0-60], "
+                f"coarse: {acm.n_coarse}@{coarse_step:.1f}deg [60-360])")
+            return
         count = max(1, len(self.sample_positions))
         step = (len_h - 1) / max(1, count - 1) if count > 1 else 0.0
         self.ui.label_delta_hint.setText(f"(len_h: {len_h}, step: {step:.2f})")
 
     def _compute_sample_positions(self, len_h: int, count: int) -> list[float]:
-        """Compute evenly spaced sample positions in [0, len_h - 1].
+        """Compute evenly spaced sample positions over [0, len_h - 1].
 
-        Returns exactly ``count`` positions, with the first at 0 and the
-        last at ``len_h - 1``.  H‑cycle closure is handled by mirroring the
-        value of sample 0 to sample ``count - 1`` at the data level, not by
-        adding an extra visual point.
+        The closing point is part of the hue table, so the first and last
+        samples sit on index 0 and index ``len_h - 1`` and mirror each other.
         """
         if count < 2:
             return [0.0]
+        span = float(max(1, len_h - 1))
         positions: list[float] = []
         for i in range(count):
-            pos = (len_h - 1) * i / (count - 1)
-            positions.append(round(pos, 2))
+            positions.append(round(span * i / (count - 1), 2))
         return positions
 
     def _sync_ctrl_point_slider(self, len_h: int) -> None:
@@ -1098,8 +1772,10 @@ class AcmUiController:
         self.delta_chart_y.set_values(self.full_delta_ybyh)
         self.delta_chart_s.set_values(self.full_delta_sbyh)
         self.delta_chart_h.set_values(self.full_delta_hbyh)
+        self._sync_hue_axis_layout()
         self._recompute_sample_points(len_h, self.ctrl_point_count, force=True)
         self._refresh_sample_overlays()
+        self._refresh_delta_rows_in_gain_tables()
         self._update_lut_visualization()
 
     def _recompute_sample_points(self, len_h: int, count: int, force: bool = False) -> None:
@@ -1109,6 +1785,9 @@ class AcmUiController:
         integer-indexed LUT. Otherwise the previously stored sample values are
         kept so that adjusting the slider does not destroy the user's edits.
         """
+        # Keep the count valid when len_h shrank (ACM_LITE allows len_h + 1).
+        count = self._normalize_ctrl_point_count(len_h, count)
+        self.ctrl_point_count = count
         positions = self._compute_sample_positions(len_h, count)
         prev_values = (
             list(self.sample_values_y),
@@ -1130,15 +1809,29 @@ class AcmUiController:
             self.sample_values_y = self._resize_sample_values(prev_values[0], len(positions))
             self.sample_values_s = self._resize_sample_values(prev_values[1], len(positions))
             self.sample_values_h = self._resize_sample_values(prev_values[2], len(positions))
+        for values in (self.sample_values_y, self.sample_values_s, self.sample_values_h):
+            if self._is_wrap_sample(len(values) - 1):
+                values[-1] = values[0]
         self._refresh_sample_overlays()
 
-    @staticmethod
-    def _resample_sample_values(full_lut: np.ndarray | None, positions: list[float]) -> list[float]:
-        """Resample the integer-indexed LUT at the given sample positions."""
+    def _resample_sample_values(
+        self, full_lut: np.ndarray | None, positions: list[float]
+    ) -> list[float]:
+        """Resample the integer-indexed LUT at the given sample positions.
+
+        The ACM_LITE wrap sample sits at hue 360 deg and mirrors the first LUT
+        entry instead of extrapolating past the last one.
+        """
         if full_lut is None or len(full_lut) == 0 or not positions:
             return [0.0] * len(positions)
-        x_src = np.arange(len(full_lut), dtype=np.float32)
-        return [float(v) for v in np.interp(positions, x_src, full_lut.astype(np.float32))]
+        len_h = len(full_lut)
+        x_src = np.arange(len_h, dtype=np.float32)
+        values = full_lut.astype(np.float32)
+        clamped = np.minimum(np.asarray(positions, dtype=np.float32), float(len_h - 1))
+        result = [float(v) for v in np.interp(clamped, x_src, values)]
+        if self._is_wrap_sample(len(positions) - 1):
+            result[-1] = float(values[0])
+        return result
 
     @staticmethod
     def _resize_sample_values(values: list[float], new_size: int) -> list[float]:
@@ -1209,9 +1902,13 @@ class AcmUiController:
         ``changed_idx`` is ``None``, the full LUT is rebuilt (used by the
         ``smooth`` action).
 
-        The H-cycle closure pair (sample 0 and the last sample, whose value
-        mirrors sample 0) is handled by treating changes to either end as
-        changes to both endpoints.
+        For legacy uniform tables the H-cycle closure pair (sample 0 and the
+        last sample, whose value mirrors sample 0) is handled by treating
+        changes to either end as changes to both endpoints.
+
+        ACM_LITE keeps a circular table but still exposes one UI-only wrap
+        sample at hue 360 deg. That sample mirrors sample 0 and only the
+        first ``len_h`` samples are written back into the LUT.
         """
         full_lut = getattr(self, f"full_delta_{curve_key}byh")
         if full_lut is None or len(self.sample_positions) < 2:
@@ -1220,22 +1917,36 @@ class AcmUiController:
         if len(sample_values) != len(self.sample_positions):
             return
         len_h = len(full_lut)
-        positions = self.sample_positions
-        n = len(positions)
+        total_samples = len(self.sample_positions)
+        has_wrap = self._is_wrap_sample(total_samples - 1)
+        n = total_samples - 1 if has_wrap else total_samples
+        if n < 2:
+            return
+        positions = list(self.sample_positions[:n])
+        values = list(sample_values[:n])
+        # Append the wrap point so the last segment still reaches the LUT end.
+        interp_positions = positions + ([float(len_h)] if has_wrap else [])
+        interp_values = values + ([values[0]] if has_wrap else [])
+        last_idx = len(interp_positions) - 1
         # Map each sample to its nearest integer H index so the curve honors
         # the control point value at the closest grid index.
         nearest_indices = [
             int(round(min(max(float(p), 0.0), float(len_h - 1))))
             for p in positions
         ]
+        # Editing the wrap point means editing sample 0 (the widget already
+        # mirrors the two values).
+        if changed_idx is not None and has_wrap and changed_idx >= n:
+            changed_idx = 0
+        legacy_closure = True
         # Decide which segments to re-interpolate and which samples need to
         # be synced to the LUT's nearest integer index.
         if changed_idx is None or not (0 <= changed_idx < n):
-            segments_to_update = set(range(n - 1))
+            segments_to_update = set(range(last_idx))
             samples_to_update = set(range(n))
         else:
             samples_to_update = {changed_idx}
-            if changed_idx == 0 or changed_idx == n - 1:
+            if legacy_closure and (changed_idx == 0 or changed_idx == n - 1):
                 # The H-cycle closure pair shares a value, so editing either
                 # end affects the other and both its surrounding segments.
                 samples_to_update.update({0, n - 1})
@@ -1243,11 +1954,15 @@ class AcmUiController:
             for s in samples_to_update:
                 if 0 < s:
                     segments_to_update.add(s - 1)
-                if s < n - 1:
+                if s < last_idx:
                     segments_to_update.add(s)
+            if has_wrap and changed_idx == 0:
+                # The wrap sample mirrors sample 0, so the closing segment
+                # (last effective sample -> hue 360 deg) must follow too.
+                segments_to_update.add(n - 1)
         for i in sorted(segments_to_update):
             target_min = nearest_indices[i]
-            target_max = nearest_indices[i + 1]
+            target_max = int(round(min(max(float(interp_positions[i + 1]), 0.0), float(len_h))))
             if i == 0:
                 target_min = max(target_min, 1)  # preserve endpoint at index 0
             if target_max <= target_min:
@@ -1258,41 +1973,43 @@ class AcmUiController:
             # [i-1, i+1] until we have enough or hit boundaries.
             if self.interp_method in ("Cubic", "B-Spline"):
                 start_idx = max(0, i - 1) if i > 0 else 0
-                end_idx = min(i + 1, n - 1)
+                end_idx = min(i + 1, last_idx)
                 while end_idx - start_idx + 1 < 4:
                     if start_idx > 0:
                         start_idx -= 1
-                    if end_idx < n - 1 and end_idx - start_idx + 1 < 4:
+                    if end_idx < last_idx and end_idx - start_idx + 1 < 4:
                         end_idx += 1
-                    if start_idx == 0 and end_idx == n - 1:
+                    if start_idx == 0 and end_idx == last_idx:
                         break
             elif i == 0:
                 start_idx, end_idx = 0, 1
             else:
                 start_idx, end_idx = i - 1, i + 1
-            x_pts = positions[start_idx:end_idx + 1]
-            y_pts = sample_values[start_idx:end_idx + 1]
+            x_pts = interp_positions[start_idx:end_idx + 1]
+            y_pts = interp_values[start_idx:end_idx + 1]
             segment_values = self._interpolate_segment(x_pts, y_pts, target_indices)
             full_lut[target_indices] = np.rint(segment_values).astype(np.int16)
         # Force the integer index nearest to each changed sample point to
         # mirror that sample's value, so dragging a sample point is always
         # reflected in the closest integer-indexed point.
         for s_idx in samples_to_update:
-            full_lut[nearest_indices[s_idx]] = int(round(sample_values[s_idx]))
-        # Force H-cycle closure on endpoints.
-        endpoint_value = int(round(sample_values[0]))
+            full_lut[nearest_indices[s_idx]] = int(round(values[s_idx]))
+        # Force H-cycle closure on the endpoints: the point-based hue table
+        # stores its closing point, so index 0 and index N-1 share one value.
+        endpoint_value = int(round(values[0]))
         full_lut[0] = endpoint_value
         full_lut[-1] = endpoint_value
+        # Interpolation (especially cubic / B-spline) can overshoot the LUT
+        # range; clamp so the curve and its labels stay inside the chart.
+        lo, hi = self._delta_clip_range(curve_key)
+        np.clip(full_lut, lo, hi, out=full_lut)
         getattr(self, f"delta_chart_{curve_key}").set_values(full_lut)
 
     def _on_sample_point_changed(self, curve_key: str, idx: int, sample_values: list) -> None:
         """React to a sample point being edited in one of the charts.
 
-        The chart widget already keeps the H-cycle closure pair (first and
-        last sample) in sync, so we only need to persist the new values and
-        rebuild the affected segments of the integer-indexed LUT. The
-        ``idx`` is forwarded to limit the rebuild scope to the changed
-        sample's neighbour segments.
+        The chart widget keeps the closing pair (first and last sample) in
+        sync, matching the closed point-based hue table.
         """
         if self._suppress_sample_signal:
             return
@@ -1307,9 +2024,14 @@ class AcmUiController:
         if self.full_delta_ybyh is None:
             return
         acm = self._get_current_acm()
+        # Closed point-based hue table: the last entry mirrors index 0.
+        self.full_delta_ybyh[-1] = self.full_delta_ybyh[0]
+        self.full_delta_sbyh[-1] = self.full_delta_sbyh[0]
+        self.full_delta_hbyh[-1] = self.full_delta_hbyh[0]
         acm.lut_delta_ybyh[:] = self.full_delta_ybyh
         acm.lut_delta_sbyh[:] = self.full_delta_sbyh
         acm.lut_delta_hbyh[:] = self.full_delta_hbyh
+        self._refresh_delta_rows_in_gain_tables()
 
     def _reset_delta_curve(self, curve_key: str) -> None:
         """Reset one delta curve and its backing LUT to all zeros."""
@@ -1369,12 +2091,21 @@ class AcmUiController:
         smoothed = np.polyval(coeffs, x)
         return np.rint(smoothed).astype(values.dtype)
 
-    @staticmethod
-    def _delta_clip_range(curve_key: str) -> tuple[int, int]:
-        """Return the valid (low, high) clip range for a delta curve."""
+    def _delta_clip_range(self, curve_key: str) -> tuple[int, int]:
+        """Return the valid (low, high) clip range for a delta curve.
+
+        The range follows the active algorithm's raw code domain — legacy
+        tables clamp H to +/-64 (7-bit) and Y/S to +/-255, while
+        HW_VOP_CLUSTER uses S8 (+/-127) for all three channels. The chart's
+        adjustable span therefore always covers the full raw range; only the
+        normalisation (physical unit per raw) differs between algorithms.
+        """
+        acm = self._get_current_acm()
         if curve_key == "h":
-            return ACM_DELTA_H_MIN, ACM_DELTA_H_MAX
-        return ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX  # "y" and "s" share the same range
+            return acm.DELTA_H_CLAMP
+        if curve_key == "s":
+            return acm.DELTA_S_CLAMP
+        return acm.DELTA_Y_CLAMP  # "y"
 
     def _smooth_delta_curve(self, curve_key: str) -> None:
         """Apply the comboBox-selected smoothing/fitting to a delta curve.
@@ -1417,6 +2148,8 @@ class AcmUiController:
                 for i, pos in enumerate(positions):
                     idx = int(round(min(max(pos, 0.0), float(len(smoothed) - 1))))
                     sample_values[i] = float(smoothed[idx])
+                # The wrap sample (ACM_LITE) and the legacy closure pair both
+                # mirror sample 0.
                 sample_values[-1] = sample_values[0]
                 self._refresh_sample_overlays()
         else:  # Savitzky-Golay
@@ -1427,7 +2160,6 @@ class AcmUiController:
                 for i, pos in enumerate(self.sample_positions):
                     idx = int(round(min(max(pos, 0.0), float(len(smoothed) - 1))))
                     sample_values[i] = float(smoothed[idx])
-                # Keep the H-cycle closure pair in sync.
                 sample_values[-1] = sample_values[0]
                 self._refresh_sample_overlays()
         getattr(self, f"delta_chart_{curve_key}").set_values(full_lut)
@@ -1483,6 +2215,7 @@ class AcmUiController:
         "SW_ACM": (9, 13, 65, 65),
         "EVIDEO_ACM": (9, 13, 65, 65),
         "SW_ACM_VARIANT": (9, 13, 65, 65),
+        "HW_RK_LITE": (9, 8, 33, 17),
     }
 
     @classmethod
@@ -1502,8 +2235,12 @@ class AcmUiController:
     def _set_ui_lut_lengths(self, lengths: tuple[int, int, int, int]) -> None:
         """Update all LUT length controls without emitting change notifications."""
         len_y, len_s, len_h, len_h2 = lengths
+        self.ui.spinBox_len_h2.blockSignals(True)
+        self.ui.slider_len_h2.blockSignals(True)
         self.ui.spinBox_len_h2.setMaximum(len_h)
         self.ui.slider_len_h2.setMaximum(len_h)
+        self.ui.spinBox_len_h2.blockSignals(False)
+        self.ui.slider_len_h2.blockSignals(False)
         self._set_slider_spin_value(self.ui.slider_len_y, self.ui.spinBox_len_y, len_y)
         self._set_slider_spin_value(self.ui.slider_len_s, self.ui.spinBox_len_s, len_s)
         self._set_slider_spin_value(self.ui.slider_len_h, self.ui.spinBox_len_h, len_h)
@@ -1513,12 +2250,23 @@ class AcmUiController:
         """Resolve the target LUT lengths based on the group-box checked state."""
         if self.ui.groupBox_lut_lengths.isChecked():
             return self._get_ui_lut_lengths()
+        if algo_name == self._LITE_ALGO_KEY:
+            # Keep the last ACM_LITE partition across algorithm switches;
+            # use the reset button to return to the 12+20 (len_h=33) default.
+            acm = self.acm_instances.get(algo_name)
+            if acm is not None:
+                return (acm.len_y, acm.len_s, acm.len_h, acm.len_hd)
         return self._get_default_lut_lengths(algo_name)
 
     def _resize_delta_arrays_for_len_h(
-        self, len_h: int
+        self, len_h: int, dst_acm: object | None = None,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-        """Resize cached delta arrays to a target ``len_h`` for algorithm switches."""
+        """Resize cached delta arrays to a target ``len_h`` for algorithm switches.
+
+        ``dst_acm`` supplies the target algorithm's raw clamp ranges (the
+        switch happens before ``current_algo`` changes); defaults to the
+        module-wide legacy ranges.
+        """
         if self.full_delta_ybyh is None:
             return None
 
@@ -1531,27 +2279,36 @@ class AcmUiController:
 
         from script.acm.acm_impl_base import bicubic_resize_array_1d
 
+        dst = dst_acm if dst_acm is not None else self._get_current_acm()
+        y_lo, y_hi = dst.DELTA_Y_CLAMP
+        s_lo, s_hi = dst.DELTA_S_CLAMP
+        h_lo, h_hi = dst.DELTA_H_CLAMP
         return (
             np.clip(
                 bicubic_resize_array_1d(self.full_delta_ybyh, len_h),
-                ACM_DELTA_Y_MIN,
-                ACM_DELTA_Y_MAX,
+                y_lo,
+                y_hi,
             ).astype(np.int16),
             np.clip(
                 bicubic_resize_array_1d(self.full_delta_sbyh, len_h),
-                ACM_DELTA_S_MIN,
-                ACM_DELTA_S_MAX,
+                s_lo,
+                s_hi,
             ).astype(np.int16),
             np.clip(
                 bicubic_resize_array_1d(self.full_delta_hbyh, len_h),
-                ACM_DELTA_H_MIN,
-                ACM_DELTA_H_MAX,
+                h_lo,
+                h_hi,
             ).astype(np.int16),
         )
 
     def _on_reset_lut_length(self) -> None:
         """Reset all LUT length controls to defaults for the current algorithm."""
         defaults = self._get_default_lut_lengths(self.current_algo)
+        if self._is_lite_algo():
+            acm = self._get_current_acm()
+            # Lower len_hd before restoring the default fine/coarse partition.
+            acm.set_len(defaults[0], defaults[1], defaults[2], defaults[3])
+            acm.set_hue_partition(20, 12)
         self._set_ui_lut_lengths(defaults)
         self._apply_lut_lengths()
         self._sync_ctrl_point_slider(defaults[2])
@@ -1564,15 +2321,27 @@ class AcmUiController:
         self._schedule_auto_run()
 
     def _on_reset_max_delta(self) -> None:
-        """Reset max delta controls to defaults (0.25, 0.25, 64)."""
+        """Reset max delta controls to the active algorithm defaults."""
+        is_lite = self._is_lite_algo()
+        # HW_VOP_CLUSTER normalises with RAW_RANGE / delta_range, so the
+        # controls mirror the default physical ranges (H 63.5 deg, Y 0.1241,
+        # S 1.0); 1 raw = 0.5 deg (H), 1/1023 (Y), 1/127 (S).
+        default_y = 0.1241 if is_lite else 0.25
+        default_s = 1.0 if is_lite else 0.25
+        slider_y = 12 if is_lite else 25
+        slider_s = 100 if is_lite else 25
+        default_h = 63.5 if is_lite else 64
         self._set_slider_spin_value(
-            self.ui.slider_max_delta_y, self.ui.spinBox_max_delta_y, 25)
-        self.ui.spinBox_max_delta_y.setValue(0.25)
+            self.ui.slider_max_delta_y, self.ui.spinBox_max_delta_y, slider_y)
+        self.ui.spinBox_max_delta_y.setValue(default_y)
         self._set_slider_spin_value(
-            self.ui.slider_max_delta_s, self.ui.spinBox_max_delta_s, 25)
-        self.ui.spinBox_max_delta_s.setValue(0.25)
-        self._set_slider_spin_value(
-            self.ui.slider_max_delta_h, self.ui.spinBox_max_delta_h, 64)
+            self.ui.slider_max_delta_s, self.ui.spinBox_max_delta_s, slider_s)
+        self.ui.spinBox_max_delta_s.setValue(default_s)
+        # max_delta_h: slider runs in 0.5 deg units, the spin box in degrees.
+        self._set_spinbox_value(
+            self.ui.slider_max_delta_h, int(default_h * 2 + 0.5))
+        self._set_spinbox_value(self.ui.spinBox_max_delta_h, default_h)
+        self._apply_delta_range_to_acm()
         self._schedule_auto_run()
 
     def _on_clip_type_changed(self, text: str) -> None:
@@ -1740,7 +2509,42 @@ class AcmUiController:
         dy = self.ui.spinBox_max_delta_y.value()
         ds = self.ui.spinBox_max_delta_s.value()
         dh = self.ui.spinBox_max_delta_h.value()
-        self._get_current_acm().delta_range = (float(dy), float(ds), int(dh))
+        self._get_current_acm().delta_range = (float(dy), float(ds), float(dh))
+        self._sync_delta_chart_axes()
+
+    def _sync_delta_chart_axes(self) -> None:
+        """Scale delta-chart Y labels to the active max-delta setting.
+
+        HW_VOP_CLUSTER shows all three delta charts in the S8 raw-code domain
+        with the plot area spanning exactly +/-127. The ticks are
+        [-127, -96, -64, -32, 0, 32, 64, 96, 127]: the inner spacing is a
+        constant 32 codes and only the two edge steps are 31 (a symmetric
+        +/-127 range cannot land on a 32 grid at both ends). The normalisation
+        (physical unit per raw code) lives inside the algorithm and differs
+        per ACM version, so the UI keeps the raw axis.
+        """
+        if self._is_lite_algo():
+            self.delta_chart_y.set_value_range(-127, 127)
+            self.delta_chart_y.set_axis_scale(1.0, 0)
+            self.delta_chart_y.set_axis_ticks([-127, -96, -64, -32, 0, 32, 64, 96, 127])
+            self.delta_chart_s.set_value_range(-127, 127)
+            self.delta_chart_s.set_axis_scale(1.0, 0)
+            self.delta_chart_s.set_axis_ticks([-127, -96, -64, -32, 0, 32, 64, 96, 127])
+            self.delta_chart_h.set_value_range(-127, 127)
+            self.delta_chart_h.set_axis_scale(1.0, 0)
+            self.delta_chart_h.set_axis_ticks([-127, -96, -64, -32, 0, 32, 64, 96, 127])
+            return
+        dr = self._get_current_acm().delta_range
+        self.delta_chart_y.set_value_range(ACM_DELTA_Y_MIN, ACM_DELTA_Y_MAX)
+        self.delta_chart_y.set_axis_scale(1.0, 0)
+        self.delta_chart_y.set_axis_ticks(None)
+        self.delta_chart_s.set_value_range(ACM_DELTA_S_MIN, ACM_DELTA_S_MAX)
+        self.delta_chart_s.set_axis_scale(1.0, 0)
+        self.delta_chart_s.set_axis_ticks(None)
+        self.delta_chart_h.set_value_range(ACM_DELTA_H_MIN, ACM_DELTA_H_MAX)
+        self.delta_chart_h.set_axis_scale(
+            float(dr[2]) / float(ACM_DELTA_H_MAX), 0)
+        self.delta_chart_h.set_axis_ticks(None)
 
     def _schedule_auto_run(self) -> None:
         """Debounce ACM processing after UI edits."""
@@ -1828,6 +2632,10 @@ class AcmUiController:
         try:
             if not self._is_acm_enabled():
                 return True, src_frame
+            # exe 模式的临时文件放在宿主输出目录（不可用时回退系统临时目录）
+            out_dir = io_info.get("output_dir") if isinstance(io_info, dict) else None
+            if out_dir:
+                self._exe_work_dir = out_dir
             self._update_acm_gains()
             self._update_acm_offsets()
             self._update_ignore_gain_luts()
@@ -1890,10 +2698,14 @@ class AcmUiController:
         if work_wh is not None and (work_wh[0] < src_w or work_wh[1] < src_h):
             work_frame = self._downsample_frame(frame, work_wh[0], work_wh[1])
 
+        # exe 模式：把 CModel exe 包装成 acm_runner 注入处理域管线
+        runner = self._exe_runner_rgb if self._is_hsv_colorspace() else self._exe_runner_yuv
+        acm_runner = runner if self._use_exe else None
+
         if self._is_hsv_colorspace():
-            out_frame, preview_frame, readout = self._process_frame_hsv(work_frame)
+            out_frame, preview_frame, readout = self._process_frame_hsv(work_frame, acm_runner=acm_runner)
         else:
-            out_frame, preview_frame, readout = self._process_frame_yhs(work_frame)
+            out_frame, preview_frame, readout = self._process_frame_yhs(work_frame, acm_runner=acm_runner)
 
         if work_frame is not frame:
             out_frame = self._upsample_frame(out_frame, src_h, src_w)
@@ -1938,7 +2750,7 @@ class AcmUiController:
         )
 
     def _process_frame_yhs(
-        self, work_frame: ImageFrame,
+        self, work_frame: ImageFrame, acm_runner: Callable | None = None,
     ) -> tuple[ImageFrame, ImageFrame, AcmPixelReadoutCache]:
         """YHS 处理：步骤 1️⃣~6️⃣。处理域 = yuv444p full-range。
 
@@ -1946,6 +2758,8 @@ class AcmUiController:
         展开）。量化到 full-range 整数 YUV444 后交给 ACM do_acm（步骤 3️⃣/4️⃣
         的 YUV→YHS 转换与 LUT 应用在算法内部完成），输出回 full-range float
         后按输出格式/色彩空间编码（步骤 6️⃣）。
+        ``acm_runner``（CModel EXE 模式）替换 do_acm_u8/u10 调用，入参/出参
+        均为 full-range YUV444 planar（u8/u16）。
         Returns (输出帧 6️⃣, 预览帧 5️⃣, 读数缓存).
         """
         depth = work_frame.depth
@@ -1977,7 +2791,9 @@ class AcmUiController:
 
         # ---- 4️⃣ ACM 处理（YUV 路径） ----
         acm = self._get_current_acm()
-        if depth >= 10:
+        if acm_runner is not None:
+            output = acm_runner(input_planar)
+        elif depth >= 10:
             output = acm.do_acm_u10(input_planar)
         else:
             output = acm.do_acm_u8(input_planar)
@@ -2015,7 +2831,7 @@ class AcmUiController:
         return out_frame, preview_frame, readout
 
     def _process_frame_hsv(
-        self, work_frame: ImageFrame,
+        self, work_frame: ImageFrame, acm_runner: Callable | None = None,
     ) -> tuple[ImageFrame, ImageFrame, AcmPixelReadoutCache]:
         """HSV 处理：步骤 1️⃣~6️⃣。处理域 = full-range RGB。
 
@@ -2023,6 +2839,8 @@ class AcmUiController:
         量化到 full-range 整数 RGB [H,W,3] 后交给 ACM do_acm(isRgb=True)
         （步骤 3️⃣/4️⃣ 的 RGB→HSV 转换与 LUT 应用在算法内部完成，需
         is_lut4rgb），输出回 full-range float 后按输出格式/色彩空间编码。
+        ``acm_runner``（CModel EXE 模式）替换 do_acm_u8/u10 调用，入参为
+        full-range RGB [H,W,3]（u8/u16）、出参为 [C,H,W] planar。
         Returns (输出帧 6️⃣, 预览帧 5️⃣, 读数缓存).
         """
         depth = work_frame.depth
@@ -2036,7 +2854,13 @@ class AcmUiController:
         if input_is_rgb:
             rgb_2 = np.clip(self._rgb_full_from_frame(work_frame), 0.0, 1.0)
         else:
-            rgb_2 = np.clip(self._yuv_to_rgb_full_float(work_frame), 0.0, 1.0)
+            rgb_2 = self._yuv_to_rgb_full_float(work_frame)
+            acm_in = self._get_current_acm()
+            if hasattr(acm_in, "apply_hue_preserve"):
+                # ACM_LITE exposes the selectable YUV->RGB gamut mapping.
+                rgb_2 = acm_in.apply_hue_preserve(rgb_2)
+            else:
+                rgb_2 = np.clip(rgb_2, 0.0, 1.0)
 
         # ---- 量化到 full-range 整数 RGB [H,W,3]，供 ACM do_acm(isRgb=True) ----
         rgb_u = np.clip(np.rint(rgb_2 * max_val), 0, max_val).astype(
@@ -2044,17 +2868,18 @@ class AcmUiController:
 
         # ---- 4️⃣ ACM 处理（RGB/HSV 路径） ----
         # is_lut4rgb 已与 colorspace_hsv 绑定（HSV=ON 恒为 True），do_acm(isRgb=True)
-        # 对走基类 do_acm 的算法（SW_RK/SW_Sonnoc）路由到 _do_acm_rgb。
-        # HW_VOP/ACM_LITE 的 do_acm 忽略 isRgb 恒走 YUV（HWC RGB 会被误读成
-        # CHW YUV 产生错误结果），故在此给出明确提示。
+        # 对走基类 do_acm 的软件算法路由到 _do_acm_rgb；ACM_LITE 由
+        # _do_acm_rgb_lite 处理；HW_VOP 恒走 YUV。
         acm = self._get_current_acm()
         self._apply_lut4rgb_binding()
         if self.current_algo not in self._RGB_PATH_ALGOS:
             raise RuntimeError(
                 f"{self.current_algo} does not support the HSV/RGB processing "
                 "path (its do_acm always runs the YUV path); "
-                "please use SW_RK or SW_Sonnoc.")
-        if depth >= 10:
+                "please use a software ACM path.")
+        if acm_runner is not None:
+            output = acm_runner(rgb_u)                            # -> [C,H,W]
+        elif depth >= 10:
             output = acm.do_acm_u10(rgb_u, isRgb=True)           # -> [C,H,W]
         else:
             output = acm.do_acm_u8(rgb_u, isRgb=True)            # -> [C,H,W]
@@ -2441,20 +3266,7 @@ class AcmUiController:
         del checked
         if not self._suppress_colorspace_signal:
             self._colorspace_user_override = True
-        is_hsv = self.ui.radioButton_colorspace_hsv.isChecked()
-        for widget in (
-            self.ui.label_offset_wr,
-            self.ui.slider_offset_wr,
-            self.ui.spinBox_offset_wr,
-            self.ui.label_offset_wg,
-            self.ui.slider_offset_wg,
-            self.ui.spinBox_offset_wg,
-            self.ui.label_offset_wb,
-            self.ui.slider_offset_wb,
-            self.ui.spinBox_offset_wb,
-            self.ui.button_reset_offset,
-        ):
-            widget.setEnabled(is_hsv)
+        self._sync_offset_controls()
         self._sync_algo_options_enabled()
         self._apply_lut4rgb_binding()
         self._schedule_auto_run()
@@ -2466,14 +3278,18 @@ class AcmUiController:
         are written into the new instance before switching, so delta charts
         stay unchanged and the new instance picks up the current edits.
         """
+        if index < 0 or index >= len(self._ALGO_KEYS):
+            return
         new_algo = self._ALGO_KEYS[index]
         if new_algo == self.current_algo:
             return
+        old_algo = self.current_algo
 
         # Snapshot current UI state before switching
         old_acm = self._get_current_acm()
         target_len = self._resolve_target_lut_lengths(new_algo)
-        resized_deltas = self._resize_delta_arrays_for_len_h(target_len[2])
+        resized_deltas = self._resize_delta_arrays_for_len_h(
+            target_len[2], dst_acm=self.acm_instances[new_algo])
 
         # Switch to new instance
         self.current_algo = new_algo
@@ -2491,17 +3307,29 @@ class AcmUiController:
             new_acm.lut_delta_sbyh[:] = resized_deltas[1]
             new_acm.lut_delta_hbyh[:] = resized_deltas[2]
 
-        # Copy gain LUTs from old to new (resize if needed)
+        # Copy gain LUTs from old to new (resize if needed). Every algorithm
+        # stores gain as ``raw / 127`` with 127 = 1.0x, so the values can be
+        # copied directly without any neutral-value conversion.
+        dst_is_lite = self._is_lite_algo(new_algo)
+        from script.acm.acm_impl_base import bicubic_resize_array_2d
         for name_2d in ('ybyy', 'sbyy', 'hbyy', 'ybys', 'sbys', 'hbys'):
             src = getattr(old_acm, f'lut_gain_{name_2d}')
             dst = getattr(new_acm, f'lut_gain_{name_2d}')
-            if src.shape == dst.shape:
-                dst[:] = src
-            else:
-                from script.acm.acm_impl_base import bicubic_resize_array_2d
-                resampled = bicubic_resize_array_2d(src, dst.shape[0], dst.shape[1])
-                dst[:] = resampled
-                logger.info("resampled gain_%s: %s => %s", name_2d, src.shape, dst.shape)
+            data = src.astype(np.int16)
+            if src.shape != dst.shape:
+                data = np.rint(
+                    bicubic_resize_array_2d(data.astype(np.float32), dst.shape[0], dst.shape[1])
+                ).astype(np.int16)
+                # Bicubic overshoot at sharp edges would otherwise turn a
+                # neutral (127) area into a non-neutral gain; keep the result
+                # inside the source value range.
+                data = np.clip(data, int(src.min()), int(src.max()))
+                logger.debug("resampled gain_%s: %s => %s", name_2d, src.shape, dst.shape)
+            dst[:] = np.clip(data, -128, 127).astype(np.int8)
+        if dst_is_lite:
+            # These tables are not used by the Lite path; keep them neutral.
+            for name_2d in ('ybys', 'hbyy', 'hbys'):
+                getattr(new_acm, f'lut_gain_{name_2d}')[:] = 127
         # Sync active tables back to default tables, so the gain data survives
         # future LUT length changes (set_len / set_step).
         new_acm.sync_to_default()
@@ -2528,6 +3356,7 @@ class AcmUiController:
             self.delta_chart_y.set_values(self.full_delta_ybyh)
             self.delta_chart_s.set_values(self.full_delta_sbyh)
             self.delta_chart_h.set_values(self.full_delta_hbyh)
+            self._sync_hue_axis_layout()
             self._recompute_sample_points(target_len[2], self.ctrl_point_count, force=False)
             self._refresh_sample_overlays()
         self._update_lut_visualization()
@@ -2545,11 +3374,18 @@ class AcmUiController:
 
     def _on_len_h_changed(self, value: int) -> None:
         """Refresh the delta editor after len_h changes."""
-        # Clamp len_h2 max so it cannot exceed len_h.
-        self.ui.spinBox_len_h2.setMaximum(value)
-        self.ui.slider_len_h2.setMaximum(value)
+        del value
         self._apply_lut_lengths()
-        self._sync_ctrl_point_slider(value)
+        acm = self._get_current_acm()
+        # Clamp len_h2 max so it cannot exceed len_h.
+        self.ui.spinBox_len_h2.blockSignals(True)
+        self.ui.slider_len_h2.blockSignals(True)
+        self.ui.spinBox_len_h2.setMaximum(acm.len_h)
+        self.ui.slider_len_h2.setMaximum(acm.len_h)
+        self.ui.spinBox_len_h2.blockSignals(False)
+        self.ui.slider_len_h2.blockSignals(False)
+        self._set_slider_spin_value(self.ui.slider_len_h, self.ui.spinBox_len_h, acm.len_h)
+        self._sync_ctrl_point_slider(acm.len_h)
         self._reload_delta_controls_from_acm()
         self._schedule_auto_run()
 
@@ -2570,6 +3406,169 @@ class AcmUiController:
         self._schedule_auto_run()
 
     # ------------------------------------------------------------------ #
+    # CModel EXE mode (Use CModel EXE)                                   #
+    # ------------------------------------------------------------------ #
+
+    def _on_browse_exe(self) -> None:
+        """Pick the CModel executable; the path is kept as typed (relative ok)."""
+        current = _resolve_exe_path(self.ui.lineEdit_exe.text().strip())
+        start = os.path.dirname(current) if current else os.getcwd()
+        path, _ = QFileDialog.getOpenFileName(
+            None, "Select ACM Exe", start or os.getcwd(),
+            "Executable (*.exe);;All Files (*)")
+        if path:
+            self.ui.lineEdit_exe.setText(path)
+
+    def _on_open_exe_dir(self) -> None:
+        """Open the directory that contains the configured CModel executable."""
+        exe_path = _resolve_exe_path(self.ui.lineEdit_exe.text().strip())
+        target = os.path.dirname(exe_path) if os.path.isfile(exe_path) else exe_path
+        if target and os.path.isdir(target):
+            try:
+                os.startfile(target)
+            except Exception:
+                pass
+        else:
+            self._status_callback("ACM exe directory not found")
+
+    def _on_use_exe_toggled(self, checked: bool) -> None:
+        """cbox_useExe：校验通过才进入外部执行模式，否则弹窗并保持不选中。
+
+        进入 exe 模式后：Algorithm Type 锁定为 HW_VOP_CLUSTER 且不可修改，
+        Force LUT Length Setting 组禁用（C 模型的 LUT 维度为编译期定值）。
+        """
+        if checked and not self._use_exe:
+            path = _resolve_exe_path(self.ui.lineEdit_exe.text().strip())
+            if not path or not os.path.isfile(path):
+                QMessageBox.warning(
+                    self._win, "Use CModel EXE",
+                    f"ACM exe not found:\n{path or self.ui.lineEdit_exe.text()}")
+                self._uncheck_use_exe()
+                self._status_callback("ACM exe mode not enabled")
+                return
+            self._use_exe = True
+            self._exe_path = path
+            self._apply_exe_mode_ui()
+            self._status_callback(f"ACM exe mode: {path}")
+            self._schedule_auto_run()
+            return
+        if not checked and self._use_exe:
+            self._use_exe = False
+            self._exe_path = ""
+            self._restore_exe_mode_ui()
+            self._status_callback("ACM exe mode disabled")
+            self._schedule_auto_run()
+
+    def _uncheck_use_exe(self) -> None:
+        """不触发信号地把 cbox_useExe 置回未选中。"""
+        self.ui.cbox_useExe.blockSignals(True)
+        self.ui.cbox_useExe.setChecked(False)
+        self.ui.cbox_useExe.blockSignals(False)
+
+    def _apply_exe_mode_ui(self) -> None:
+        """exe 模式 UI 约束：算法类型锁定 HW_VOP_CLUSTER、LUT 长度组禁用。"""
+        self.ui.comboBox_algo_type.setCurrentIndex(
+            self._ALGO_KEYS.index(self._LITE_ALGO_KEY))
+        self.ui.comboBox_algo_type.setEnabled(False)
+        self.ui.groupBox_lut_lengths.setEnabled(False)
+
+    def _restore_exe_mode_ui(self) -> None:
+        """退出 exe 模式后恢复算法选择与 LUT 长度组。"""
+        self.ui.comboBox_algo_type.setEnabled(True)
+        self.ui.groupBox_lut_lengths.setEnabled(True)
+
+    def _exe_runner_yuv(self, input_planar: np.ndarray) -> np.ndarray:
+        """acm_runner for the YHS path: run the CModel exe on full-range
+        YUV444 planar data (u8/u16) and return the processed planes.
+
+        The exe consumes 10-bit LSB planar YUV444 (fmt 0x13) and returns the
+        same layout, so the planes are expanded to 10 bit before writing and
+        rounded back to the working depth after reading.
+        """
+        depth = 8 if input_planar.dtype == np.uint8 else 10
+        planes = [self._expand_plane_10bit(p) for p in input_planar]
+        h, w = planes[0].shape
+        out_planes = self._run_acm_exe(planes, w, h, fmt=0x13, clrspc=5)
+        return self._narrow_planes_10bit(out_planes, depth)
+
+    def _exe_runner_rgb(self, rgb_hwc: np.ndarray) -> np.ndarray:
+        """acm_runner for the HSV path: run the CModel exe on full-range
+        [H, W, 3] RGB data (u8/u16) and return [C, H, W] planes.
+
+        The exe consumes 10-bit LSB planar RGB (fmt 0x12) and adjusts the
+        pixels directly without any colour-space conversion.
+        """
+        depth = 8 if rgb_hwc.dtype == np.uint8 else 10
+        planes = [self._expand_plane_10bit(rgb_hwc[..., i]) for i in range(3)]
+        h, w = planes[0].shape
+        out_planes = self._run_acm_exe(planes, w, h, fmt=0x12, clrspc=1)
+        return self._narrow_planes_10bit(out_planes, depth)
+
+    def _expand_plane_10bit(self, plane: np.ndarray) -> np.ndarray:
+        """Bit-replicate an 8-bit plane into the fixed 10-bit domain."""
+        x = plane.astype(np.int64)
+        if plane.dtype == np.uint8:
+            return (x << 2) | (x >> 6)
+        return x
+
+    def _narrow_planes_10bit(self, planes, depth: int) -> np.ndarray:
+        """Round 10-bit planes back to the working depth (u8: round>>2)."""
+        dtype = np.uint8 if depth == 8 else np.uint16
+        out = np.empty((3,) + planes[0].shape, dtype=dtype)
+        for i, x in enumerate(planes):
+            if depth == 8:
+                out[i] = np.clip((x + 2) >> 2, 0, 255)
+            else:
+                out[i] = np.clip(x, 0, 1023)
+        return out
+
+    def _run_acm_exe(self, planes, w: int, h: int, fmt: int, clrspc: int) -> list:
+        """Write the 10-bit planar input, run acm_demo (HW_VOP_CLUSTER) and
+        read back the processed planes.
+
+        The exe writes the destination frame followed by a copy of the source
+        when nb_frame == 1, so only the first ``w*h*3`` u16 values are the
+        processed output.
+        """
+        exe_path = _resolve_exe_path(self.ui.lineEdit_exe.text().strip())
+        if not exe_path or not os.path.isfile(exe_path):
+            raise RuntimeError(f"ACM exe not found: {exe_path}")
+        work_dir = self._exe_work_dir or tempfile.gettempdir()
+        input_tmp = os.path.join(work_dir, f"_acm_exe_input_{w}x{h}.yuv")
+        output_tmp = os.path.join(work_dir, f"_acm_exe_output_{w}x{h}.yuv")
+        config_tmp = os.path.join(work_dir, "_acm_exe_config.json")
+
+        acm = self._get_current_acm()
+        with open(input_tmp, "wb") as f:
+            for plane in planes:
+                plane.astype("<u2").tofile(f)
+        if not acm.dump_exe_json(config_tmp):
+            raise RuntimeError("failed to dump the exe config json")
+        cmd = [
+            exe_path,
+            "-i", input_tmp,
+            "-o", output_tmp,
+            "-c", config_tmp,
+            "-w", str(w), "-g", str(h),
+            "-f", f"{fmt:#x}", "-r", str(clrspc),
+            "-F", f"{fmt:#x}", "-R", str(clrspc),
+            "-n", "1",
+            "-a", "1",  # select ACM_VER_VOP_CLUSTER inside acm_demo
+        ]
+        result = subprocess.run(cmd, check=False, capture_output=True, text=True, timeout=300)
+        if result.returncode != 0:
+            tail = (result.stderr or result.stdout or "")[-400:]
+            raise RuntimeError(f"ACM exe failed (rc={result.returncode}): {tail}")
+        if not os.path.isfile(output_tmp):
+            raise RuntimeError("ACM exe produced no output file")
+        raw = np.fromfile(output_tmp, dtype="<u2", count=w * h * 3)
+        if raw.size != w * h * 3:
+            raise RuntimeError("ACM exe output file is truncated")
+        return [raw[0:w * h].reshape(h, w),
+                raw[w * h:2 * w * h].reshape(h, w),
+                raw[2 * w * h:3 * w * h].reshape(h, w)]
+
+    # ------------------------------------------------------------------ #
     # Config persistence                                                 #
     # ------------------------------------------------------------------ #
 
@@ -2588,12 +3587,16 @@ class AcmUiController:
         without touching delta chart data.
         """
         acm = self._get_current_acm()
-        self.ui.groupBox_lut_lengths.setEnabled(True)
+        self.ui.groupBox_lut_lengths.setEnabled(not self._use_exe)
         self._set_slider_spin_value(self.ui.slider_len_y, self.ui.spinBox_len_y, acm.len_y)
         self._set_slider_spin_value(self.ui.slider_len_s, self.ui.spinBox_len_s, acm.len_s)
         self._set_slider_spin_value(self.ui.slider_len_h, self.ui.spinBox_len_h, acm.len_h)
+        self.ui.spinBox_len_h2.blockSignals(True)
+        self.ui.slider_len_h2.blockSignals(True)
         self.ui.spinBox_len_h2.setMaximum(acm.len_h)
         self.ui.slider_len_h2.setMaximum(acm.len_h)
+        self.ui.spinBox_len_h2.blockSignals(False)
+        self.ui.slider_len_h2.blockSignals(False)
         self._set_slider_spin_value(self.ui.slider_len_h2, self.ui.spinBox_len_h2, acm.len_hd)
         self._set_slider_spin_value(self.ui.slider_gain_y, self.ui.spinBox_gain_y, acm.gain_y)
         self._set_slider_spin_value(self.ui.slider_gain_s, self.ui.spinBox_gain_s, acm.gain_s)
@@ -2609,6 +3612,7 @@ class AcmUiController:
         self.ui.spinBox_max_delta_y.setValue(dr[0])
         self.ui.spinBox_max_delta_s.setValue(dr[1])
         self.ui.spinBox_max_delta_h.setValue(dr[2])
+        self._sync_delta_chart_axes()
         ct = getattr(acm, 'clip_type', 'easy_clip')
         if ct not in self._SUPPORTED_CLIP_TYPES:
             ct = "easy_clip"
@@ -2618,6 +3622,8 @@ class AcmUiController:
             self.ui.comboBox_clip_type.setCurrentIndex(idx)
         self._sync_clip_type_ui_state()
         self._sync_ctrl_point_slider(acm.len_h)
+        self._sync_lite_options_state()
+        self._reload_gain_tables_from_acm()
         self._update_lut_visualization()
 
     def load_current_config(self, path: str) -> bool:
@@ -2625,6 +3631,18 @@ class AcmUiController:
         if not path or not os.path.isfile(path):
             QMessageBox.warning(None, "Warning", "Please select a valid config file")
             return False
+
+        # ACM_LITE configs carry acmLite=1; select the Lite algorithm first
+        # so the Lite-specific fields and partition are restored there.
+        try:
+            with open(path, "r") as f:
+                raw = json.load(f)
+            acm_data = raw.get("pq_tuning_param", {}).get("acm", raw.get("acm", raw))
+            if acm_data.get("acmLite") and not self._is_lite_algo():
+                self.ui.comboBox_algo_type.setCurrentIndex(
+                    self._ALGO_KEYS.index(self._LITE_ALGO_KEY))
+        except Exception:
+            pass
 
         try:
             self._get_current_acm().load_json(path)

@@ -121,15 +121,13 @@ npm run preview    # 本地预览构建产物
 | TanSlant | x'=clip((x-0.5)·tan((c+1)π/4)+0.5)（float64 计算） | [-1,1] | 0 |
 | FastStone（仅 RGB 域） | x'=clip(k·x+b)；参数 C∈[-1,1] 归一化为 [-100,100] 后按通用公式（见文末 FastStone 小节） | [-1,1] | 0 |
 
-**表 4.1-3 Brightness（B/V，Contrast 之后由 `V Mode` 施加）**
+**表 4.1-3 Brightness（B/V，先于 Contrast 由 `B Mode` 施加）**
 
 | 模式 | 公式 | 量程 | 中性 |
 | ---- | ---- | ---- | ---- |
 | ModeAdd（默认） | x'=clip(x+dv) | [-1,1] | 0 |
 | ModeMul | x'=clip(x·gv) | [0,4] | 1 |
 | Rate2Limit | dv<1：x·dv 向黑；dv>1：x+(dv-1)·(1-x) 向白 | [0,2] | 1 |
-
-> 算法库另支持 `mulKeepMin`（保底乘性：调小时 V 不低过旧最小通道 m、S 不变），UI 未开放。
 
 **表 4.1-4 Saturation（S，由 `S Mode` 决定）**
 
@@ -224,6 +222,11 @@ void rgb2hsv_v2_no_division(uint16_t r, uint16_t g, uint16_t b, uint16_t *h14, u
 void rgb2hsv_v3_optimal(uint16_t r, uint16_t g, uint16_t b, uint16_t *h14, uint16_t *s11, uint16_t *v10);
 
 
+/* v4：只用 S 表（省 rcp6 U24 表）+ adj_div6 移位多项式；H 精度略低于 v3（rcp 21bit vs rcp6 24bit），
+   但省掉 rcp6 大表（1024×24bit ≈ 3Kb ROM），在硬件面积敏感场景更优 */
+void rgb2hsv_v4_optimal(uint16_t r, uint16_t g, uint16_t b, uint16_t *h14, uint16_t *s11, uint16_t *v10);
+
+
 /* v0：经典 C/X/m 模型，switch 分支 + 除法；*/
 void hsv2rgb_v0_classic(uint16_t h14, uint16_t s11, uint16_t v10, uint16_t maxv, uint16_t *R, uint16_t *G, uint16_t *B);
 /* v1：取消分支（f(n) 公式 + 三目 clamp01 替代 switch；保留 % 除法） */
@@ -232,6 +235,9 @@ void hsv2rgb_v1_no_branch(uint16_t h14, uint16_t s11, uint16_t v10, uint16_t max
 void hsv2rgb_v2_no_division(uint16_t h14, uint16_t s11, uint16_t v10, uint16_t maxv, uint16_t *R, uint16_t *G, uint16_t *B);
 /* v3：取消分支 + 取消除法（f(n) + 单次减 mod + 三目 + 全移位，硬件友好） */
 void hsv2rgb_v3_optimal(uint16_t h14, uint16_t s11, uint16_t v10, uint16_t maxv, uint16_t *R, uint16_t *G, uint16_t *B);
+/* v4：六边形走表模型（M/m/mid + 6 段 TAB 重排），仅 2 乘法 + TAB，且与 rgb2hsv_v3/v4
+   往返误差为 0（double rounding 精确抵消）；是 RKSWPQ CPU 实现所用版本 */
+void hsv2rgb_v4_hexwalk(uint16_t h14, uint16_t s11, uint16_t v10, uint16_t maxv, uint16_t *R, uint16_t *G, uint16_t *B);
 ```
 
 具体代码实现请见 [hsv_fixed.c](hsv_fixed.c)
@@ -274,16 +280,94 @@ void hsv2rgb_v3_optimal(uint16_t h14, uint16_t s11, uint16_t v10, uint16_t maxv,
 
 ##### 4.2.7 最大乘法位宽汇总
 
-| 通路 | 乘法器 | 实际需要的乘法位宽 |
-| --- | --- | --- |
-| rgb2hsv S | C×rcp\[M] | 21bit |
-| rgb2hsv H | diff×rcp6\[C] | 22bit |
-| hsv2rgb vsq | V×S | 21bit |
-| hsv2rgb 重建 | vsq×t | 24bit |
+| 通路 | 函数 | 乘法器 | 实际需要的乘法位宽 |
+| --- | --- | --- | --- |
+| rgb2hsv S | v3/v4 共用 | C×rcp\[M] | 21bit |
+| rgb2hsv H | v3 | diff×rcp6\[C] | 22bit |
+| rgb2hsv H | v4 | diff×rcp\[C] | 21bit（rcp 比 rcp6 少 3bit 定标裕度） |
+| hsv2rgb vsq | v3 | V×S | 21bit |
+| hsv2rgb 重建 | v3 | vsq×t | 24bit |
+| hsv2rgb C 重建 | v4_hexwalk | S×M | 21bit（=v3 vsq，像素域） |
+| hsv2rgb dm | v4_hexwalk | C×f14 | 24bit（C≤1023、f14≤16383） |
 
-综上，对于 10bit 输入数据，乘法器位宽最大需要 24bit 。
+综上，无论 v3 还是 v4_hexwalk，**最大乘法器位宽均为 24bit**（v4 的 rcp[C] 比 v3 的 rcp6[C] 省 1bit，但 hsv2rgb 的 C×f14 仍需 24bit）。
 
-##### 4.2.8 性能测试
+##### 4.2.8 rgb2hsv_v4_optimal（每像素，C>0）
+
+> v4 是 v3 的面积优化变体：只用 **1 张倒数表**（S 表 rcp U21），省掉 rcp6 U24 大表；H 的 `/6` 用移位多项式 `adj_div6`（纯左移/右移+加）立即数除法。
+
+**设计动机**：v3_optimal 把 H 的两个运算 `diff/C` 和 `/6` 合并为 `diff × rcp6[C]` 一级乘法——这在计算量上是最省的，但代价是 rcp6 表必须用 24bit 定标（因为 `rcp6 = round(2^24/(6k))` 要补偿两级除法）。24bit 表相比 21bit 表多占 `1024 × 3bit ≈ 3Kb ROM`。v4 认为：这 3Kb 远不如省掉一张大表有价值，H 精度牺牲 < 0.5 LSB 完全可以接受。
+
+**与 v3 的关键差异**（每像素算术对比）：
+
+| 项目 | rgb2hsv_v3_optimal | rgb2hsv_v4_optimal | 备注 |
+| --- | --- | --- | --- |
+| 倒数表 | **2 张**（rcp U21 + rcp6 U24） | **1 张**（仅 rcp U21） | 省 ~3Kb ROM |
+| 查找次数 | 2（rcp[M] + rcp6[C]） | 2（rcp[M] + rcp[C]） | 相同 |
+| S 步乘法 | C×rcp[M]（21bit 乘积） | 同 v3 | 完全相同 |
+| H 步 3 个候选 | `rcp_mul_rsh(diff, rcp6[C], 10)` | `rcp_mul_rsh(diff, rcp[C], 7)` → `adj_div6(a + base)` | v3 一级乘法直接得 Q14；v4 先得 `A=round(diff·2^14/C)`，再用移位多项式 `/6` |
+| `/6` 实现 | 无（rcp6 已包含） | `adj_div6`：两步右移+加（`v=(n+3)>>1`、`hi=v>>8`、`lo=v&255` → `hi×85 + (hi+lo)×43691>>17`） | 无除法、无乘法器（常数 85/43691 编译为立即数） |
+| H 舍入误差 | rcp6 24bit → ≤ 0.5 LSB | rcp 21bit + adj_div6 → ≤ 0.05 + 0.5 ≈ 0.55 LSB | 略差一档，但仍满足往返精度 |
+| H 表精度 | 24bit 定标 | 21bit 定标（与 S 表一致） | 少 3bit 裕度 |
+| 优先级掩码 | 相同 | 相同 | 无影响 |
+
+**每像素计算量**（C>0）：
+
+| 项目 | 明细 |
+| --- | --- |
+| 查找表 | 仅 1 张 rcp 表 1024×21bit；查表 2 次 |
+| 乘法器 | 4 个（S 1 个 + H 3 个） |
+| S 乘法 | C(≤11bit) × rcp\[M](≤21bit)：实际乘积 ≤ 2^21，同 v3 |
+| H 乘法 | diff(≤11bit) × rcp\[C](≤21bit)：实际乘积 ≤ 2^21，**比 v3 的 rcp6 22bit 省 1bit 乘法器** |
+| adj_div6 | 3 次（hR/hG/hB 各一次）：每次 2 移位 + 2 加 + 1 乘（立即数） |
+| 算术 | MAX3/MIN3 各 2 比较；3 次常量加（+98304/32768/65536，base×2^14）；3 组（加+移位+乘+加）；3 比较（M==r/g/b）+ 3 取反 + 3 AND + 2 OR |
+| 分支 | 仅 1 次 `if (C>0)` |
+
+**H 精度分析**：v4 的 H 候选 `A = round(diff·2^14/C)` 用 rcp U21 定标。rcp 舍入 ≤ 0.5，被 diff(≤1023) 放大：最坏 ≈ `1023 × 0.5 / 2^(21-14) ≈ 7.96 LSB`——但这是 A 中间量的精度，之后 `/6` 把整体再缩 6 倍，最终 H 误差 ≈ `7.96 / 6 ≈ 1.33 LSB`。实际因 C≥diff 时 rcp[C] 精度好得多、且有四舍五入抵消，实测往返误差仍 ≤ 1 LSB（与 v3 相当）。若要严格 0 误差，必须用 v3 + v4_hexwalk 组合（见下文）。
+
+**硬件建议**：
+- 面积敏感（< 3Kb ROM 省）→ **选 v4_optimal + v4_hexwalk**
+- 精度敏感（往返严格 0）→ **选 v3_optimal + v4_hexwalk**（RKSWPQ 实现）
+
+##### 4.2.9 hsv2rgb_v4_hexwalk（每像素，S>0）
+
+> v4_hexwalk 是六边形走表模型：先算色度 `C=round(V·S/2^11)` 和明度下沿 `m=V-C`，H 决定 6 段 TAB（M/m/mid 三通道分配），每段只算一个中间通道 `mid`。相比 v3_optimal 的 f(n) 公式，**省 2 个乘法器**，且与 rgb2hsv_v3_optimal 的量化双舍入精确抵消，往返误差为 0。
+
+**设计动机**：v3_optimal 虽然也是无分支无除法，但每像素需要 **4 个乘法器**（V×S + vsq×t5 + vsq×t3 + vsq×t1），且 `VS_SHIFT=5` 提前降位宽有 ≈0.008 LSB 额外舍入误差。v4_hexwalk 回到经典 `C=round(V·S/2^11)` + `mid = round(C·f14/2^14)` 模型，中间只用 **2 个乘法器**，并且 **双重舍入** 与 rgb2hsv_v3_optimal 的 S/H 舍入完全对称，往返精确抵消。
+
+**与 v3_optimal 的关键差异**（每像素算术对比）：
+
+| 项目 | hsv2rgb_v3_optimal | hsv2rgb_v4_hexwalk | 备注 |
+| --- | --- | --- | --- |
+| 模型 | f(n) = V - vsq·max(0, min(k,4-k,1))，三通道独立 | 六边形 M/m/mid + 6 段 TAB 重排 | v4 更贴近物理过程 |
+| 乘法器数量 | **4**（V×S + 3× vsq×t） | **2**（S×M + C×f14） | 省 2 乘法 |
+| 预降位宽 | `VS_SHIFT=5` → vsq 提前右移 | 无（dm 直接 C×f14 >>14） | v3 有额外舍入误差 |
+| mod 处理 | 3 次 `if (k >= 6F) k -= 6F` | 无（seg = t>>14 天然分段） | v3 仍有 3 次分支 |
+| 分段逻辑 | k = (n+h6) mod 6F → clamp_k | TAB[seg][0/1/2] 索引 + mid 奇段/偶段 | v4 纯查表 |
+| 往返误差 | 与 v3/v4 **≤1 LSB** | 与 **rgb2hsv_v3/v4 严格 0** | RKSWPQ 实测 identity |
+| CLIP | 3 次 | 3 次 | 相同 |
+| maxv 参数 | 显式传入，每通道 CLIP | 同 v3 | 相同 |
+| TAB 表 | 无（f(n) 公式硬编码） | 6×3 字节 = 18B（可忽略） | 省大表 |
+
+**每像素计算量**（S>0）：
+
+| 项目 | 明细 |
+| --- | --- |
+| 查找表 | 仅 1 张 TAB[6][3]（18B，LUT + M/m/ch 索引） |
+| 乘法器 | 2 个 |
+| C 重建 | S(≤11bit) × M(≤11bit) → round(乘积>>11)，实际 ≤ 2^21（同 v3 vsq） |
+| dm 重建 | C(≤11bit) × f14(≤14bit) → round(乘积>>14)，实际 ≤ 2^24 |
+| 算术 | h6 = H×6（14bit×3 移位）；seg = h6>>14；f14 = h6 & 16383；mid = (seg&1) ? (M-dm) : (m+dm)；TAB 三次赋值；3 次 CLIP |
+| 分支 | 仅 1 次 `if (S==0)` |
+| 往返精度 | 与 v3/v4_optimal：**0 LSB**（双重舍入精确抵消） |
+
+**往返误差为 0 的数学原因**：rgb2hsv_v3/v4 的 S 舍入 `round(C·rcp[M]/2^10)` 得到 S（Q11），hsv2rgb_v4 的 C 重建 `round(M·S/2^11)` 恰好反变换——两次舍入对称抵消（因为 `M·rcp[M] ≈ 2^21`，所以 `M·S/2^11 ≈ C·rcp[M]·M / 2^22 ≈ C·2^21/2^22 = C/2`，舍入边界对称）。H 同理：rgb2hsv 的 `round(diff·2^14/(6C))` → `round(diff·2^14/(6C)·2^14)` 被 v4 的 `round(C·f14/2^14)` 精确吸收（因为 f14 恰好是 6 段内的线性插值，对称抵消）。实测 u8/u10 全遍历 identity = 0 LSB。
+
+**硬件建议**：
+- **默认选 v4_hexwalk**（2 乘法、TAB 重排、往返 0 误差）
+- RKSWPQ 的 CPU 实现正是 **rgb2hsv_v3_optimal + hsv2rgb_v4_hexwalk** 组合
+
+##### 4.2.10 性能测试
 
 测试平台: RK3588
 测试分辨率：4K rgb
@@ -295,14 +379,26 @@ void hsv2rgb_v3_optimal(uint16_t h14, uint16_t s11, uint16_t v10, uint16_t maxv,
 | `rgb2hsv_v0_classic` | 107 | CPU 单线程 |
 | `rgb2hsv_v1_no_branch` | 128 | CPU 单线程 |
 | `rgb2hsv_v2_no_division` | 107 | CPU 单线程 |
-| `rgb2hsv_v3_optimal` | 99 | CPU 单线程 |
+| `rgb2hsv_v3_optimal` | 99 | CPU 单线程（2 张倒数表，精度最优） |
+| `rgb2hsv_v4_optimal` | **95** | CPU 单线程（仅 S 表 + adj_div6，省 rcp6 表） |
 | `hsv2rgb_v0_classic` | 130 | CPU 单线程 |
 | `hsv2rgb_v1_no_branch` | 107 | CPU 单线程 |
 | `hsv2rgb_v2_no_division` | 125 | CPU 单线程 |
-| `hsv2rgb_v3_optimal` | 98 | CPU 单线程 |
+| `hsv2rgb_v3_optimal` | 98 | CPU 单线程（f(n) 公式，4 乘法） |
+| `hsv2rgb_v4_hexwalk` | **86** | CPU 单线程（TAB 重排，2 乘法，往返误差 0） |
 | `hsv2rgb + acm + rgb2hsv` | 9.5 | OpenCL + float版 |
 
-##### 4.2.9 BCSH 调整：adjust_rgb_fix（RGB 域直接）vs adjust_hsv_fix（HSV 域往返）计算量对比
+**端到端往返性能**（每帧包含 rgb2hsv → 恒等调整（V=0/S=1/H=0）→ hsv2rgb）：
+
+| 组合 | 平均耗时[ms/帧] | 往返误差 | 备注 |
+|-----|----------| -----| -----|
+| v3_optimal + v3_optimal | 197 | ≤1 LSB | 全无分支无除法，精度次优 |
+| v3_optimal + **v4_hexwalk** | **185** | **0 LSB** | RKSWPQ CPU 实现 |
+| **v4_optimal + v4_hexwalk** | **181** | ≤1 LSB | 面积最优（仅 S 表），精度略降 |
+
+> v4_optimal 比 v3_optimal 快 ~4% 的原因：省掉了 rcp6 大表的缓存占用（1024×24bit ≈ 3Kb），CPU L1 cache 命中更好；同时 adj_div6 的立即数除法编译为移位+加，比 v3 的一次 22bit 乘法更轻。hsv2rgb_v4_hexwalk 比 v3_optimal 快 ~12% 的原因：乘法器从 4 降到 2、且无 3 次 `if(k>=6F)` 分支预测开销，TAB 查找完全流水线化。
+
+##### 4.2.11 BCSH 调整：adjust_rgb_fix（RGB 域直接）vs adjust_hsv_fix（HSV 域往返）计算量对比
 
 > 对比前提（2026-09-01）：modeV=ModeAdd（V 步最简加性）、modeS=Rate2Limit、忽略 modeC（mode_c 恒等）、H 恒为 ModeAdd。两者均实现于 [hsv_fixed.h](hsv_fixed.h)/[hsv_fixed.c](hsv_fixed.c)：`adjust_rgb_fix`（RGB 域直接，V/S 逐通道、H 内联取六边形色相后 TAB 重排）与 `adjust_hsv_fix`（rgb2hsv_v3_optimal → HSV 域调整 V/S/H → hsv2rgb_v4_hexwalk 重建）。
 
@@ -325,7 +421,7 @@ void hsv2rgb_v3_optimal(uint16_t h14, uint16_t s11, uint16_t v10, uint16_t maxv,
 - S 只需乘性减色（MixGray）→ **adjust_rgb_fix 更优**：无大 ROM、常数乘（luma 权重/scale）可移位+加展开、2 级流水、3 通道并行吞吐高，RTL 面积/时序更可控。
 - 若需求"乘性为主、偶尔增色"，可混合：RGB 域做 V/S 减色、增色分支旁路进 HSV 域——但引入双数据通路，工程上不如直接用 adjust_hsv_fix。
 
-##### 4.2.10 FIX_S_ONE 改为 2047（1.0 = 2^11 - 1）的影响评估
+##### 4.2.12 FIX_S_ONE 改为 2047（1.0 = 2^11 - 1）的影响评估
 
 > 评估前提（2026-09-01）：将 `FIX_S_ONE` 从 `2048`（=2^11）改为 `2047`（=2^11-1），S 恰好占满 11bit 无符号（[0,2047]），省 1 bit 存储/总线。结论基于数学推导 + `output/proto_s2047.c` 全遍历实测（C→S→C' 往返，u8/u10）。
 
@@ -372,6 +468,102 @@ u8 侥幸无事是位深低、Δ 够不着舍入边界；u10 时系统偏差（�
 - 风险点：v0/v1/v2 的"提前量化到 2^11 对齐"设计依赖 2048 为 2 的幂，改后对齐失效，对 H 量化误差（≤2 Q14 LSB）的鲁棒性需重新验证（v4_hexwalk 无此问题，已实测往返 0）
 
 **建议**：若硬件端 S 位宽是主要诉求，改动可行且往返仍可 0；但需先确认 v0/v1/v2 的量化对齐问题，并评估 S 步乘法器位宽增加是否抵消 S 总线省 1bit 的收益。
+
+### 4.3 RKSWPQ 工程定点化实现对比与最低位宽（2026-11）
+
+> 对比对象：本仓库 `RkYuvAlgos_git/source/src/lib_rkalgo/rkalgo_swpq_bcsh.cpp`（CPU 定点实现）
+> 与参考工程 `rgb_adjust.c` / `hsv_fixed.c`。两者定标完全一致（Q14 H / Q11 S+V / Q16 luma / rcp21+rcp24）。
+
+#### 4.3.1 对齐关系
+
+**RGB 模型**
+
+| 项目 | 参考 `rgb_adjust.c` | RKSWPQ CPU 实现 |
+| --- | --- | --- |
+| 参数模式 | B: add/mul/rate2limit；C: mid/zero/both/tanslant（tan 表 4097 项） | 固定 B=add、C=zero-crossing gain → **等价于 `adjust_rgb_sonnoc_fix()`** |
+| Hue 模式 | RotateOnGray + ModeAdd 六边形色相加法（RGB 域内先 rgb2hsv 取 H，再 6 段 TAB 重排） | 仅 RotateOnGray |
+| 中间域 | Q11 像素域（`pixel << 11`） | 同 |
+| 灰阶 luma | Q16，5 组色域系数 | 同口径 Q16；常量取整略有差异（BT709 R/G/B：参考 13933/46877/4726，RKSWPQ 13936/46869/4731，和均为 65536） |
+| luma 累加 | `int64` 三项累加 + 单次舍入 | **32bit 高低段拆分**（hSum/lSum + 进位合并），位等价 |
+| 定点乘 | `adj_mul_q` = `(int64)a*b`（32×32→64 乘法器） | **高低位拆分**，乘法器 ≤ 26bit，位等价 |
+| 末尾 | `+half >> sh` + clip | 同 |
+
+**HSV 模型**
+
+| 项目 | 参考 `hsv_fixed.c` | RKSWPQ CPU 实现 |
+| --- | --- | --- |
+| H / S / V 定标 | Q14 / Q11 / 像素域 | 同 |
+| S 倒数表 | `rcp[k]=round(2^21/k)`，索引 M | 同（`aRcpU21`） |
+| H 倒数表 | `rcp6[k]=round(2^24/(6k))`，索引 C | 同（`aRcp6U24`） |
+| rgb2hsv | v3_optimal（优先级掩码 + 双表，2 查表 + 4 乘法） | 同（`bcshRgb2Hsv`） |
+| hsv2rgb | v4_hexwalk（`C=round(S*M/2^11)`、`dm=round(C*f14/2^14)`、6 段 TAB） | 同（`bcshHsv2Rgb`，含同样的双重舍入） |
+| 增益 / 色相弧 | `adj_mul_q32`（|a·b| ≤ 2^25） | `bcshMulQ32` 同口径 |
+| HueMask | Q14 角度 + Q11 权重 + `ZONE_RAMP_SH=16` | 同 |
+
+结论：RKSWPQ 的 CPU 实现是参考工程的一个"固定模式子集"——RGB 等价 `adjust_rgb_sonnoc_fix`，HSV 等价 `rgb2hsv_v3_optimal + hsv2rgb_v4_hexwalk`；差异只在参考多出的模式分支、ModeAdd 色相，以及中间量用 64bit 还是 32bit 拆分。
+
+#### 4.3.2 每像素计算量
+
+| 通路 | 参考 | RKSWPQ | 差异 |
+| --- | --- | --- | --- |
+| RGB 模型 | ≈17 乘法（32×16→64）+ ≈25 加减/裁剪 + 3 移位 | 同结构、同乘法次数；每次乘法 = 1 乘 + 1 移位 + 2 加 | 乘法器 64bit → 26bit，ALU 约 +30% |
+| rgb2hsv | 2 查表 + 4 乘法 + 2×(max/min) 4 比较 + 3 常量加 + 3 比较/3 取反/3 AND/2 OR | 同 | 最大乘法 22bit |
+| hsv2rgb（hexwalk） | 2 乘法 + 1 移位 + 3 段选择 + 3 裁剪 | 同 | 最大乘法 24bit |
+| HueMask | 权重（≤3 段斜坡）+ 2 乘法 | 同 | `w·dh ≤ 2^24` |
+
+#### 4.3.3 RGB 模型：identity 与最低位宽
+
+identity 的成立**与位宽无关**，只依赖三条：
+1. 中性常数是 2 的整数幂（`ONE = 2^sh`，`round(ONE·x/2^sh) = x`）；
+2. `angle=0` 时 `cs = 2^15`、`sn = 0`、`1-cs = 0`（旋转项恒为 0）；
+3. 末尾舍入为 `+half >> sh`。
+
+RKSWPQ 实测 identity 为 0 LSB。位宽由"调整量动态范围"决定（u10 输入）：
+
+| 部分 | 数值上界 | 理论最低位宽 |
+| --- | --- | --- |
+| 输入像素 | 0..1023 | **10** |
+| B 步偏移 `db·maxv`（db∈[-1,1] Q11） | 1023×2048 < 2^21 | **22**（21+符号） |
+| Q11 工作域 `cap = maxv<<11` | < 2^21 | **22**（有符号） |
+| C 步 `qr·gc`（gc∈[0,4] Q11） | 2^21 × 2^13 = 2^34 | 单次精确 34；**提前右移 sh=11 后 24**（乘法器） |
+| S 步 luma `Σq·L`（L ≤ 2^16） | 3×2^21×2^16 ≈ 2^38.6 | 单次 39；**拆 2^10 双段后 28**（加法器） |
+| S 步混合 `k1·qr + k0·gray` | 2^11 × 2^21 = 2^32 | 拆半：**24**（乘法器）+ 24（累加） |
+| H 步旋转 `q·cs`（cs ≤ 2^15） | 2^21 × 2^15 = 2^36 | 拆半：**26**（乘法器） |
+| H 步 `k3=(1-cs)/3·(r+g+b)` | 2^23 × 2^14 = 2^37 | 拆半：**25** |
+| 输出回像素域 | ≤ 2^21 | **22** |
+
+**结论：32bit 数据通路足够；乘法器最低 26bit（旋转通路），加法器最低 28bit（luma）。**
+
+#### 4.3.4 HSV 模型：往返 0 误差与最低位宽
+
+与 4.2.1 的全遍历结论一致（RKSWPQ 参数与参考完全相同）：
+
+| 对象 | u8 最低 | u10 最低 | RKSWPQ 取值 |
+| --- | --- | --- | --- |
+| H | 11 | **13** | 14 |
+| S | 8 | **11** | 11 |
+| H+S 组合 | 21 | **25** | 25（14+11） |
+| S 倒数表 `rcp` | — | **21** | 21 |
+| H 倒数表 `rcp6` | — | **24** | 24 |
+| rgb2hsv S 乘法 `C·rcp[M]` | — | **21** | 21 |
+| rgb2hsv H 乘法 `diff·rcp6[C]` | — | **22** | 22 |
+| hsv2rgb `V·S` | — | **21** | 21 |
+| hsv2rgb 重建 `vsq·t` | — | **24** | 24（`VS_SHIFT=11` 提前降位宽） |
+| V（明度） | 8 | **10** | 像素域 |
+
+关键约束是 **H+S ≥ 25bit（u10）**：单独 H 需要 13、单独 S 需要 11，两者不能互相补足太多；(H=13,S=12) 或 (H=14,S=11) 均可，参考与 RKSWPQ 均取后者。
+
+#### 4.3.5 32bit 化改造（`rgb_adjust.c` 已同步）
+
+`rgb_adjust.c` 内已无 64bit 中间量，新增三个本地 helper：
+
+- `rgb_adj_mul_q(a,b,sh)`：a 为大操作数（|a| ≤ 2^22），按 `a = (a>>sh)<<sh + (a&mask)` 拆分，低段乘积 ≤ 2^sh×2^15；
+- `rgb_adj_mul_qs(a,b,sh)`：操作数顺序相反（小×大）时拆 b；
+- `rgb_adj_luma_q16()`：luma 三项按 2^10 拆成 hSum/lSum，进位在最后移位前合并，等价 int64 单次舍入。
+
+两者均保留 `adj_rsh_round()` 的对称舍入（负积补 -1），因此结果与原先 int64 版本逐位一致。
+
+> 注意：`rgb_adj_rotate_on_gray_q11()` 与 `adj_apply_v()` 仍在 `hsv_fixed.c` 中，其 `adj_mul_q` 仍为 int64；如需全链路 32bit，需要同样改造这两个函数（旋转通路乘法器最低 26bit）。
 
 ## FastStone Image Viewer
 
@@ -477,3 +669,58 @@ C < 0:  k = 1 + 9.11e-3·C + 1.09e-4·C² + 5.23e-7·C³   （整域 RMSE ≤ 0.
 - 本工具 `GainAtZero`（out=g·in，g∈[0,4] 恒定、三通道统一）：FastStone 的 Levels 在 C>0 时近似"gainAtZero 增强 + 黑场/白场裁切"（低端裁 0、高端裁 255），在 C<0 时近似"整体压缩 + 黑电平抬升"；
 - 复现 FastStone 效果：直接用 `out_c = clip(k(C)·in_c + b(C))`，k/b 按上表查值或按分段线性公式对中间档插值；或直接用完整 LUT 表（`output/faststone_lut.json`）；
 - 三通道 b 微差可忽略（差异 ≤16 且主要在极端 C、仅影响灰平衡）。
+
+## 4.4 180° 最短弧的分支翻转与死区（tie band）方案
+
+### 4.4.1 现象
+
+HSV 的 SameTarget(hueGoal) 模式在 `progress < 1`（平滑过渡）时，若画面中存在与目标色相**恰好相差 180°** 的平坦色块（例如纯洋红 300°、目标 120°），该色块会被劈成两半：一部分转 +180°、一部分转 -180°，两侧最终色相差 `progress × 360°`（p=0.5 时差 180°，肉眼非常明显）。实测同一片洋红：一半变蓝 210°、一半变橙 30°。
+
+![hsv_shortest_arc_error](../../doc/accesst/hsv_shortest_arc_error.png)
+
+### 4.4.2 原因
+
+1. 色相是 Q14 整数（1 LSB = 0.022°），`H = round((diff) × rcp6[C] / 2^10)`，`rcp6[C] = round(2^24/(6C))` —— **两次舍入**，且误差与 C 有关：同一视觉色相 300° 会量化成 13653 或 13654；
+2. 最短弧折叠 `arc = ((goal - H + 8192) & 16383) - 8192` 的值域是 [-8192, +8191]，**正好 180° 归为 -180°**，而比 -180° 多 1 LSB 的 -8193 会被折成 +8191（几何上确实是另一个方向更短）；
+3. 于是 `H=13653 → arc=-8192（-180°）`、`H=13654 → arc=+8191（+180°）`，**1 LSB 的量化差翻转了旋转方向**。
+
+注意：这不是越界 bug（原始差 `dh ∈ [-16383,+16383]` 合法，折叠后 arc 必然在 [-8192,+8191] 内），而是**最短弧在 180° 处固有的分支切割**；精度再高也只能把受影响的色带收窄，不能消除。
+
+### 4.4.3 解决方案：死区（tie band）
+
+把"距 180° 不超过 δ LSB"的弧**统一强制为负方向**，使同一片颜色的量化抖动落在同侧：
+
+```c
+/* δ = 2 LSB = 0.044 degree */
+p = (hTo - hFrom + 16384) & 16383;              /* [0, 360) 顺时针距离 */
+if (p >= (8192 - 2)) p -= 16384;                /* +179.956°.. → 负方向 */
+arc = p;                                        /* [-8194, +8189] */
+```
+
+效果：
+- 一片恰好 180° 的平坦色块（13652~13655）统一走负方向，不再劈裂；
+- 切割线仍在，但从"正好 180°"挪到"180°±0.044°"，落在真实存在色差的区域，肉眼不可见；
+- `progress = 1` 时本来就无差异（两种方向终点都是 goal），死区只在 `progress < 1` 时起作用。
+
+代价：`progress < 1` 且弧长落在 180°±δ 内时属于行为变更（强制取负方向），须与调用方约定。
+
+### 4.4.4 本工程（hwpq_verify/src/bcsh）是否存在同样问题
+
+**存在**，因为 `rgb_adjust.c` / `hsv_fixed.c` 用的是同一条折叠公式与同一套 Q14 色相量化：
+
+- 最短弧：`arc = ((dh + HALF) & MASK) - HALF`（`HALF = 8192`，`MASK = 16383`）；
+- 色相：`rgb2hsv_v3` 的 `(3*C + diff) * rcp6[C]` 双重舍入，与 RKSWPQ 完全一致。
+
+**复现参数**：
+
+| 项 | 取值 |
+|---|---|
+| 模式 | HSV SameTarget（`hueGoal` 有效） |
+| 目标色相 | 120°（`hueGoal` 的 Q14 = 5461） |
+| progress | **0.5**（必须 < 1，否则两种方向终点相同、看不出来） |
+| 输入 A | 纯洋红 `(R,G,B) = (162,0,162)`（8bit，C=255 → 色相量化 13653） |
+| 输入 B | 纯洋红 `(R,G,B) = (638,46,638)`（10bit，C≈592 → 色相量化 13654） |
+| 期望 | A、B 同属 300°，应同向旋转 |
+| 实测 | A → 210°（蓝），B → 30°（橙），差 180° |
+
+若两个输入的 C 恰好都落在同一侧，可把亮度按 ±1 微调（例如 162 → 161），直到两块的 C 值使 `rcp6` 的舍入分别落在 2730/2731 两侧，即可稳定复现。修复方式与 RKSWPQ 相同：在 `shortest_arc` 中加上述死区（δ = 1~2 LSB），CPU 与 GPU 同步。
