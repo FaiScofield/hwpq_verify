@@ -18,3 +18,4 @@ script/verify_tool_app/ui_gen/
 compile_commands.json
 *.lnk
 *.pdf
+*.spec
