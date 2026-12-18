@@ -47,7 +47,7 @@ void print_usage_addition()
     LOGI("  -M  --csc_mode       [val] | csc mode string like: '709l_to_rgbf', default: 'NULL'\n");
     LOGI("  -D  --pixel_depth    [val] | pixel depth, range: {8,10}, default: 10bit\n");
     LOGI("  -P  --coef_precision [val] | coef precision, range: {8,10,13}, default: 10bit\n");
-    LOGI("  -d  --reg_dump_type  [val] | dump type for register values, range: [0, 2]\n");
+    LOGI("  -d  --reg_dump_type  [val] | dump type for register values, range: [0, 2]: 0-none, 1-cluster, 2-vp\n");
     LOGI("  -O  --use_old_method       | use old method, range: [0, 1], default: 0\n");
 
     LOGI("\n");
@@ -757,6 +757,7 @@ int main(int argc, char *const argv[])
     LOGI(" - r/g/b_offset: %d/%d/%d\n", p_bcsh->r_offset, p_bcsh->g_offset, p_bcsh->b_offset);
     LOGI(" - use old method: %d %s\n", cmd_config2.b_use_old_method,
         cmd_config2.b_use_old_method ? "(only 10-10bit coefs supported)" : "");
+    LOGI(" - reg_dump_type: %d\n", cmd_config2.reg_dump_type);
 
     // check nessary parameters
     if (config.crc_file[0] == '\0') {
@@ -863,8 +864,19 @@ int main(int argc, char *const argv[])
     const int bCscEnable = 1; //csc_coefs[12] > 0;
     const int bIsInputYuv = csc_mode.is_input_yuv;
     const int bIsOutputYuv = bCscEnable ? csc_mode.is_output_yuv : bIsInputYuv;
-    const int bIsPostCsc = 0;
+    const int bIsPostCsc = (2 == cmd_config2.reg_dump_type) ? 1 : 0;
     LOGI(" - bCscEnable: %d, bIsOutputYuv: %d, bIsPostCsc: %d\n", bCscEnable, bIsOutputYuv, bIsPostCsc);
+
+    /*
+     * If no input file is specified, only print the CSC coefs and optionally
+     * dump the register values according to '-d/--reg_dump_type', then exit.
+     */
+    if (config.input_file[0] == '\0') {
+        if (cmd_config2.reg_dump_type > 0 && 0 != csc_mode.coef_precision) {
+            dump_csc_regs(NULL, 0x0, &csc_coefs, bIsPostCsc);
+        }
+        return ret;
+    }
     size_t frame_size_max = 0;
 
 
