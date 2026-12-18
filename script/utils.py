@@ -73,7 +73,9 @@ class IMG_FMT(Enum):
 
 
 ## set encoding to utf-8 to support ✅ & ❌
-if not sys.stdout.encoding or sys.stdout.encoding.upper() != 'UTF-8':
+## PyInstaller 窗口模式（console=False）打包后 sys.stdout 为 None，需跳过。
+if (sys.stdout is not None
+        and (not sys.stdout.encoding or sys.stdout.encoding.upper() != 'UTF-8')):
     sys.stdout.reconfigure(encoding='utf-8')
 
 ## basic config
@@ -271,8 +273,24 @@ def calc_crc32(data, data_len=None):
         else:
             data = data[:data_len]
 
+    if isinstance(data, memoryview):
+        data = data.tobytes()
+    elif isinstance(data, np.ndarray):
+        data = data.tobytes()
+    elif not isinstance(data, (bytes, bytearray)):
+        raise TypeError(f"data should be bytes-like, but got {type(data).__name__}")
+
     # 遍历数据计算CRC
     for byte in data:
         crc = calc_crc32._table[(crc ^ byte) & 0xFF] ^ (crc >> 8)
 
     return crc ^ 0xFFFFFFFF
+
+def calc_crc32_all(folder):
+    print(f"calc crc32 for folder: {folder}")
+    for file in os.listdir(folder):
+        with open(os.path.join(folder, file), 'rb') as f:
+            data = f.read()
+            crc = calc_crc32(data)
+            print(f"{file}: \tcrc=0x{crc:08x}, len={len(data)}")
+

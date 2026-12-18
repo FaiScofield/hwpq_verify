@@ -3,14 +3,10 @@
  * @description: csc_verify_demo.c
  * @author: vance.wu@rock-chips.com
  * @create: 2025-09-05
- * @history:
- *  - 2025-12-30 vance.wu: fix BCSH etc. options of cmd line arguments.
- *  - 2025-11-14 vance.wu: add CSC_Y2Y support for 8bit YUV420/422 formats.
- *  - 2025-10-15 vance.wu: add BSCH options of cmd line arguments.
- *  - 2025-09-10 vance.wu: print crc32 value for input/output data.
+ * @modify: 2026-06-09
  */
 
-#include "verify_com.h"
+#include "verify_img_io.h"
 #include "verify_cmd_parser.h"
 #include "verify_crc32.h"
 #include "rockchip_post_csc.h"
@@ -51,7 +47,7 @@ void print_usage_addition()
     LOGI("  -M  --csc_mode       [val] | csc mode string like: '709l_to_rgbf', default: 'NULL'\n");
     LOGI("  -D  --pixel_depth    [val] | pixel depth, range: {8,10}, default: 10bit\n");
     LOGI("  -P  --coef_precision [val] | coef precision, range: {8,10,13}, default: 10bit\n");
-    LOGI("  -d  --reg_dump_type  [val] | dump type for register values, range: [0, 2]\n");
+    LOGI("  -d  --reg_dump_type  [val] | dump type for register values, range: [0, 2]: 0-none, 1-cluster, 2-vp\n");
     LOGI("  -O  --use_old_method       | use old method, range: [0, 1], default: 0\n");
 
     LOGI("\n");
@@ -94,8 +90,10 @@ int get_cmd_config_addition(int argc, char *const argv[], struct cmd_config_addi
     config->bcsh_cfg.b_offset = 256;
     config->bcsh_cfg.csc_enable = 1;
 
-    /*! NOTE: need to reset 'optind' before parsing addition options */
+    // Reset optind to re-scan from argv[1], so that all options work regardless of position.
     optind = 1;
+    // Suppress "unrecognized option" noise from common options via opterr=0.
+    opterr = 0;
     int opt = -1;
     int idx = -1;
     while ((opt = getopt_long(argc, argv, "-M:D:P:d:O", g_cmd_args_options_csc, &idx)) != -1) {
@@ -732,6 +730,7 @@ int main(int argc, char *const argv[])
     FILE *fp_src = NULL, *fp_dst = NULL, *fp_crc = NULL;
     int crc_val = -1;
     int mid_fmt = YUV444P;
+    int mid_stride = 0;
     int ret = 0;
 
     /* parse cmd parameters */
@@ -758,6 +757,7 @@ int main(int argc, char *const argv[])
     LOGI(" - r/g/b_offset: %d/%d/%d\n", p_bcsh->r_offset, p_bcsh->g_offset, p_bcsh->b_offset);
     LOGI(" - use old method: %d %s\n", cmd_config2.b_use_old_method,
         cmd_config2.b_use_old_method ? "(only 10-10bit coefs supported)" : "");
+    LOGI(" - reg_dump_type: %d\n", cmd_config2.reg_dump_type);
 
     // check nessary parameters
     if (config.crc_file[0] == '\0') {
@@ -864,8 +864,19 @@ int main(int argc, char *const argv[])
     const int bCscEnable = 1; //csc_coefs[12] > 0;
     const int bIsInputYuv = csc_mode.is_input_yuv;
     const int bIsOutputYuv = bCscEnable ? csc_mode.is_output_yuv : bIsInputYuv;
-    const int bIsPostCsc = 0;
+    const int bIsPostCsc = (2 == cmd_config2.reg_dump_type) ? 1 : 0;
     LOGI(" - bCscEnable: %d, bIsOutputYuv: %d, bIsPostCsc: %d\n", bCscEnable, bIsOutputYuv, bIsPostCsc);
+
+    /*
+     * If no input file is specified, only print the CSC coefs and optionally
+     * dump the register values according to '-d/--reg_dump_type', then exit.
+     */
+    if (config.input_file[0] == '\0') {
+        if (cmd_config2.reg_dump_type > 0 && 0 != csc_mode.coef_precision) {
+            dump_csc_regs(NULL, 0x0, &csc_coefs, bIsPostCsc);
+        }
+        return ret;
+    }
     size_t frame_size_max = 0;
 
 
@@ -927,10 +938,12 @@ int main(int argc, char *const argv[])
             if (pixel_depth == 8) { // to RGB_planar
                 ret = imgcvt_to_planar_8bit_lsb((uint8_t *)p_src_raw, (uint8_t *)p_src, config.src_wid, config.src_hgt,
                     config.src_wid_vir, config.src_hgt_vir, config.src_wid, config.src_hgt, config.src_fmt, false, 0);
+                mid_stride = config.src_wid;
             }
             else if (pixel_depth == 10) { // to RGB10l_planar
                 ret = imgcvt_to_planar_10bit_lsb((uint8_t *)p_src_raw, (uint16_t *)p_src, config.src_wid, config.src_hgt,
                     config.src_wid_vir, config.src_hgt_vir, config.src_wid * 2, config.src_hgt, config.src_fmt, false, 0);
+                mid_stride = config.src_wid * sizeof(uint16_t);
             }
             else {
                 LOGE("unsupported pixel depth: %d\n", pixel_depth);
@@ -940,6 +953,7 @@ int main(int argc, char *const argv[])
         else {
             ret = image_read_to_planar(fp_src, p_src, k, config.src_wid, config.src_hgt, config.src_wid_vir,
                 config.src_hgt_vir, config.src_fmt, pixel_depth, config.dither_up);
+            mid_stride = config.src_wid * (pixel_depth > 8 ? 2 : 1);
         }
         if (ret) {
             LOGE("Failed to read frame #%d from input file '%s'! %s\n", k, config.input_file, strerror(errno));
@@ -947,7 +961,7 @@ int main(int argc, char *const argv[])
         }
 
         if (pixel_depth == 10) {
-            crc_val = get_crc_for_planar_frame_10bit(p_src, config.src_wid, config.src_hgt, bIsInputYuv);
+            crc_val = calc_crc32_rtl_10bit_planar(p_src, config.src_wid, config.src_hgt, mid_stride, bIsInputYuv);
             LOGI("src CRC (%s MSB order) of frame #%04d: 0x%08X\n", bIsInputYuv ? "VYU" : "RGB", k, crc_val);
         }
 
@@ -967,7 +981,7 @@ int main(int argc, char *const argv[])
 
         // get CRC
         if (pixel_depth == 10) {
-            crc_val = get_crc_for_planar_frame_10bit(p_dst, config.src_wid, config.src_hgt, bIsOutputYuv);
+            crc_val = calc_crc32_rtl_10bit_planar(p_dst, config.dst_wid, config.dst_hgt, mid_stride, bIsOutputYuv);
             LOGI("dst CRC (%s MSB order) of frame #%04d: 0x%08X\n", bIsOutputYuv ? "VYU" : "RGB", k, crc_val);
             if (fp_crc) {
                 if (mode_idx >= 0 && mode_idx < CSC_MODE_MAX) {

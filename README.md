@@ -105,6 +105,47 @@ python script/cli_helper_main.py
 1. 随时输入`help`命令，可以查看当前模块的可用命令提示。
 2. 在子模块内部可以输出其他子模块的名字，直接切换到对应的子模块内
 
+### GUI 调试工具
+
+[script/verify_tool_app](script/verify_tool_app) 下提供了一组图形化调试工具（PySide6），用于参数调优与效果确认：
+
+| 工具 | 用途 |
+| ---- | ---- |
+| [test_app_acm.py](script/verify_tool_app/test_app_acm.py) | ACM 调色调试：算法类型切换、delta/gain 曲线编辑、像素级读数，支持调用 CModel EXE（acm_demo）做交叉验证 |
+| [test_app_hsv.py](script/verify_tool_app/test_app_hsv.py) | HSV/BCSH 调色调试（目标版本可选 RK/Sonnoc） |
+| [test_app_pq.py](script/verify_tool_app/test_app_pq.py) | 链式流水线宿主窗口，多个调试模块串联处理（I/O → CSC → DCI → SHP 等） |
+
+```shell
+# 在仓库根目录执行
+python script/verify_tool_app/test_app_acm.py
+python script/verify_tool_app/test_app_hsv.py
+python script/verify_tool_app/test_app_pq.py
+```
+
+说明：
+
+1. 界面由 `ui/*.ui` 经 pyside6-uic 生成到 `ui_gen/*.py`；`ui_gen/` 下的文件是自动生成的，不要手工修改。缺失或过期时各应用启动会自动调用 [uic.cmd](script/verify_tool_app/uic.cmd) 重新生成，也可手动执行该脚本（支持 `--exe` 指定 pyside6-uic 路径）。
+2. 运行日志输出到 `output/` 下的对应 `.log` 文件；test_app 系列可通过菜单栏 About 菜单中的 `App Log` 直接打开查看。
+
+#### 打包为可执行程序
+
+使用 PyInstaller 打包（需先 `pip install pyinstaller`）。在仓库根目录以 cmd 执行：
+
+```shell
+# ACM 调试工具
+pyinstaller --noconfirm --onedir --windowed --name acm_test_app --add-data "script/verify_tool_app/resource;resource" script/verify_tool_app/test_app_acm.py
+
+# HSV 调色工具
+pyinstaller --noconfirm --onedir --windowed --name hsv_test_app --add-data "script/verify_tool_app/resource;resource" script/verify_tool_app/test_app_hsv.py
+
+# PQ 链式流水线工具
+pyinstaller --noconfirm --onedir --windowed --name pq_test_app --add-data "script/verify_tool_app/resource;resource" script/verify_tool_app/test_app_pq.py
+```
+
+- 产物位于 `dist/<name>/<name>.exe`（`--onedir` 目录版，启动快；改用 `--onefile` 则为单文件，但每次启动需解压到临时目录）。
+- `--add-data` 把 `resource/`（delta 曲线背景图等运行期资源）随包发布，打包后按 `_MEIPASS/resource` 路径访问。
+- `--windowed` 不带控制台窗口；打包后日志写在 exe 同目录的 `output/` 下（应用内已按 frozen 模式自动切换路径）。
+
 ## 验证方案说明
 
 [HWPQ验证说明.md](doc/HWPQ验证说明.md)
