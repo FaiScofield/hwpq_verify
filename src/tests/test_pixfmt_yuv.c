@@ -55,12 +55,12 @@ static void test_pixfmt_yuv_desc_all(void)
     pixfmt_yuv_check_planes(PIXFMT_YUV444I_VU24, 1);
 
     const pixfmt_attr_s *a_vu30 = pixfmt_get_attr(PIXFMT_YUV444I_VU30);
-    TEST_ASSERT(a_vu30->is_bitpacked, "VU30 is bitpacked");
+    TEST_ASSERT(a_vu30->bit_align == PIXFMT_BIT_PACKED, "VU30 is bit packed");
     const pixfmt_attr_s *a_xv30 = pixfmt_get_attr(PIXFMT_YUV444I_XV30);
-    TEST_ASSERT(a_xv30->padding_pos == PIXFMT_PADDING_AT_MSB, "XV30 padding at MSB");
+    TEST_ASSERT(a_xv30->bit_align == PIXFMT_PIXEL_PACKED, "XV30 is pixel packed with MSB padding");
     const pixfmt_attr_s *a_yuv444i10l = pixfmt_get_attr(PIXFMT_YUV444I_10L);
-    TEST_ASSERT(a_yuv444i10l->padding_pos == PIXFMT_PADDING_AT_MSB, "YUV444I_10LSB padding at MSB");
-    TEST_ASSERT(!a_yuv444i10l->is_bitpacked, "YUV444I_10LSB is not bitpacked");
+    TEST_ASSERT(a_yuv444i10l->bit_align == PIXFMT_LSB_ALIGN, "YUV444I_10LSB valid data at LSB");
+    TEST_ASSERT(!pixfmt_is_bitpacked(a_yuv444i10l->bit_align), "YUV444I_10LSB is not bitpacked");
 
     /* --- YUV444 Planar --- */
     pixfmt_yuv_check_bpp_depth(PIXFMT_YUV444P_YU24,  24, 8, 3);
@@ -78,7 +78,7 @@ static void test_pixfmt_yuv_desc_all(void)
     pixfmt_yuv_check_planes(PIXFMT_YUV444SP_NV24, 2);
 
     const pixfmt_attr_s *a_nv30 = pixfmt_get_attr(PIXFMT_YUV444SP_NV30);
-    TEST_ASSERT(a_nv30->is_bitpacked, "NV30 is bitpacked");
+    TEST_ASSERT(a_nv30->bit_align == PIXFMT_BIT_PACKED, "NV30 is bit packed");
 
     /* --- YUV422 Interleaved --- */
     pixfmt_yuv_check_bpp_depth(PIXFMT_YUV422I_YUYV, 16, 8, 3);
@@ -92,9 +92,9 @@ static void test_pixfmt_yuv_desc_all(void)
     pixfmt_yuv_check_planes(PIXFMT_YUV422I_YUYV, 1);
 
     const pixfmt_attr_s *a_y210 = pixfmt_get_attr(PIXFMT_YUV422I_Y210);
-    TEST_ASSERT(a_y210->padding_pos == PIXFMT_PADDING_AT_LSB, "Y210 padding at LSB");
+    TEST_ASSERT(a_y210->bit_align == PIXFMT_MSB_ALIGN, "Y210 valid data at MSB");
     const pixfmt_attr_s *a_y212 = pixfmt_get_attr(PIXFMT_YUV422I_Y212);
-    TEST_ASSERT(a_y212->padding_pos == PIXFMT_PADDING_AT_LSB, "Y212 padding at LSB");
+    TEST_ASSERT(a_y212->bit_align == PIXFMT_MSB_ALIGN, "Y212 valid data at MSB");
 
     pixfmt_yuv_check_bpp_depth(PIXFMT_YUV422I_YVYU_10M, 32, 10, 3);
     pixfmt_yuv_check_bpp_depth(PIXFMT_YUV422I_UYVY_10M, 32, 10, 3);
@@ -107,11 +107,13 @@ static void test_pixfmt_yuv_desc_all(void)
     const pixfmt_attr_s *a_yvyu10m = pixfmt_get_attr(PIXFMT_YUV422I_YVYU_10M);
     const pixfmt_attr_s *a_uyvy10m = pixfmt_get_attr(PIXFMT_YUV422I_UYVY_10M);
     const pixfmt_attr_s *a_vyuy10m = pixfmt_get_attr(PIXFMT_YUV422I_VYUY_10M);
-    TEST_ASSERT(a_yvyu10m->padding_pos == PIXFMT_PADDING_AT_LSB &&
-                    a_uyvy10m->padding_pos == PIXFMT_PADDING_AT_LSB &&
-                    a_vyuy10m->padding_pos == PIXFMT_PADDING_AT_LSB,
-        "10M 422 variants padding at LSB");
-    TEST_ASSERT(!a_yvyu10m->is_bitpacked && !a_uyvy10m->is_bitpacked && !a_vyuy10m->is_bitpacked,
+    TEST_ASSERT(a_yvyu10m->bit_align == PIXFMT_MSB_ALIGN &&
+                    a_uyvy10m->bit_align == PIXFMT_MSB_ALIGN &&
+                    a_vyuy10m->bit_align == PIXFMT_MSB_ALIGN,
+        "10M 422 variants valid data at MSB");
+    TEST_ASSERT(!pixfmt_is_bitpacked(a_yvyu10m->bit_align) &&
+                    !pixfmt_is_bitpacked(a_uyvy10m->bit_align) &&
+                    !pixfmt_is_bitpacked(a_vyuy10m->bit_align),
         "10M 422 variants are not bitpacked");
     TEST_ASSERT(a_yvyu10m->desc.yuv->order == PIXFMT_YUV_ORDER_YVYU, "YVYU_10M desc order YVYU");
     TEST_ASSERT(a_uyvy10m->desc.yuv->order == PIXFMT_YUV_ORDER_UYVY, "UYVY_10M desc order UYVY");
@@ -141,7 +143,7 @@ static void test_pixfmt_yuv_desc_all(void)
     pixfmt_yuv_check_planes(PIXFMT_YUV422SP_NV16, 2);
 
     const pixfmt_attr_s *a_nv20 = pixfmt_get_attr(PIXFMT_YUV422SP_NV20);
-    TEST_ASSERT(a_nv20->is_bitpacked, "NV20 is bitpacked");
+    TEST_ASSERT(a_nv20->bit_align == PIXFMT_BIT_PACKED, "NV20 is bit packed");
 
     /* --- YUV420 Legacy Interleaved --- */
     pixfmt_yuv_check_bpp_depth(PIXFMT_YUV420I_LEGACY, 12, 8, 3);
@@ -151,8 +153,7 @@ static void test_pixfmt_yuv_desc_all(void)
     TEST_ASSERT(a_420i->desc.yuv->layout == PIXFMT_YUV_LAYOUT_INTERLEAVED, "YUV420I_LEGACY desc is interleaved");
     TEST_ASSERT(a_420i->desc.yuv->sampling == PIXFMT_YUV_SAMPLING_420, "YUV420I_LEGACY desc sampling 420");
     TEST_ASSERT(pixfmt_yuv_desc_is_line_variant(a_420i->desc.yuv), "YUV420I_LEGACY is a line variant");
-    TEST_ASSERT(a_420i->padding_pos == PIXFMT_NO_PADDING && !a_420i->is_bitpacked,
-        "YUV420I_LEGACY padding/bitpacked flags");
+    TEST_ASSERT(a_420i->bit_align == PIXFMT_UNPACKED, "YUV420I_LEGACY is unpacked");
 
     /* --- YUV420 Planar --- */
     pixfmt_yuv_check_bpp_depth(PIXFMT_YUV420P_YU12,  12, 8, 3);
@@ -169,7 +170,7 @@ static void test_pixfmt_yuv_desc_all(void)
     pixfmt_yuv_check_planes(PIXFMT_YUV420SP_NV12, 2);
 
     const pixfmt_attr_s *a_nv15 = pixfmt_get_attr(PIXFMT_YUV420SP_NV15);
-    TEST_ASSERT(a_nv15->is_bitpacked, "NV15 is bitpacked");
+    TEST_ASSERT(a_nv15->bit_align == PIXFMT_BIT_PACKED, "NV15 is bit packed");
 
     /* --- YUV411 / 410 Planar --- */
     pixfmt_yuv_check_bpp_depth(PIXFMT_YUV411P_YU11, 12, 8, 3);
@@ -182,26 +183,46 @@ static void test_pixfmt_yuv_desc_all(void)
 
     /* --- YUV400 (Grayscale) --- */
     struct {
-        pixfmt_e fmt; int bpp; int depth; bool is_bp;
+        pixfmt_e fmt; int bpp; int depth; pixfmt_bit_align_e exp_align;
     } y400_fmts[] = {
-        {PIXFMT_YUV400_R1,  1,  1, true},
-        {PIXFMT_YUV400_R2,  2,  2, true},
-        {PIXFMT_YUV400_R4,  4,  4, true},
-        {PIXFMT_YUV400_R8,  8,  8, false},
-        {PIXFMT_YUV400_R10, 16, 10, false},
-        {PIXFMT_YUV400_R12, 16, 12, false},
-        {PIXFMT_YUV400_R16, 16, 16, false},
+        {PIXFMT_YUV400_R1,  1,  1, PIXFMT_BIT_PACKED},
+        {PIXFMT_YUV400_R2,  2,  2, PIXFMT_BIT_PACKED},
+        {PIXFMT_YUV400_R4,  4,  4, PIXFMT_BIT_PACKED},
+        {PIXFMT_YUV400_R8,  8,  8, PIXFMT_UNPACKED},
+        {PIXFMT_YUV400_R10, 16, 10, PIXFMT_LSB_ALIGN},
+        {PIXFMT_YUV400_R12, 16, 12, PIXFMT_LSB_ALIGN},
+        {PIXFMT_YUV400_R16, 16, 16, PIXFMT_UNPACKED},
     };
     for (int i = 0; i < ARRAY_SIZE(y400_fmts); i++) {
         pixfmt_yuv_check_bpp_depth(y400_fmts[i].fmt, y400_fmts[i].bpp, y400_fmts[i].depth, 1);
         const pixfmt_attr_s *a = pixfmt_get_attr(y400_fmts[i].fmt);
-        TEST_ASSERT(a->is_bitpacked == y400_fmts[i].is_bp,
-            "%s is_bitpacked=%d (expect %d)", pixfmt_short_name(y400_fmts[i].fmt), a->is_bitpacked, y400_fmts[i].is_bp);
+        TEST_ASSERT(a->bit_align == y400_fmts[i].exp_align,
+            "%s bit_align=%d (expect %d)", pixfmt_short_name(y400_fmts[i].fmt), a->bit_align, y400_fmts[i].exp_align);
         pixfmt_yuv_check_planes(y400_fmts[i].fmt, 1);
     }
 
     const pixfmt_attr_s *a_r10 = pixfmt_get_attr(PIXFMT_YUV400_R10);
-    TEST_ASSERT(a_r10->padding_pos == PIXFMT_PADDING_AT_MSB, "YUV400_R10 padding at MSB");
+    TEST_ASSERT(a_r10->bit_align == PIXFMT_LSB_ALIGN, "YUV400_R10 valid data at LSB");
+
+    /* --- YUV044 (Chroma only) --- */
+    pixfmt_yuv_check_bpp_depth(PIXFMT_YUV044_UV88, 16, 8, 2);
+    pixfmt_yuv_check_bpp_depth(PIXFMT_YUV044_VU88, 16, 8, 2);
+    pixfmt_yuv_check_sampling(PIXFMT_YUV044_UV88, PIXFMT_YUV_SAMPLING_044, 1, 1);
+    pixfmt_yuv_check_sampling(PIXFMT_YUV044_VU88, PIXFMT_YUV_SAMPLING_044, 1, 1);
+    pixfmt_yuv_check_planes(PIXFMT_YUV044_UV88, 1);
+    pixfmt_yuv_check_planes(PIXFMT_YUV044_VU88, 1);
+
+    const pixfmt_attr_s *a_uv88 = pixfmt_get_attr(PIXFMT_YUV044_UV88);
+    const pixfmt_attr_s *a_vu88 = pixfmt_get_attr(PIXFMT_YUV044_VU88);
+    TEST_ASSERT(a_uv88->desc.yuv->sampling == PIXFMT_YUV_SAMPLING_044, "UV88 desc sampling 044");
+    TEST_ASSERT(a_uv88->desc.yuv->layout == PIXFMT_YUV_LAYOUT_INTERLEAVED, "UV88 desc is interleaved");
+    TEST_ASSERT(a_uv88->desc.yuv->order == PIXFMT_YUV_ORDER_YUV, "UV88 desc order UV");
+    TEST_ASSERT(a_vu88->desc.yuv->order == PIXFMT_YUV_ORDER_YVU, "VU88 desc order VU");
+    TEST_ASSERT(!pixfmt_yuv_desc_is_valid(NULL), "NULL YUV desc is invalid");
+    TEST_ASSERT(a_uv88->bit_align == PIXFMT_UNPACKED, "UV88 is unpacked");
+    TEST_ASSERT(a_vu88->bit_align == PIXFMT_UNPACKED, "VU88 is unpacked");
+    TEST_ASSERT(pixfmt_yuv_desc_is_line_variant(a_uv88->desc.yuv) == false, "UV88 is not line variant");
+    TEST_ASSERT(pixfmt_yuv_desc_is_line_variant(a_vu88->desc.yuv) == false, "VU88 is not line variant");
 }
 
 /* ============ YUV name-based & type queries ============ */
@@ -215,6 +236,8 @@ static void test_pixfmt_yuv_queries(void)
     /* uv_order (YUV order) */
     TEST_ASSERT(pixfmt_is_uv_order(PIXFMT_YUV420P_YU12), "YU12 is YUV order");
     TEST_ASSERT(!pixfmt_is_uv_order(PIXFMT_YUV420P_YV12), "YV12 is not YUV order");
+    TEST_ASSERT(pixfmt_is_uv_order(PIXFMT_YUV044_UV88), "UV88 is UV order");
+    TEST_ASSERT(!pixfmt_is_uv_order(PIXFMT_YUV044_VU88), "VU88 is VU order");
 
     /* nb_planes key regression */
     pixfmt_yuv_check_planes(PIXFMT_YUV422I_YUYV, 1);
@@ -223,6 +246,8 @@ static void test_pixfmt_yuv_queries(void)
     pixfmt_yuv_check_planes(PIXFMT_YUV400_R8, 1);
     pixfmt_yuv_check_planes(PIXFMT_YUV422I_YVYU_10M, 1);
     pixfmt_yuv_check_planes(PIXFMT_YUV420I_LEGACY, 1);
+    pixfmt_yuv_check_planes(PIXFMT_YUV044_UV88, 1);
+    pixfmt_yuv_check_planes(PIXFMT_YUV044_VU88, 1);
 }
 
 /* ============ frame size / pitch regression ============ */
@@ -243,6 +268,8 @@ static void test_pixfmt_yuv_framesize(void)
         {PIXFMT_YUV420I_LEGACY,   (size_t)W * H * 3 / 2},
         {PIXFMT_YUV444P_YU24,  (size_t)W * H * 3},
         {PIXFMT_YUV400_R8,     (size_t)W * H},
+        {PIXFMT_YUV044_UV88,   (size_t)W * H * 2},
+        {PIXFMT_YUV044_VU88,   (size_t)W * H * 2},
     };
     for (int i = 0; i < ARRAY_SIZE(cases); i++) {
         pixfmt_frame_s frame = {0};
@@ -271,6 +298,12 @@ static void test_pixfmt_yuv_framesize(void)
 
     pixfmt_frame_get_min_pitches(PIXFMT_YUV420I_LEGACY, 1920, pitches);
     TEST_ASSERT(pitches[0] == 1920 * 3 / 2, "YUV420I_LEGACY pitch=2880");
+
+    pixfmt_frame_get_min_pitches(PIXFMT_YUV044_UV88, 1920, pitches);
+    TEST_ASSERT(pitches[0] == 1920 * 2, "UV88 pitch=3840");
+    TEST_ASSERT(pitches[1] == 0 && pitches[2] == 0, "UV88 single plane pitches");
+    pixfmt_frame_get_min_pitches(PIXFMT_YUV044_VU88, 1920, pitches);
+    TEST_ASSERT(pitches[0] == 1920 * 2, "VU88 pitch=3840");
 
     /* plane size checks */
     pixfmt_frame_s frame = {.fmt = PIXFMT_YUV420P_YU12, .wid = 1920, .hgt = 1080};
@@ -307,6 +340,8 @@ static void test_pixfmt_yuv_drm(void)
         /* YUV400 */
         PIXFMT_YUV400_R1, PIXFMT_YUV400_R2, PIXFMT_YUV400_R4,
         PIXFMT_YUV400_R8, PIXFMT_YUV400_R10, PIXFMT_YUV400_R12, PIXFMT_YUV400_R16,
+        /* YUV044 */
+        PIXFMT_YUV044_UV88, PIXFMT_YUV044_VU88,
     };
     for (int i = 0; i < ARRAY_SIZE(drm_yuv_fmts); i++) {
         uint32_t fourcc = pixfmt_to_fourcc(drm_yuv_fmts[i], PIXFMT_FOURCC_DRM);
@@ -377,6 +412,14 @@ static void test_pixfmt_yuv_common_fmt(void)
         "YUV420I_LEGACY semiplanar common is NV12");
     TEST_ASSERT(pixfmt_get_common_fmt(PIXFMT_YUV420I_LEGACY, PIXFMT_YUV_LAYOUT_INTERLEAVED, false) == PIXFMT_INVALID,
         "YUV420I_LEGACY interleaved common is INVALID");
+
+    /* 8bit 044 chroma only */
+    TEST_ASSERT(pixfmt_get_common_fmt(PIXFMT_YUV044_UV88, PIXFMT_YUV_LAYOUT_INTERLEAVED, false) == PIXFMT_YUV044_UV88,
+        "UV88 interleaved common is UV88");
+    TEST_ASSERT(pixfmt_get_common_fmt(PIXFMT_YUV044_VU88, PIXFMT_YUV_LAYOUT_INTERLEAVED, false) == PIXFMT_YUV044_UV88,
+        "VU88 interleaved common is UV88");
+    TEST_ASSERT(pixfmt_get_common_fmt(PIXFMT_YUV044_UV88, PIXFMT_YUV_LAYOUT_PLANAR, false) == PIXFMT_INVALID,
+        "UV88 planar common is INVALID");
 
     /* 420 interleaved should be invalid */
     TEST_ASSERT(pixfmt_get_common_fmt(PIXFMT_YUV420P_YU12, PIXFMT_YUV_LAYOUT_INTERLEAVED, false) == PIXFMT_INVALID,

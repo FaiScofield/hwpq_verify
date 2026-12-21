@@ -54,7 +54,7 @@ static void pixfmt_cvt_rgb_calc_param(const pixfmt_attr_s *attr, int comp_seq[4]
         comp_seq[2] = rgb_seq[2];
     }
 
-    if (attr->is_bitpacked) {
+    if (pixfmt_is_bitpacked(attr->bit_align)) {
         int bit_pos = 0;
         for (int i = 0; i < slen; i++) {
             int ci = comp_seq[i];
@@ -162,6 +162,8 @@ static int pixfmt_cvt_impl_r2r(const pixfmt_frame_s *frame0, pixfmt_frame_s *fra
     const bool src_has_alpha = (src_desc->comp_bits[3] > 0);
     const bool dst_has_alpha = (dst_desc->comp_bits[3] > 0);
     const int max_alpha_val = (1 << dst_desc->comp_bits[3]) - 1;
+    const bool src_packed = pixfmt_is_bitpacked(src_attr->bit_align);
+    const bool dst_packed = pixfmt_is_bitpacked(dst_attr->bit_align);
 
     const uint32_t src_pitch = frame0->u.raster.planes[0].row_pitch;
     const uint32_t dst_pitch = frame1->u.raster.planes[0].row_pitch;
@@ -191,26 +193,26 @@ static int pixfmt_cvt_impl_r2r(const pixfmt_frame_s *frame0, pixfmt_frame_s *fra
 
         for (uint32_t j = 0; j < frame0->wid; j++) {
             uint32_t r = pixfmt_cvt_rgb_read_comp(psrc, src_offset[0], src_shift[0], src_mask[0],
-                src_attr->is_bitpacked, src_pbytes);
+                src_packed, src_pbytes);
             uint32_t g = pixfmt_cvt_rgb_read_comp(psrc, src_offset[1], src_shift[1], src_mask[1],
-                src_attr->is_bitpacked, src_pbytes);
+                src_packed, src_pbytes);
             uint32_t b = pixfmt_cvt_rgb_read_comp(psrc, src_offset[2], src_shift[2], src_mask[2],
-                src_attr->is_bitpacked, src_pbytes);
+                src_packed, src_pbytes);
             uint32_t a = dst_has_alpha ? max_alpha_val : 0;
 
             r = pixfmt_cvt_scale_comp(r, src_desc->comp_bits[0], dst_desc->comp_bits[0]);
             g = pixfmt_cvt_scale_comp(g, src_desc->comp_bits[1], dst_desc->comp_bits[1]);
             b = pixfmt_cvt_scale_comp(b, src_desc->comp_bits[2], dst_desc->comp_bits[2]);
             if (src_has_alpha) {
-                a = pixfmt_cvt_rgb_read_comp(psrc, src_offset[3], src_shift[3], src_mask[3], src_attr->is_bitpacked, src_pbytes);
+                a = pixfmt_cvt_rgb_read_comp(psrc, src_offset[3], src_shift[3], src_mask[3], src_packed, src_pbytes);
                 a = pixfmt_cvt_scale_comp(a, src_desc->comp_bits[3], dst_desc->comp_bits[3]);
             }
 
-            pixfmt_cvt_rgb_write_comp(pdst, dst_offset[0], dst_shift[0], dst_mask[0], r, dst_attr->is_bitpacked, dst_pbytes);
-            pixfmt_cvt_rgb_write_comp(pdst, dst_offset[1], dst_shift[1], dst_mask[1], g, dst_attr->is_bitpacked, dst_pbytes);
-            pixfmt_cvt_rgb_write_comp(pdst, dst_offset[2], dst_shift[2], dst_mask[2], b, dst_attr->is_bitpacked, dst_pbytes);
+            pixfmt_cvt_rgb_write_comp(pdst, dst_offset[0], dst_shift[0], dst_mask[0], r, dst_packed, dst_pbytes);
+            pixfmt_cvt_rgb_write_comp(pdst, dst_offset[1], dst_shift[1], dst_mask[1], g, dst_packed, dst_pbytes);
+            pixfmt_cvt_rgb_write_comp(pdst, dst_offset[2], dst_shift[2], dst_mask[2], b, dst_packed, dst_pbytes);
             if (dst_has_alpha)
-                pixfmt_cvt_rgb_write_comp(pdst, dst_offset[3], dst_shift[3], dst_mask[3], a, dst_attr->is_bitpacked, dst_pbytes);
+                pixfmt_cvt_rgb_write_comp(pdst, dst_offset[3], dst_shift[3], dst_mask[3], a, dst_packed, dst_pbytes);
 
             psrc += src_pbytes;
             pdst += dst_pbytes;

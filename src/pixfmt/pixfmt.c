@@ -23,8 +23,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_RGB888,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_rgb888},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 24,
                              .depth = 8,
                              .nb_comps = 3,
@@ -38,8 +37,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_BGR888,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_bgr888},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 24,
                              .depth = 8,
                              .nb_comps = 3,
@@ -53,8 +51,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_RGBA8888,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_rgba8888},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 32,
                              .depth = 8,
                              .nb_comps = 4,
@@ -68,8 +65,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_BGRA8888,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_bgra8888},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 32,
                              .depth = 8,
                              .nb_comps = 4,
@@ -83,8 +79,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_ARGB8888,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_argb8888},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 32,
                              .depth = 8,
                              .nb_comps = 4,
@@ -98,8 +93,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_ABGR8888,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_abgr8888},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 32,
                              .depth = 8,
                              .nb_comps = 4,
@@ -113,8 +107,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_RGB_10L,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_rgb10lsb},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_LSB_ALIGN,
                              .bpp = 48,
                              .depth = 10,
                              .nb_comps = 3,
@@ -129,8 +122,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
 
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_rgba10lsb},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_LSB_ALIGN,
                              .bpp = 64,
                              .depth = 10,
                              .nb_comps = 4,
@@ -145,8 +137,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_RGB332,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_rgb332},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 8,
                              .depth = 3,
                              .nb_comps = 3,
@@ -160,8 +151,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_BGR233,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_bgr233},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 8,
                              .depth = 3,
                              .nb_comps = 3,
@@ -175,8 +165,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_RGB565,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_rgb565},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 16,
                              .depth = 6,
                              .nb_comps = 3,
@@ -190,8 +179,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_BGR565,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_bgr565},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 16,
                              .depth = 6,
                              .nb_comps = 3,
@@ -205,8 +193,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_RGBA5551,
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_rgba5551},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 16,
                              .depth = 5,
                              .nb_comps = 4,
@@ -221,8 +208,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
 
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_abgr1555},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 16,
                              .depth = 5,
                              .nb_comps = 4,
@@ -237,8 +223,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
 
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_rgba4444},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 16,
                              .depth = 4,
                              .nb_comps = 4,
@@ -253,8 +238,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
 
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_abgr4444},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 16,
                              .depth = 4,
                              .nb_comps = 4,
@@ -269,8 +253,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
 
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_rgba1010102},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 32,
                              .depth = 10,
                              .nb_comps = 4,
@@ -285,8 +268,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
 
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_bgra1010102},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 32,
                              .depth = 10,
                              .nb_comps = 4,
@@ -301,8 +283,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
 
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_argb2101010},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 32,
                              .depth = 10,
                              .nb_comps = 4,
@@ -317,8 +298,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
 
                              .base_type = PIXFMT_TYPE_RGB,
                              .desc = {.rgb = &g_rgb_desc_abgr2101010},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 32,
                              .depth = 10,
                              .nb_comps = 4,
@@ -334,8 +314,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV444I_VU24,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv444i},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 24,
                              .depth = 8,
                              .nb_comps = 3,
@@ -348,8 +327,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV444I_VU30,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv444i},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 30,
                              .depth = 10,
                              .nb_comps = 3,
@@ -363,8 +341,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV444I_XV30,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_uyv444i},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_PIXEL_PACKED,
                              .bpp = 32,
                              .depth = 10,
                              .nb_comps = 3,
@@ -377,8 +354,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV444I_10L,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv444i},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_LSB_ALIGN,
                              .bpp = 48,
                              .depth = 10,
                              .nb_comps = 3,
@@ -391,8 +367,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV444P_YU24,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv444p},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 24,
                              .depth = 8,
                              .nb_comps = 3,
@@ -405,8 +380,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV444P_YV24,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yvu444p},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 24,
                              .depth = 8,
                              .nb_comps = 3,
@@ -420,8 +394,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV444P_10L,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv444p},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_LSB_ALIGN,
                              .bpp = 48,
                              .depth = 10,
                              .nb_comps = 3,
@@ -435,8 +408,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV444SP_NV24,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv444sp},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 24,
                              .depth = 8,
                              .nb_comps = 3,
@@ -450,8 +422,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV444SP_NV42,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yvu444sp},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 24,
                              .depth = 8,
                              .nb_comps = 3,
@@ -465,8 +436,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV444SP_NV30,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv444sp},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 30,
                              .depth = 10,
                              .nb_comps = 3,
@@ -480,8 +450,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV444SP_10L,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv444sp},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_LSB_ALIGN,
                              .bpp = 48,
                              .depth = 10,
                              .nb_comps = 3,
@@ -495,8 +464,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422I_YUYV,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuyv422i},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 16,
                              .depth = 8,
                              .nb_comps = 3,
@@ -509,8 +477,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422I_YVYU,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yvyu422i},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 16,
                              .depth = 8,
                              .nb_comps = 3,
@@ -524,8 +491,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422I_UYVY,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_uyvy422i},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 16,
                              .depth = 8,
                              .nb_comps = 3,
@@ -539,8 +505,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422I_VYUY,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_vyuy422i},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 16,
                              .depth = 8,
                              .nb_comps = 3,
@@ -554,8 +519,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422I_YUYV_10M,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuyv422i},
-                             .padding_pos = PIXFMT_PADDING_AT_LSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_MSB_ALIGN,
                              .bpp = 32,
                              .depth = 10,
                              .nb_comps = 3,
@@ -568,8 +532,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422I_YVYU_10M,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yvyu422i},
-                             .padding_pos = PIXFMT_PADDING_AT_LSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_MSB_ALIGN,
                              .bpp = 32,
                              .depth = 10,
                              .nb_comps = 3,
@@ -583,8 +546,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422I_UYVY_10M,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_uyvy422i},
-                             .padding_pos = PIXFMT_PADDING_AT_LSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_MSB_ALIGN,
                              .bpp = 32,
                              .depth = 10,
                              .nb_comps = 3,
@@ -598,8 +560,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422I_VYUY_10M,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_vyuy422i},
-                             .padding_pos = PIXFMT_PADDING_AT_LSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_MSB_ALIGN,
                              .bpp = 32,
                              .depth = 10,
                              .nb_comps = 3,
@@ -613,8 +574,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422I_Y212,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuyv422i},
-                             .padding_pos = PIXFMT_PADDING_AT_LSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_MSB_ALIGN,
                              .bpp = 32,
                              .depth = 12,
                              .nb_comps = 3,
@@ -628,8 +588,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422I_Y216,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuyv422i},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 32,
                              .depth = 16,
                              .nb_comps = 3,
@@ -643,8 +602,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422P_YU16,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv422p},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 16,
                              .depth = 8,
                              .nb_comps = 3,
@@ -658,8 +616,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422P_YV16,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yvu422p},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 16,
                              .depth = 8,
                              .nb_comps = 3,
@@ -673,8 +630,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422P_10L,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv422p},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_LSB_ALIGN,
                              .bpp = 32,
                              .depth = 10,
                              .nb_comps = 3,
@@ -688,8 +644,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422SP_NV16,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv422sp},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 16,
                              .depth = 8,
                              .nb_comps = 3,
@@ -703,8 +658,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422SP_NV61,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yvu422sp},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 16,
                              .depth = 8,
                              .nb_comps = 3,
@@ -718,8 +672,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422SP_NV20,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv422sp},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 20,
                              .depth = 10,
                              .nb_comps = 3,
@@ -733,8 +686,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV422SP_10L,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv422sp},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_LSB_ALIGN,
                              .bpp = 32,
                              .depth = 10,
                              .nb_comps = 3,
@@ -748,8 +700,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV420I_LEGACY,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv420i_legacy},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 12,
                              .depth = 8,
                              .nb_comps = 3,
@@ -763,8 +714,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV420P_YU12,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv420p},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 12,
                              .depth = 8,
                              .nb_comps = 3,
@@ -778,8 +728,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV420P_YV12,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yvu420p},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 12,
                              .depth = 8,
                              .nb_comps = 3,
@@ -793,8 +742,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV420P_10L,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv420p},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_LSB_ALIGN,
                              .bpp = 24,
                              .depth = 10,
                              .nb_comps = 3,
@@ -809,8 +757,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV420SP_NV12,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv420sp},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 12,
                              .depth = 8,
                              .nb_comps = 3,
@@ -824,8 +771,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV420SP_NV21,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yvu420sp},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 12,
                              .depth = 8,
                              .nb_comps = 3,
@@ -839,8 +785,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV420SP_NV15,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv420sp},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 15,
                              .depth = 10,
                              .nb_comps = 3,
@@ -854,8 +799,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV420SP_10L,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv420sp},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_LSB_ALIGN,
                              .bpp = 24,
                              .depth = 10,
                              .nb_comps = 3,
@@ -869,8 +813,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV411P_YU11,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv411p},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 12,
                              .depth = 8,
                              .nb_comps = 3,
@@ -884,8 +827,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV411P_YV11,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yvu411p},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 12,
                              .depth = 8,
                              .nb_comps = 3,
@@ -899,8 +841,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV410P_YUV9,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv410p},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 9,
                              .depth = 8,
                              .nb_comps = 3,
@@ -914,8 +855,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV410P_YVU9,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yvu410p},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 9,
                              .depth = 8,
                              .nb_comps = 3,
@@ -929,8 +869,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R1,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 1,
                              .depth = 1,
                              .nb_comps = 1,
@@ -943,8 +882,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R2,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 2,
                              .depth = 2,
                              .nb_comps = 1,
@@ -957,8 +895,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R4,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = true,
+                             .bit_align = PIXFMT_BIT_PACKED,
                              .bpp = 4,
                              .depth = 4,
                              .nb_comps = 1,
@@ -971,8 +908,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R8,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 8,
                              .depth = 8,
                              .nb_comps = 1,
@@ -985,8 +921,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R10,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_LSB_ALIGN,
                              .bpp = 16,
                              .depth = 10,
                              .nb_comps = 1,
@@ -999,8 +934,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R12,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .padding_pos = PIXFMT_PADDING_AT_MSB,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_LSB_ALIGN,
                              .bpp = 16,
                              .depth = 12,
                              .nb_comps = 1,
@@ -1013,14 +947,41 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R16,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
+                             .bit_align = PIXFMT_UNPACKED,
                              .bpp = 16,
                              .depth = 16,
                              .nb_comps = 1,
                              .full_name = "yuv400r16",
                              .short_name = "y16",
                              .alias = NULL,
+                             },
+
+        [PIXFMT_YUV044_UV88] =
+            {
+                             .fmt_id = PIXFMT_YUV044_UV88,
+                             .base_type = PIXFMT_TYPE_YUV,
+                             .desc = {.yuv = &g_yuv_desc_uv044},
+                             .bit_align = PIXFMT_UNPACKED,
+                             .bpp = 16,
+                             .depth = 8,
+                             .nb_comps = 2,
+                             .full_name = "yuv044uv88",
+                             .short_name = "uv88",
+                             .alias = "yuv044_uv88",
+                             },
+
+        [PIXFMT_YUV044_VU88] =
+            {
+                             .fmt_id = PIXFMT_YUV044_VU88,
+                             .base_type = PIXFMT_TYPE_YUV,
+                             .desc = {.yuv = &g_yuv_desc_vu044},
+                             .bit_align = PIXFMT_UNPACKED,
+                             .bpp = 16,
+                             .depth = 8,
+                             .nb_comps = 2,
+                             .full_name = "yuv044vu88",
+                             .short_name = "vu88",
+                             .alias = "yuv044_vu88",
                              },
 };
 
@@ -1062,12 +1023,20 @@ pixfmt_yuv_layout_e pixfmt_get_yuv_layout(pixfmt_e fmt)
     return attr->desc.yuv->layout;
 }
 
-const char *pixfmt_get_padding_str(pixfmt_padding_pos_e padpos)
+/**
+ * @brief: Get the bit alignment name string
+ */
+const char *pixfmt_get_bit_align_str(pixfmt_bit_align_e bit_align)
 {
-    switch (padpos) {
-    case PIXFMT_NO_PADDING:     return "NoPadding";
-    case PIXFMT_PADDING_AT_MSB: return "PaddingAtMSB";
-    case PIXFMT_PADDING_AT_LSB: return "PaddingAtLSB";
+    switch (bit_align) {
+    case PIXFMT_UNPACKED:         return "Unpacked";
+    case PIXFMT_LSB_ALIGN:        return "LsbAlign";
+    case PIXFMT_MSB_ALIGN:        return "MsbAlign";
+    case PIXFMT_BIT_PACKED:       return "BitPacked";
+    case PIXFMT_PIXEL_PACKED:     return "PixelPacked";
+    case PIXFMT_LSB_PACKED:       return "LsbPacked";
+    case PIXFMT_BITALIGN_UNKNOWN:
+    default:                      return "UnknownBitAlign";
     }
 }
 
@@ -1236,9 +1205,9 @@ void pixfmt_dump_attr(const pixfmt_attr_s *attr)
 
     LOGI("dump format %d attr below:\n", attr->fmt_id);
     LOGI(" - name: %s / %s / %s\n", attr->full_name, attr->short_name, attr->alias);
-    LOGI(" - base_type: %d(%s), layout: %s, padding: %s\n", attr->base_type, pixfmt_get_extern_str(attr->fmt_id),
-        layout_str, pixfmt_get_padding_str(attr->padding_pos));
-    LOGI(" - bpp: %d, depth: %d, nb_comps: %d, is_bitpacked: %d\n", attr->bpp, attr->depth, attr->nb_comps, attr->is_bitpacked);
+    LOGI(" - base_type: %d(%s), layout: %s, bit_align: %s\n", attr->base_type, pixfmt_get_extern_str(attr->fmt_id),
+        layout_str, pixfmt_get_bit_align_str(attr->bit_align));
+    LOGI(" - bpp: %d, depth: %d, nb_comps: %d\n", attr->bpp, attr->depth, attr->nb_comps);
     if (attr->base_type == PIXFMT_TYPE_RGB) {
         pixfmt_rgb_dump_desc(attr->desc.rgb);
     }
@@ -1336,6 +1305,10 @@ pixfmt_e pixfmt_init_common_fmt_yuv(int depth, pixfmt_yuv_layout_e layout, pixfm
             com_fmt = PIXFMT_YUV400_R12;
         else if (depth == 16)
             com_fmt = PIXFMT_YUV400_R16;
+    } break;
+    case PIXFMT_YUV_SAMPLING_044: {
+        if (depth <= 8 && layout == PIXFMT_YUV_LAYOUT_INTERLEAVED)
+            com_fmt = PIXFMT_YUV044_UV88;
     } break;
     case PIXFMT_YUV_SAMPLING_440: // no YUV440 formats for now
     default:                      break;
@@ -1461,6 +1434,10 @@ static pixfmt_e pixfmt_from_drm_fourcc(uint32_t fourcc)
     case DRM_FORMAT_R12:         return PIXFMT_YUV400_R12;
     case DRM_FORMAT_R16:         return PIXFMT_YUV400_R16;
 
+    /* YUV044 chroma only formats */
+    case DRM_FORMAT_GR88:        return PIXFMT_YUV044_UV88;
+    case DRM_FORMAT_RG88:        return PIXFMT_YUV044_VU88;
+
     default:                     return PIXFMT_INVALID;
     }
 }
@@ -1527,6 +1504,10 @@ static uint32_t pixfmt_to_drm_fourcc(pixfmt_e fmt)
     case PIXFMT_YUV400_R10:       return DRM_FORMAT_R10;
     case PIXFMT_YUV400_R12:       return DRM_FORMAT_R12;
     case PIXFMT_YUV400_R16:       return DRM_FORMAT_R16;
+
+    /* YUV044 chroma only formats */
+    case PIXFMT_YUV044_UV88:      return DRM_FORMAT_GR88;
+    case PIXFMT_YUV044_VU88:      return DRM_FORMAT_RG88;
 
     /* No DRM format for these */
     case PIXFMT_RGB_10L:
@@ -1681,6 +1662,7 @@ static pixfmt_e pixfmt_from_v4l2_fourcc(uint32_t fourcc)
     case V4L2_PIX_FMT_Y10:         return PIXFMT_YUV400_R10;
     case V4L2_PIX_FMT_Y12:         return PIXFMT_YUV400_R12;
     case V4L2_PIX_FMT_Y16:         return PIXFMT_YUV400_R16;
+    case V4L2_PIX_FMT_UV8:         return PIXFMT_YUV044_UV88;
 
     /* YUV formats */
     case V4L2_PIX_FMT_YUYV:        return PIXFMT_YUV422I_YUYV;
@@ -1738,6 +1720,7 @@ static uint32_t pixfmt_to_v4l2_fourcc(pixfmt_e fmt)
     case PIXFMT_YUV400_R10:       return V4L2_PIX_FMT_Y10;
     case PIXFMT_YUV400_R12:       return V4L2_PIX_FMT_Y12;
     case PIXFMT_YUV400_R16:       return V4L2_PIX_FMT_Y16;
+    case PIXFMT_YUV044_UV88:      return V4L2_PIX_FMT_UV8;
 
     /* YUV formats */
     case PIXFMT_YUV422I_YUYV:     return V4L2_PIX_FMT_YUYV;

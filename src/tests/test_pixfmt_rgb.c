@@ -54,14 +54,14 @@ static void test_pixfmt_rgb_desc_all(void)
     pixfmt_rgb_check_comp_bits(PIXFMT_RGBA_10L, 10, 10, 10, 10);
 
     const pixfmt_attr_s *a10l = pixfmt_get_attr(PIXFMT_RGB_10L);
-    TEST_ASSERT(a10l->padding_pos == PIXFMT_PADDING_AT_MSB, "RGB10Lsb padding at MSB");
-    TEST_ASSERT(!a10l->is_bitpacked, "RGB10Lsb is not bitpacked");
+    TEST_ASSERT(a10l->bit_align == PIXFMT_LSB_ALIGN, "RGB10Lsb valid data at LSB");
+    TEST_ASSERT(!pixfmt_is_bitpacked(a10l->bit_align), "RGB10Lsb is not bitpacked");
     TEST_ASSERT(a10l->bpp == 48, "RGB10Lsb bpp=48");
     TEST_ASSERT(a10l->depth == 10, "RGB10Lsb depth=10");
 
     const pixfmt_attr_s *a10la = pixfmt_get_attr(PIXFMT_RGBA_10L);
-    TEST_ASSERT(a10la->padding_pos == PIXFMT_PADDING_AT_MSB, "RGBA10Lsb padding at MSB");
-    TEST_ASSERT(!a10la->is_bitpacked, "RGBA10Lsb is not bitpacked");
+    TEST_ASSERT(a10la->bit_align == PIXFMT_LSB_ALIGN, "RGBA10Lsb valid data at LSB");
+    TEST_ASSERT(!pixfmt_is_bitpacked(a10la->bit_align), "RGBA10Lsb is not bitpacked");
     TEST_ASSERT(a10la->bpp == 64, "RGBA10Lsb bpp=64");
 
     /* --- 8bpp bitpacked --- */
@@ -69,7 +69,7 @@ static void test_pixfmt_rgb_desc_all(void)
     pixfmt_rgb_check_comp_bits(PIXFMT_BGR233, 3, 3, 2, 0);
 
     const pixfmt_attr_s *a332 = pixfmt_get_attr(PIXFMT_RGB332);
-    TEST_ASSERT(a332->is_bitpacked, "RGB332 is bitpacked");
+    TEST_ASSERT(a332->bit_align == PIXFMT_BIT_PACKED, "RGB332 is bit packed");
     TEST_ASSERT(a332->bpp == 8, "RGB332 bpp=8");
     TEST_ASSERT(a332->depth == 3, "RGB332 depth=3");
 
@@ -82,7 +82,7 @@ static void test_pixfmt_rgb_desc_all(void)
     pixfmt_rgb_check_comp_bits(PIXFMT_ABGR4444, 4, 4, 4, 4);
 
     const pixfmt_attr_s *a565 = pixfmt_get_attr(PIXFMT_RGB565);
-    TEST_ASSERT(a565->is_bitpacked, "RGB565 is bitpacked");
+    TEST_ASSERT(a565->bit_align == PIXFMT_BIT_PACKED, "RGB565 is bit packed");
     TEST_ASSERT(a565->bpp == 16, "RGB565 bpp=16");
 
     /* --- 32bpp 10bit bitpacked --- */
@@ -92,19 +92,19 @@ static void test_pixfmt_rgb_desc_all(void)
     pixfmt_rgb_check_comp_bits(PIXFMT_ABGR2101010, 10, 10, 10, 2);
 
     const pixfmt_attr_s *a1010 = pixfmt_get_attr(PIXFMT_RGBA1010102);
-    TEST_ASSERT(a1010->is_bitpacked, "RGBA1010102 is bitpacked");
+    TEST_ASSERT(a1010->bit_align == PIXFMT_BIT_PACKED, "RGBA1010102 is bit packed");
     TEST_ASSERT(a1010->bpp == 32, "RGBA1010102 bpp=32");
     TEST_ASSERT(a1010->depth == 10, "RGBA1010102 depth=10");
 
     const pixfmt_attr_s *abgra1010 = pixfmt_get_attr(PIXFMT_BGRA1010102);
-    TEST_ASSERT(abgra1010->is_bitpacked && abgra1010->bpp == 32 && abgra1010->depth == 10,
-        "BGRA1010102 is 32bpp 10bit bitpacked");
+    TEST_ASSERT(abgra1010->bit_align == PIXFMT_BIT_PACKED && abgra1010->bpp == 32 && abgra1010->depth == 10,
+        "BGRA1010102 is 32bpp 10bit bit packed");
     TEST_ASSERT(abgra1010->desc.rgb->order == PIXFMT_RGB_ORDER_RGB &&
                     abgra1010->desc.rgb->alpha_pos == PIXFMT_ALPHA_AT_LSB,
         "BGRA1010102 desc order RGB with alpha at LSB");
     const pixfmt_attr_s *aargb2101 = pixfmt_get_attr(PIXFMT_ARGB2101010);
-    TEST_ASSERT(aargb2101->is_bitpacked && aargb2101->bpp == 32 && aargb2101->depth == 10,
-        "ARGB2101010 is 32bpp 10bit bitpacked");
+    TEST_ASSERT(aargb2101->bit_align == PIXFMT_BIT_PACKED && aargb2101->bpp == 32 && aargb2101->depth == 10,
+        "ARGB2101010 is 32bpp 10bit bit packed");
     TEST_ASSERT(aargb2101->desc.rgb->order == PIXFMT_RGB_ORDER_BGR &&
                     aargb2101->desc.rgb->alpha_pos == PIXFMT_ALPHA_AT_MSB,
         "ARGB2101010 desc order BGR with alpha at MSB");

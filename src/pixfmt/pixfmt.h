@@ -47,7 +47,7 @@ typedef enum pixfmt {
     PIXFMT_ABGR2101010, // DRM_FORMAT_ABGR2101010, 32bpp, [31:0] A:B:G:R 2:10:10:10, bitpacked
     // PIXFMT_RGB_COUNT,
 
-    /* YUV444 raster formats */
+    /* YUV444 formats */
     PIXFMT_YUV444I_VU24, // DRM_FORMAT_VUY888, 24bpp, 1 plane: [23:0] V8-U8-Y8, unpacked
     PIXFMT_YUV444I_VU30, // DRM_FORMAT_VUY101010,   30bpp, 1 plane: [29:0] V10-U10-Y10,       bitpacked
     PIXFMT_YUV444I_XV30, // DRM_FORMAT_XVYU2101010, 32bpp, 1 plane: [31:0] X2-V10-Y10-U10,    bitpacked
@@ -62,7 +62,7 @@ typedef enum pixfmt {
     PIXFMT_YUV444SP_NV30, // DRM_FORMAT_NV30, 30bpp, 2 planes: Y10-U10/V10, bitpacked
     PIXFMT_YUV444SP_10L,  // no DRM_FORMAT,   48bpp, 2 planes: X6Y10-X6U10/X6V10, unpacked + paddingAtMsb
 
-    /* YUV422 raster formats */
+    /* YUV422 formats */
     PIXFMT_YUV422I_YUYV, // DRM_FORMAT_YUYV, 16bpp, 1 plane: [31:0] V8-Y8-U8-Y8, unpacked
     PIXFMT_YUV422I_YVYU, // DRM_FORMAT_YVYU, 16bpp, 1 plane: [31:0] U8-Y8-V8-Y8, unpacked
     PIXFMT_YUV422I_UYVY, // DRM_FORMAT_UYVY, 16bpp, 1 plane: [31:0] Y8-V8-Y8-U8, unpacked
@@ -86,8 +86,8 @@ typedef enum pixfmt {
     PIXFMT_YUV422SP_NV20, // DRM_FORMAT_NV20, 20bpp, 2 planes: Y10-U10/V10, unpacked
     PIXFMT_YUV422SP_10L,  // no DRM_FORMAT,   32bpp, 2 planes: X6Y10-X6U10/X6V10, unpacked + paddingAtMsb
 
-    /* YUV420 raster formats */
-    PIXFMT_YUV420I_LEGACY,  // no DRM_FORMAT,   12bpp, 1 plane: U8-Y8-Y8...;V8-Y8-Y8..., unpacked
+    /* YUV420 formats */
+    PIXFMT_YUV420I_LEGACY, // no DRM_FORMAT,   12bpp, 1 plane: U8-Y8-Y8...;V8-Y8-Y8..., unpacked
 
     PIXFMT_YUV420P_YU12, // DRM_FORMAT_YUV420, 12bpp, 3 planes: Y8-U8-V8, unpacked
     PIXFMT_YUV420P_YV12, // DRM_FORMAT_YVU420, 12bpp, 3 planes: Y8-V8-U8, unpacked
@@ -98,15 +98,15 @@ typedef enum pixfmt {
     PIXFMT_YUV420SP_NV15, // DRM_FORMAT_NV15, 15bpp, 2 planes: Y10-U10/V10, unpacked
     PIXFMT_YUV420SP_10L,  // no DRM_FORMAT,   24bpp, 2 planes: X6Y10-X6U10/X6V10, unpacked + paddingAtMsb
 
-    /* YUV411 raster formats */
+    /* YUV411 formats */
     PIXFMT_YUV411P_YU11, // DRM_FORMAT_YUV411, 12bpp, 3 planes: Y8-U8-V8, unpacked
     PIXFMT_YUV411P_YV11, // DRM_FORMAT_YVU411, 12bpp, 3 planes: Y8-V8-U8, unpacked
 
-    /* YUV410 raster formats */
+    /* YUV410 formats */
     PIXFMT_YUV410P_YUV9, // DRM_FORMAT_YUV410, 9bpp, 3 planes: Y8-U8-V8, unpacked
     PIXFMT_YUV410P_YVU9, // DRM_FORMAT_YVU410, 9bpp, 3 planes: Y8-V8-U8, unpacked
 
-    /* YUV400 raster formats */
+    /* YUV400 luma only formats */
     PIXFMT_YUV400_R1,  // DRM_FORMAT_R1,   1bpp, [7:0] R0:R1:R2:R3:R4:R5:R6:R7 1:1:1:1:1:1:1:1, bitpacked
     PIXFMT_YUV400_R2,  // DRM_FORMAT_R2,   2bpp, [7:0] R0:R1:R2:R3 2:2:2:2, bitpacked
     PIXFMT_YUV400_R4,  // DRM_FORMAT_R4,   4bpp, [7:0] R0:R1 4:4, bitpacked
@@ -114,6 +114,10 @@ typedef enum pixfmt {
     PIXFMT_YUV400_R10, // DRM_FORMAT_R10, 16bpp, [15:0] X:R 6:10, unpacked + paddingAtMsb
     PIXFMT_YUV400_R12, // DRM_FORMAT_R12, 16bpp, [15:0] X:R 4:12, unpacked + paddingAtMsb
     PIXFMT_YUV400_R16, // DRM_FORMAT_R16, 16bpp, unpacked
+
+    /* YUV044 chroma only formats */
+    PIXFMT_YUV044_UV88, // DRM_FORMAT_GR88, 16bpp, 1 plane: [15:0] V8-U8, unpacked
+    PIXFMT_YUV044_VU88, // DRM_FORMAT_RG88, 16bpp, 1 plane: [15:0] U8-V8, unpacked
 
     /* Reserved for maximum value */
     PIXFMT_NB_COUNT
@@ -129,11 +133,24 @@ typedef enum pixfmt_type {
     PIXFMT_TYPE_MAX
 } pixfmt_type_e;
 
-typedef enum pixfmt_padding_pos {
-    PIXFMT_NO_PADDING = 0,
-    PIXFMT_PADDING_AT_LSB = 1,
-    PIXFMT_PADDING_AT_MSB = 2,
-} pixfmt_padding_pos_e;
+typedef enum pixfmt_bit_align {
+    PIXFMT_BITALIGN_UNKNOWN = -1,
+    PIXFMT_UNPACKED = 0, /* unpacked, valid data at full byte/word: VU24(V8:U8:Y8), BGR888(R8:G8:B8) */
+    PIXFMT_LSB_ALIGN,    /* unpacked, valid data at LSB word: 444I_10L(X6V10:X6U10:X6Y10) */
+    PIXFMT_MSB_ALIGN,    /* unpacked, valid data at MSB word: Y210(V10X6:Y10X6:U10X6:Y10X6) */
+    PIXFMT_BIT_PACKED,   /* bit-packed by channel, no padding: RGB565(R5:G6:B5), ABGR2101010(A2:B10:G10:R10) */
+    PIXFMT_PIXEL_PACKED, /* bit-packed by pixel, with padding at MSB: XV30(X2:V10:Y10:U10) */
+    // PIXFMT_PIXEL_PACKED_MSB, /* RESERVED. bit-packed by pixel, with padding at LSB */
+    PIXFMT_LSB_PACKED,   /* RESERVED. like: (V2Y2U2Y2:V8:Y8:U8:Y8) */
+} pixfmt_bit_align_e;
+
+/**
+ * @brief: Check whether the bit alignment describes a bit-packed format
+ */
+static inline bool pixfmt_is_bitpacked(pixfmt_bit_align_e bit_align)
+{
+    return bit_align == PIXFMT_BIT_PACKED || bit_align == PIXFMT_PIXEL_PACKED || bit_align == PIXFMT_LSB_PACKED;
+}
 
 /**
  * Format description structure
@@ -147,8 +164,7 @@ typedef struct pixfmt_attr {
         const pixfmt_rgb_desc_s *rgb;
     } desc;
 
-    pixfmt_padding_pos_e padding_pos; // padding_pos is valid only when (depth % 8 != 0)
-    bool is_bitpacked;                // is_bitpacked is valid only when (depth % 8 != 0)
+    pixfmt_bit_align_e bit_align; // bit packing / alignment layout of the pixel data
 
     uint8_t bpp;      // bits-per-pixe;
     uint8_t depth;    // bit-depth of the main channel (Y/G)
@@ -166,7 +182,7 @@ extern "C" {
 #endif
 
 extern const char *pixfmt_get_extern_str(pixfmt_e fmt);
-extern const char *pixfmt_get_padding_str(pixfmt_padding_pos_e padpos);
+extern const char *pixfmt_get_bit_align_str(pixfmt_bit_align_e bit_align);
 extern const char *pixfmt_get_yuv_layout_str(pixfmt_yuv_layout_e layout);
 extern pixfmt_yuv_layout_e pixfmt_get_yuv_layout(pixfmt_e fmt);
 

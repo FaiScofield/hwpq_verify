@@ -26,6 +26,8 @@
 #define PIXFMT_YUV410_SAMPLE_RATIO_HOR 4
 #define PIXFMT_YUV400_SAMPLE_RATIO_VER 0
 #define PIXFMT_YUV400_SAMPLE_RATIO_HOR 0
+#define PIXFMT_YUV044_SAMPLE_RATIO_VER 1
+#define PIXFMT_YUV044_SAMPLE_RATIO_HOR 1
 
 /**
  * YUV sampling format enumeration
@@ -38,13 +40,14 @@ typedef enum pixfmt_yuv_sampling {
     PIXFMT_YUV_SAMPLING_411 = 4, // Chroma vertical/horizontal sample ratio: x1/x4
     PIXFMT_YUV_SAMPLING_410 = 5, // Chroma vertical/horizontal sample ratio: x4/x4
     PIXFMT_YUV_SAMPLING_400 = 6, // Luma only
+    PIXFMT_YUV_SAMPLING_044 = 7, // Chroma only
 } pixfmt_yuv_sampling_e;
 
 /**
  * YUV component order from LSB to MSB (low address to high address in memory)
  */
 typedef enum pixfmt_yuv_order {
-    PIXFMT_YUV_ORDER_YUV,
+    PIXFMT_YUV_ORDER_YUV = 0,
     PIXFMT_YUV_ORDER_YVU,
     PIXFMT_YUV_ORDER_UYV,
     PIXFMT_YUV_ORDER_VYU,
@@ -105,6 +108,8 @@ extern const pixfmt_yuv_desc_s g_yuv_desc_yvu410p;
 extern const pixfmt_yuv_desc_s g_yuv_desc_yuv411p;
 extern const pixfmt_yuv_desc_s g_yuv_desc_yvu411p;
 extern const pixfmt_yuv_desc_s g_yuv_desc_yuv400;
+extern const pixfmt_yuv_desc_s g_yuv_desc_uv044;
+extern const pixfmt_yuv_desc_s g_yuv_desc_vu044;
 
 /* forward declaration */
 struct pixfmt_attr;

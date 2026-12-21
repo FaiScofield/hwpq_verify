@@ -274,7 +274,7 @@ static void test_pixfmt_layout_desc(void)
     TEST_ASSERT(!pixfmt_yuv_desc_is_line_variant(pixfmt_get_attr(PIXFMT_YUV420P_YU12)->desc.yuv),
         "YU12 desc is not line variant");
 
-    for (int i = PIXFMT_YUV444I_VU24; i <= PIXFMT_YUV400_R16; i++) {
+    for (int i = PIXFMT_YUV444I_VU24; i <= PIXFMT_YUV044_VU88; i++) {
         const pixfmt_attr_s *attr = pixfmt_get_attr((pixfmt_e)i);
         TEST_ASSERT(attr != NULL && attr->desc.yuv != NULL, "YUV format %d has descriptor", i);
         if (attr && attr->desc.yuv) {
@@ -820,6 +820,11 @@ static void test_pixfmt_fourcc_new(void)
         "V4L2 YVU444M fourcc");
     TEST_ASSERT(pixfmt_from_fourcc(TEST_FOURCC('Y', 'M', '4', '2'), PIXFMT_FOURCC_V4L2) == PIXFMT_YUV444P_YV24,
         "V4L2 YVU444M round-trip");
+    TEST_ASSERT(pixfmt_to_fourcc(PIXFMT_YUV044_UV88, PIXFMT_FOURCC_V4L2) == TEST_FOURCC('U', 'V', '8', ' '),
+        "V4L2 UV8 fourcc");
+    TEST_ASSERT(pixfmt_from_fourcc(TEST_FOURCC('U', 'V', '8', ' '), PIXFMT_FOURCC_V4L2) == PIXFMT_YUV044_UV88,
+        "V4L2 UV8 round-trip");
+    TEST_ASSERT(pixfmt_to_fourcc(PIXFMT_YUV044_VU88, PIXFMT_FOURCC_V4L2) == 0, "VU88 has no V4L2 fourcc");
 
     /* unmapped / invalid */
     TEST_ASSERT(pixfmt_to_fourcc(PIXFMT_YUV400_R1, PIXFMT_FOURCC_V4L2) == 0, "unmapped V4L2 fourcc returns 0");
