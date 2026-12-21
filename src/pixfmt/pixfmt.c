@@ -22,8 +22,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_RGB888,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_rgb888,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_rgb888},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 24,
@@ -38,8 +37,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_BGR888,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_bgr888,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_bgr888},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 24,
@@ -54,8 +52,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_RGBA8888,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_rgba8888,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_rgba8888},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 32,
@@ -70,8 +67,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_BGRA8888,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_bgra8888,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_bgra8888},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 32,
@@ -86,8 +82,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_ARGB8888,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_argb8888,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_argb8888},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 32,
@@ -102,8 +97,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_ABGR8888,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_abgr8888,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_abgr8888},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 32,
@@ -114,12 +108,11 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias = "abgr",
                              },
 
-        [PIXFMT_RGB10Lsb] =
+        [PIXFMT_RGB_10L] =
             {
-                             .fmt_id = PIXFMT_RGB10Lsb,
+                             .fmt_id = PIXFMT_RGB_10L,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_rgb10lsb,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_rgb10lsb},
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = false,
                              .bpp = 48,
@@ -130,13 +123,12 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias = NULL,
                              },
 
-        [PIXFMT_RGBA10Lsb] =
+        [PIXFMT_RGBA_10L] =
             {
-                             .fmt_id = PIXFMT_RGBA10Lsb,
+                             .fmt_id = PIXFMT_RGBA_10L,
 
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_rgba10lsb,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_rgba10lsb},
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = false,
                              .bpp = 64,
@@ -152,8 +144,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_RGB332,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_rgb332,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_rgb332},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 8,
@@ -168,8 +159,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_BGR233,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_bgr233,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_bgr233},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 8,
@@ -184,8 +174,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_RGB565,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_rgb565,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_rgb565},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 16,
@@ -200,8 +189,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_BGR565,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_bgr565,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_bgr565},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 16,
@@ -216,8 +204,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_RGBA5551,
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_rgba5551,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_rgba5551},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 16,
@@ -233,8 +220,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_ABGR1555,
 
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_abgr1555,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_abgr1555},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 16,
@@ -250,8 +236,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_RGBA4444,
 
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_rgba4444,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_rgba4444},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 16,
@@ -267,8 +252,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_ABGR4444,
 
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_abgr4444,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_abgr4444},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 16,
@@ -284,8 +268,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_RGBA1010102,
 
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_rgba1010102,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_rgba1010102},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 32,
@@ -296,13 +279,44 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias = NULL,
                              },
 
+        [PIXFMT_BGRA1010102] =
+            {
+                             .fmt_id = PIXFMT_BGRA1010102,
+
+                             .base_type = PIXFMT_TYPE_RGB,
+                             .desc = {.rgb = &g_rgb_desc_bgra1010102},
+                             .padding_pos = PIXFMT_NO_PADDING,
+                             .is_bitpacked = true,
+                             .bpp = 32,
+                             .depth = 10,
+                             .nb_comps = 4,
+                             .full_name = "bgra1010102",
+                             .short_name = "bgra1010102",
+                             .alias = NULL,
+                             },
+
+        [PIXFMT_ARGB2101010] =
+            {
+                             .fmt_id = PIXFMT_ARGB2101010,
+
+                             .base_type = PIXFMT_TYPE_RGB,
+                             .desc = {.rgb = &g_rgb_desc_argb2101010},
+                             .padding_pos = PIXFMT_NO_PADDING,
+                             .is_bitpacked = true,
+                             .bpp = 32,
+                             .depth = 10,
+                             .nb_comps = 4,
+                             .full_name = "argb2101010",
+                             .short_name = "argb2101010",
+                             .alias = NULL,
+                             },
+
         [PIXFMT_ABGR2101010] =
             {
                              .fmt_id = PIXFMT_ABGR2101010,
 
                              .base_type = PIXFMT_TYPE_RGB,
-                             .desc = &g_rgb_desc_abgr2101010,
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.rgb = &g_rgb_desc_abgr2101010},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 32,
@@ -319,8 +333,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV444I_VU24,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_yuv},
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.yuv = &g_yuv_desc_yuv444i},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 24,
@@ -334,8 +347,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV444I_VU30,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_yuv},
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.yuv = &g_yuv_desc_yuv444i},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 30,
@@ -350,8 +362,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV444I_XV30,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_uyv},
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.yuv = &g_yuv_desc_uyv444i},
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = true,
                              .bpp = 32,
@@ -361,12 +372,11 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .short_name = "xv30",
                              .alias = "yuv444i_xv30",
                              },
-        [PIXFMT_YUV444I_10LSB] =
+        [PIXFMT_YUV444I_10L] =
             {
-                             .fmt_id = PIXFMT_YUV444I_10LSB,
+                             .fmt_id = PIXFMT_YUV444I_10L,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_yuv},
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.yuv = &g_yuv_desc_yuv444i},
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = false,
                              .bpp = 48,
@@ -380,8 +390,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV444P_YU24,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_yuv},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv444p},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 24,
@@ -395,8 +404,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV444P_YV24,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_yvu},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yvu444p},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 24,
@@ -407,12 +415,11 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias = "yuv444p_yv24",
                              },
 
-        [PIXFMT_YUV444P_10LSB] =
+        [PIXFMT_YUV444P_10L] =
             {
-                             .fmt_id = PIXFMT_YUV444P_10LSB,
+                             .fmt_id = PIXFMT_YUV444P_10L,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_yuv},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv444p},
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = false,
                              .bpp = 48,
@@ -427,8 +434,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV444SP_NV24,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_yuv},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv444sp},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 24,
@@ -443,8 +449,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV444SP_NV42,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_yvu},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yvu444sp},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 24,
@@ -459,8 +464,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV444SP_NV30,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_yuv},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv444sp},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 30,
@@ -471,12 +475,11 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias = "yuv444sp_nv30",
                              },
 
-        [PIXFMT_YUV444SP_10LSB] =
+        [PIXFMT_YUV444SP_10L] =
             {
-                             .fmt_id = PIXFMT_YUV444SP_10LSB,
+                             .fmt_id = PIXFMT_YUV444SP_10L,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_yuv},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv444sp},
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = false,
                              .bpp = 48,
@@ -491,8 +494,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV422I_YUYV,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yuyv},
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.yuv = &g_yuv_desc_yuyv422i},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 16,
@@ -506,8 +508,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV422I_YVYU,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yvyu},
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.yuv = &g_yuv_desc_yvyu422i},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 16,
@@ -522,8 +523,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV422I_UYVY,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_uyvy},
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.yuv = &g_yuv_desc_uyvy422i},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 16,
@@ -538,8 +538,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV422I_VYUY,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_vyuy},
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.yuv = &g_yuv_desc_vyuy422i},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 16,
@@ -550,12 +549,11 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias = "yuv422i_vyuy",
                              },
 
-        [PIXFMT_YUV422I_Y210] =
+        [PIXFMT_YUV422I_YUYV_10M] =
             {
-                             .fmt_id = PIXFMT_YUV422I_Y210,
+                             .fmt_id = PIXFMT_YUV422I_YUYV_10M,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yuyv},
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.yuv = &g_yuv_desc_yuyv422i},
                              .padding_pos = PIXFMT_PADDING_AT_LSB,
                              .is_bitpacked = false,
                              .bpp = 32,
@@ -565,13 +563,56 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .short_name = "y210",
                              .alias = "yuv422i_y210",
                              },
+        [PIXFMT_YUV422I_YVYU_10M] =
+            {
+                             .fmt_id = PIXFMT_YUV422I_YVYU_10M,
+                             .base_type = PIXFMT_TYPE_YUV,
+                             .desc = {.yuv = &g_yuv_desc_yvyu422i},
+                             .padding_pos = PIXFMT_PADDING_AT_LSB,
+                             .is_bitpacked = false,
+                             .bpp = 32,
+                             .depth = 10,
+                             .nb_comps = 3,
+                             .full_name = "yvyu422i10m",
+                             .short_name = "yvyu422i10m",
+                             .alias = "yuv422i_yvyu10m",
+                             },
+
+        [PIXFMT_YUV422I_UYVY_10M] =
+            {
+                             .fmt_id = PIXFMT_YUV422I_UYVY_10M,
+                             .base_type = PIXFMT_TYPE_YUV,
+                             .desc = {.yuv = &g_yuv_desc_uyvy422i},
+                             .padding_pos = PIXFMT_PADDING_AT_LSB,
+                             .is_bitpacked = false,
+                             .bpp = 32,
+                             .depth = 10,
+                             .nb_comps = 3,
+                             .full_name = "uyvy422i10m",
+                             .short_name = "uyvy422i10m",
+                             .alias = "yuv422i_uyvy10m",
+                             },
+
+        [PIXFMT_YUV422I_VYUY_10M] =
+            {
+                             .fmt_id = PIXFMT_YUV422I_VYUY_10M,
+                             .base_type = PIXFMT_TYPE_YUV,
+                             .desc = {.yuv = &g_yuv_desc_vyuy422i},
+                             .padding_pos = PIXFMT_PADDING_AT_LSB,
+                             .is_bitpacked = false,
+                             .bpp = 32,
+                             .depth = 10,
+                             .nb_comps = 3,
+                             .full_name = "vyuy422i10m",
+                             .short_name = "vyuy422i10m",
+                             .alias = "yuv422i_vyuy10m",
+                             },
 
         [PIXFMT_YUV422I_Y212] =
             {
                              .fmt_id = PIXFMT_YUV422I_Y212,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yuyv},
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.yuv = &g_yuv_desc_yuyv422i},
                              .padding_pos = PIXFMT_PADDING_AT_LSB,
                              .is_bitpacked = false,
                              .bpp = 32,
@@ -586,8 +627,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV422I_Y216,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yuyv},
-                             .layout = PIXFMT_LAYOUT_INTERLEAVED,
+                             .desc = {.yuv = &g_yuv_desc_yuyv422i},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 32,
@@ -602,8 +642,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV422P_YU16,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yuv},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv422p},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 16,
@@ -618,8 +657,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV422P_YV16,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yvu},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yvu422p},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 16,
@@ -630,12 +668,11 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias = "yuv422p_yv16",
                              },
 
-        [PIXFMT_YUV422P_10LSB] =
+        [PIXFMT_YUV422P_10L] =
             {
-                             .fmt_id = PIXFMT_YUV422P_10LSB,
+                             .fmt_id = PIXFMT_YUV422P_10L,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yuv},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv422p},
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = false,
                              .bpp = 32,
@@ -650,8 +687,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV422SP_NV16,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yuv},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv422sp},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 16,
@@ -666,8 +702,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV422SP_NV61,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yvu},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yvu422sp},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 16,
@@ -682,8 +717,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV422SP_NV20,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yuv},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv422sp},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 20,
@@ -694,12 +728,11 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias = "yuv422sp_nv20",
                              },
 
-        [PIXFMT_YUV422SP_10LSB] =
+        [PIXFMT_YUV422SP_10L] =
             {
-                             .fmt_id = PIXFMT_YUV422SP_10LSB,
+                             .fmt_id = PIXFMT_YUV422SP_10L,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_yuv},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv422sp},
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = false,
                              .bpp = 32,
@@ -710,12 +743,26 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias = "yuv422sp_10lsb",
                              },
 
+        [PIXFMT_YUV420I_LEGACY] =
+            {
+                             .fmt_id = PIXFMT_YUV420I_LEGACY,
+                             .base_type = PIXFMT_TYPE_YUV,
+                             .desc = {.yuv = &g_yuv_desc_yuv420i_legacy},
+                             .padding_pos = PIXFMT_NO_PADDING,
+                             .is_bitpacked = false,
+                             .bpp = 12,
+                             .depth = 8,
+                             .nb_comps = 3,
+                             .full_name = "yuv420i_legacy",
+                             .short_name = "yuv420i",
+                             .alias = "",
+                             },
+
         [PIXFMT_YUV420P_YU12] =
             {
                              .fmt_id = PIXFMT_YUV420P_YU12,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv420_yuv},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv420p},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 12,
@@ -730,8 +777,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV420P_YV12,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv420_yvu},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yvu420p},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 12,
@@ -742,12 +788,11 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias = "yuv420p_yv12",
                              },
 
-        [PIXFMT_YUV420P_10LSB] =
+        [PIXFMT_YUV420P_10L] =
             {
-                             .fmt_id = PIXFMT_YUV420P_10LSB,
+                             .fmt_id = PIXFMT_YUV420P_10L,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv420_yuv},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv420p},
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = false,
                              .bpp = 24,
@@ -763,8 +808,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV420SP_NV12,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv420_yuv},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv420sp},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 12,
@@ -779,8 +823,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV420SP_NV21,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv420_yvu},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yvu420sp},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 12,
@@ -795,8 +838,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV420SP_NV15,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv420_yuv},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv420sp},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 15,
@@ -807,12 +849,11 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias = "yuv420sp_nv15",
                              },
 
-        [PIXFMT_YUV420SP_10LSB] =
+        [PIXFMT_YUV420SP_10L] =
             {
-                             .fmt_id = PIXFMT_YUV420SP_10LSB,
+                             .fmt_id = PIXFMT_YUV420SP_10L,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv420_yuv},
-                             .layout = PIXFMT_LAYOUT_SEMIPLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv420sp},
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = false,
                              .bpp = 24,
@@ -827,8 +868,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV411P_YU11,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv411_yuv},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv411p},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 12,
@@ -843,8 +883,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV411P_YV11,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv411_yvu},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yvu411p},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 12,
@@ -859,8 +898,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV410P_YUV9,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv410_yuv},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yuv410p},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 9,
@@ -875,8 +913,7 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
             {
                              .fmt_id = PIXFMT_YUV410P_YVU9,
                              .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv410_yvu},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
+                             .desc = {.yuv = &g_yuv_desc_yvu410p},
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 9,
@@ -892,7 +929,6 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R1,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 1,
@@ -907,7 +943,6 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R2,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 2,
@@ -922,7 +957,6 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R4,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = true,
                              .bpp = 4,
@@ -937,7 +971,6 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R8,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 8,
@@ -952,7 +985,6 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R10,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = false,
                              .bpp = 16,
@@ -967,7 +999,6 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R12,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
                              .padding_pos = PIXFMT_PADDING_AT_MSB,
                              .is_bitpacked = false,
                              .bpp = 16,
@@ -982,7 +1013,6 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .fmt_id = PIXFMT_YUV400_R16,
                              .base_type = PIXFMT_TYPE_YUV,
                              .desc = {.yuv = &g_yuv_desc_yuv400},
-                             .layout = PIXFMT_LAYOUT_PLANAR,
                              .padding_pos = PIXFMT_NO_PADDING,
                              .is_bitpacked = false,
                              .bpp = 16,
@@ -990,54 +1020,6 @@ const pixfmt_attr_s g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .nb_comps = 1,
                              .full_name = "yuv400r16",
                              .short_name = "y16",
-                             .alias = NULL,
-                             },
-
-        [PIXFMT_YUV444SP_TILE4x4] =
-            {
-                             .fmt_id = PIXFMT_YUV444SP_TILE4x4,
-                             .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv444_tile4x4},
-                             .layout = PIXFMT_LAYOUT_TILE,
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
-                             .bpp = 24,
-                             .depth = 8,
-                             .nb_comps = 3,
-                             .full_name = "yuv444sp8_tile4x4",
-                             .short_name = "nv24_tile4x4",
-                             .alias = NULL,
-                             },
-
-        [PIXFMT_YUV422SP_TILE4x4] =
-            {
-                             .fmt_id = PIXFMT_YUV422SP_TILE4x4,
-                             .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv422_tile4x4},
-                             .layout = PIXFMT_LAYOUT_TILE,
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
-                             .bpp = 16,
-                             .depth = 8,
-                             .nb_comps = 3,
-                             .full_name = "yuv422sp8_tile4x4",
-                             .short_name = "nv16_tile4x4",
-                             .alias = NULL,
-                             },
-
-        [PIXFMT_YUV420SP_TILE4x4] =
-            {
-                             .fmt_id = PIXFMT_YUV420SP_TILE4x4,
-                             .base_type = PIXFMT_TYPE_YUV,
-                             .desc = {.yuv = &g_yuv_desc_yuv420_tile4x4},
-                             .layout = PIXFMT_LAYOUT_TILE,
-                             .padding_pos = PIXFMT_NO_PADDING,
-                             .is_bitpacked = false,
-                             .bpp = 12,
-                             .depth = 8,
-                             .nb_comps = 3,
-                             .full_name = "yuv420sp_tile4x4",
-                             .short_name = "yuv420sp_tile4x4",
                              .alias = NULL,
                              },
 };
@@ -1055,17 +1037,31 @@ const char *pixfmt_get_extern_str(pixfmt_e fmt)
     return "InvalidFmt";
 }
 
-const char *pixfmt_get_layout_str(pixfmt_layout_e layout)
+/**
+ * @brief: Get the YUV layout name string
+ */
+const char *pixfmt_get_yuv_layout_str(pixfmt_yuv_layout_e layout)
 {
     switch (layout) {
-    case PIXFMT_LAYOUT_INTERLEAVED: return "Interleaved";
-    case PIXFMT_LAYOUT_PLANAR:      return "Planar";
-    case PIXFMT_LAYOUT_SEMIPLANAR:  return "Semi-Planar";
-    case PIXFMT_LAYOUT_TILE:        return "Sp-Tile";
-    case PIXFMT_LAYOUT_IRREGULAR:   return "Irregular";
-    default:                        return "InvalidLayout";
+    case PIXFMT_YUV_LAYOUT_UNKNOWN:     return "Unknown";
+    case PIXFMT_YUV_LAYOUT_INTERLEAVED: return "Interleaved";
+    case PIXFMT_YUV_LAYOUT_PLANAR:      return "Planar";
+    case PIXFMT_YUV_LAYOUT_SEMIPLANAR:  return "Semi-Planar";
+    default:                            return "InvalidLayout";
     }
 }
+
+/**
+ * @brief: Get the YUV layout of a format
+ */
+pixfmt_yuv_layout_e pixfmt_get_yuv_layout(pixfmt_e fmt)
+{
+    const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
+    if (!attr || attr->base_type != PIXFMT_TYPE_YUV)
+        return PIXFMT_YUV_LAYOUT_UNKNOWN;
+    return attr->desc.yuv->layout;
+}
+
 const char *pixfmt_get_padding_str(pixfmt_padding_pos_e padpos)
 {
     switch (padpos) {
@@ -1138,20 +1134,38 @@ int pixfmt_nb_comps(pixfmt_e fmt)
     return attr ? attr->nb_comps : 0;
 }
 
+/**
+ * @brief: Get the number of planes for a pixel format
+ */
 int pixfmt_nb_planes(pixfmt_e fmt)
 {
     const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
     if (!attr)
         return 0;
 
-    switch (attr->layout) {
-    case PIXFMT_LAYOUT_PLANAR:      return attr->nb_comps;
-    case PIXFMT_LAYOUT_SEMIPLANAR:  return 2;
-    case PIXFMT_LAYOUT_INTERLEAVED:
-    case PIXFMT_LAYOUT_TILE:
-    case PIXFMT_LAYOUT_IRREGULAR:   return 1;
-    default:                        return 0;
+    if (attr->base_type == PIXFMT_TYPE_YUV) {
+        const pixfmt_yuv_desc_s *desc = attr->desc.yuv;
+        if (!desc)
+            return 0;
+        if (desc->sampling == PIXFMT_YUV_SAMPLING_400)
+            return 1;
+        switch (desc->layout) {
+        case PIXFMT_YUV_LAYOUT_INTERLEAVED: return 1;
+        case PIXFMT_YUV_LAYOUT_SEMIPLANAR:  return 2;
+        case PIXFMT_YUV_LAYOUT_PLANAR:      return attr->nb_comps;
+        default:                            return 0;
+        }
     }
+    else if (attr->base_type == PIXFMT_TYPE_RGB) {
+        const pixfmt_rgb_desc_s *desc = attr->desc.rgb;
+        if (!desc)
+            return 0;
+        if (desc->is_planar)
+            return attr->nb_comps;
+        return 1;
+    }
+
+    return 0;
 }
 
 bool pixfmt_is_yuv(pixfmt_e fmt)
@@ -1174,14 +1188,6 @@ bool pixfmt_is_uv_order(pixfmt_e fmt)
     return pixfmt_yuv_desc_is_yuv_order(attr->desc.yuv);
 }
 
-bool pixfmt_is_tile(pixfmt_e fmt)
-{
-    const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
-    if (!attr || attr->base_type != PIXFMT_TYPE_YUV)
-        return false;
-    return pixfmt_yuv_desc_is_tile(attr->desc.yuv);
-}
-
 bool pixfmt_is_bgr_order(pixfmt_e fmt)
 {
     const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
@@ -1198,6 +1204,17 @@ bool pixfmt_has_alpha(pixfmt_e fmt)
     return pixfmt_rgb_desc_has_alpha(attr->desc.rgb);
 }
 
+/**
+ * @brief: Check whether an RGB format stores alpha at the MSB
+ */
+bool pixfmt_is_alpha_at_msb(pixfmt_e fmt)
+{
+    const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
+    if (!attr || attr->base_type != PIXFMT_TYPE_RGB || !attr->desc.rgb)
+        return false;
+    return attr->desc.rgb->alpha_pos == PIXFMT_ALPHA_AT_MSB;
+}
+
 int pixfmt_get_channel_bits(pixfmt_e fmt, uint8_t *r, uint8_t *g, uint8_t *b, uint8_t *a)
 {
     const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
@@ -1206,12 +1223,21 @@ int pixfmt_get_channel_bits(pixfmt_e fmt, uint8_t *r, uint8_t *g, uint8_t *b, ui
     return pixfmt_rgb_desc_get_channel_bits(attr->desc.rgb, r, g, b, a);
 }
 
+/**
+ * @brief: Dump format attributes for debugging
+ */
 void pixfmt_dump_attr(const pixfmt_attr_s *attr)
 {
+    const char *layout_str = "InvalidLayout";
+    if (attr->base_type == PIXFMT_TYPE_YUV && attr->desc.yuv)
+        layout_str = pixfmt_get_yuv_layout_str(attr->desc.yuv->layout);
+    else if (attr->base_type == PIXFMT_TYPE_RGB && attr->desc.rgb)
+        layout_str = attr->desc.rgb->is_planar ? "Planar" : "Interleaved";
+
     LOGI("dump format %d attr below:\n", attr->fmt_id);
     LOGI(" - name: %s / %s / %s\n", attr->full_name, attr->short_name, attr->alias);
     LOGI(" - base_type: %d(%s), layout: %s, padding: %s\n", attr->base_type, pixfmt_get_extern_str(attr->fmt_id),
-        pixfmt_get_layout_str(attr->layout), pixfmt_get_padding_str(attr->padding_pos));
+        layout_str, pixfmt_get_padding_str(attr->padding_pos));
     LOGI(" - bpp: %d, depth: %d, nb_comps: %d, is_bitpacked: %d\n", attr->bpp, attr->depth, attr->nb_comps, attr->is_bitpacked);
     if (attr->base_type == PIXFMT_TYPE_RGB) {
         pixfmt_rgb_dump_desc(attr->desc.rgb);
@@ -1219,14 +1245,6 @@ void pixfmt_dump_attr(const pixfmt_attr_s *attr)
     else if (attr->base_type == PIXFMT_TYPE_YUV) {
         pixfmt_yuv_dump_desc(attr->desc.yuv);
     }
-}
-
-int pixfmt_get_tile_size(pixfmt_e fmt, int *tile_w, int *tile_h)
-{
-    const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
-    if (!attr || attr->base_type != PIXFMT_TYPE_YUV)
-        return -1;
-    return pixfmt_yuv_desc_get_tile_size(attr->desc.yuv, tile_w, tile_h);
 }
 
 int pixfmt_get_chroma_subsampling(pixfmt_e fmt, int *h_sub, int *v_sub)
@@ -1243,70 +1261,70 @@ pixfmt_e pixfmt_init_common_fmt_rgb(int depth, bool need_alpha)
         return need_alpha ? PIXFMT_RGBA8888 : PIXFMT_RGB888;
     else if (depth == 10)
         // only PIXFMT_RGBA1010102 / PIXFMT_ABGR2101010
-        return need_alpha ? PIXFMT_RGBA10Lsb : PIXFMT_RGB10Lsb;
+        return need_alpha ? PIXFMT_RGBA_10L : PIXFMT_RGB_10L;
     return PIXFMT_INVALID;
 }
 
-pixfmt_e pixfmt_init_common_fmt_yuv(int depth, pixfmt_layout_e layout, pixfmt_yuv_sampling_e sampling)
+pixfmt_e pixfmt_init_common_fmt_yuv(int depth, pixfmt_yuv_layout_e layout, pixfmt_yuv_sampling_e sampling)
 {
     pixfmt_e com_fmt = PIXFMT_INVALID;
     switch (sampling) {
     case PIXFMT_YUV_SAMPLING_444: {
         if (depth <= 8) {
-            if (layout == PIXFMT_LAYOUT_INTERLEAVED)
+            if (layout == PIXFMT_YUV_LAYOUT_INTERLEAVED)
                 com_fmt = PIXFMT_YUV444I_VU24;
-            else if (layout == PIXFMT_LAYOUT_PLANAR)
+            else if (layout == PIXFMT_YUV_LAYOUT_PLANAR)
                 com_fmt = PIXFMT_YUV444P_YU24;
-            else if (layout == PIXFMT_LAYOUT_SEMIPLANAR)
+            else if (layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR)
                 com_fmt = PIXFMT_YUV444SP_NV24;
         }
         else if (depth == 10) {
-            if (layout == PIXFMT_LAYOUT_INTERLEAVED)
-                com_fmt = PIXFMT_YUV444I_10LSB;
-            else if (layout == PIXFMT_LAYOUT_PLANAR)
-                com_fmt = PIXFMT_YUV444P_10LSB;
-            else if (layout == PIXFMT_LAYOUT_SEMIPLANAR)
-                com_fmt = PIXFMT_YUV444SP_10LSB;
+            if (layout == PIXFMT_YUV_LAYOUT_INTERLEAVED)
+                com_fmt = PIXFMT_YUV444I_10L;
+            else if (layout == PIXFMT_YUV_LAYOUT_PLANAR)
+                com_fmt = PIXFMT_YUV444P_10L;
+            else if (layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR)
+                com_fmt = PIXFMT_YUV444SP_10L;
         }
     } break;
     case PIXFMT_YUV_SAMPLING_422: {
         if (depth <= 8) {
-            if (layout == PIXFMT_LAYOUT_INTERLEAVED)
+            if (layout == PIXFMT_YUV_LAYOUT_INTERLEAVED)
                 com_fmt = PIXFMT_YUV422I_YUYV;
-            else if (layout == PIXFMT_LAYOUT_PLANAR)
+            else if (layout == PIXFMT_YUV_LAYOUT_PLANAR)
                 com_fmt = PIXFMT_YUV422P_YU16;
-            else if (layout == PIXFMT_LAYOUT_SEMIPLANAR)
+            else if (layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR)
                 com_fmt = PIXFMT_YUV422SP_NV16;
         }
         else if (depth == 10) {
-            if (layout == PIXFMT_LAYOUT_INTERLEAVED)
+            if (layout == PIXFMT_YUV_LAYOUT_INTERLEAVED)
                 com_fmt = PIXFMT_YUV422I_Y210;
-            else if (layout == PIXFMT_LAYOUT_PLANAR)
-                com_fmt = PIXFMT_YUV422P_10LSB;
-            else if (layout == PIXFMT_LAYOUT_SEMIPLANAR)
-                com_fmt = PIXFMT_YUV422SP_10LSB;
+            else if (layout == PIXFMT_YUV_LAYOUT_PLANAR)
+                com_fmt = PIXFMT_YUV422P_10L;
+            else if (layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR)
+                com_fmt = PIXFMT_YUV422SP_10L;
         }
     } break;
     case PIXFMT_YUV_SAMPLING_420: {
         if (depth <= 8) {
-            if (layout == PIXFMT_LAYOUT_PLANAR)
+            if (layout == PIXFMT_YUV_LAYOUT_PLANAR)
                 com_fmt = PIXFMT_YUV420P_YU12;
-            else if (layout == PIXFMT_LAYOUT_SEMIPLANAR)
+            else if (layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR)
                 com_fmt = PIXFMT_YUV420SP_NV12;
         }
         else if (depth == 10) {
-            if (layout == PIXFMT_LAYOUT_PLANAR)
-                com_fmt = PIXFMT_YUV420P_10LSB;
-            else if (layout == PIXFMT_LAYOUT_SEMIPLANAR)
-                com_fmt = PIXFMT_YUV420SP_10LSB;
+            if (layout == PIXFMT_YUV_LAYOUT_PLANAR)
+                com_fmt = PIXFMT_YUV420P_10L;
+            else if (layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR)
+                com_fmt = PIXFMT_YUV420SP_10L;
         }
     } break;
     case PIXFMT_YUV_SAMPLING_411: {
-        if (depth <= 8 && layout == PIXFMT_LAYOUT_PLANAR)
+        if (depth <= 8 && layout == PIXFMT_YUV_LAYOUT_PLANAR)
             com_fmt = PIXFMT_YUV411P_YU11;
     } break;
     case PIXFMT_YUV_SAMPLING_410: {
-        if (depth <= 8 && layout == PIXFMT_LAYOUT_PLANAR)
+        if (depth <= 8 && layout == PIXFMT_YUV_LAYOUT_PLANAR)
             com_fmt = PIXFMT_YUV410P_YUV9;
     } break;
     case PIXFMT_YUV_SAMPLING_400: {
@@ -1325,7 +1343,10 @@ pixfmt_e pixfmt_init_common_fmt_yuv(int depth, pixfmt_layout_e layout, pixfmt_yu
     return com_fmt;
 }
 
-pixfmt_e pixfmt_get_common_fmt(pixfmt_e fmt, pixfmt_layout_e target_layout, bool need_alpha)
+/**
+ * @brief: Get the common format for a source format and target YUV layout
+ */
+pixfmt_e pixfmt_get_common_fmt(pixfmt_e fmt, pixfmt_yuv_layout_e target_layout, bool need_alpha)
 {
     const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
     assert(attr != NULL);
@@ -1339,10 +1360,7 @@ pixfmt_e pixfmt_get_common_fmt(pixfmt_e fmt, pixfmt_layout_e target_layout, bool
     else if (pixfmt_is_yuv(fmt)) {
         /* convert to 8/10bit planar yuv in common */
         const pixfmt_yuv_desc_s *desc = attr->desc.yuv;
-        if (desc->is_tile && target_layout == PIXFMT_LAYOUT_SEMIPLANAR)
-            com_fmt = pixfmt_init_common_fmt_yuv(attr->depth, PIXFMT_LAYOUT_SEMIPLANAR, desc->sampling);
-        else if (!desc->is_tile)
-            com_fmt = pixfmt_init_common_fmt_yuv(attr->depth, target_layout, desc->sampling);
+        com_fmt = pixfmt_init_common_fmt_yuv(attr->depth, target_layout, desc->sampling);
     }
 
     return com_fmt;
@@ -1375,65 +1393,12 @@ pixfmt_e *pixfmt_get_supported_output_fmts(int *count)
 #endif
 
 /* ========== DRM FourCC mapping ========== */
-#ifndef fourcc_code
-#define fourcc_code(a, b, c, d) ((uint32_t)(a) | ((uint32_t)(b) << 8) | ((uint32_t)(c) << 16) | ((uint32_t)(d) << 24))
+/* Basic integer types required by the imported drm_fourcc.h */
+typedef uint32_t __u32;
+typedef uint64_t __u64;
+#include "drm_fourcc.h"
 
-#define DRM_FORMAT_RGB888       fourcc_code('R', 'G', '2', '4') /* [23:0] R:G:B little endian */
-#define DRM_FORMAT_BGR888       fourcc_code('B', 'G', '2', '4') /* [23:0] B:G:R little endian */
-#define DRM_FORMAT_ARGB8888     fourcc_code('A', 'R', '2', '4') /* [31:0] A:R:G:B 8:8:8:8 little endian */
-#define DRM_FORMAT_ABGR8888     fourcc_code('A', 'B', '2', '4') /* [31:0] A:B:G:R 8:8:8:8 little endian */
-#define DRM_FORMAT_RGBA8888     fourcc_code('R', 'A', '2', '4') /* [31:0] R:G:B:A 8:8:8:8 little endian */
-#define DRM_FORMAT_BGRA8888     fourcc_code('B', 'A', '2', '4') /* [31:0] B:G:R:A 8:8:8:8 little endian */
-#define DRM_FORMAT_RGB332       fourcc_code('R', 'G', 'B', '8') /* [7:0] R:G:B 3:3:2 */
-#define DRM_FORMAT_BGR233       fourcc_code('B', 'G', 'R', '8') /* [7:0] B:G:R 2:3:3 */
-#define DRM_FORMAT_RGB565       fourcc_code('R', 'G', '1', '6') /* [15:0] R:G:B 5:6:5 little endian */
-#define DRM_FORMAT_BGR565       fourcc_code('B', 'G', '1', '6') /* [15:0] B:G:R 5:6:5 little endian */
-#define DRM_FORMAT_ABGR1555     fourcc_code('A', 'B', '1', '5') /* [15:0] A:B:G:R 1:5:5:5 little endian */
-#define DRM_FORMAT_RGBA5551     fourcc_code('R', 'A', '1', '5') /* [15:0] R:G:B:A 5:5:5:1 little endian */
-#define DRM_FORMAT_ABGR4444     fourcc_code('A', 'B', '1', '2') /* [15:0] A:B:G:R 4:4:4:4 little endian */
-#define DRM_FORMAT_RGBA4444     fourcc_code('R', 'A', '1', '2') /* [15:0] R:G:B:A 4:4:4:4 little endian */
-#define DRM_FORMAT_ABGR2101010  fourcc_code('A', 'B', '3', '0') /* [31:0] A:B:G:R 2:10:10:10 little endian */
-#define DRM_FORMAT_RGBA1010102  fourcc_code('R', 'A', '3', '0') /* [31:0] R:G:B:A 10:10:10:2 little endian */
-
-#define DRM_FORMAT_VUY888       fourcc_code('V', 'U', '2', '4') /* [23:0] Cr:Cb:Y 8:8:8 little endian */
-#define DRM_FORMAT_VUY101010    fourcc_code('V', 'U', '3', '0') /* Y followed by U then V, 10:10:10 */
-#define DRM_FORMAT_XVYU2101010  fourcc_code('X', 'V', '3', '0') /* [31:0] X:Cr:Y:Cb 2:10:10:10 little endian */
-#define DRM_FORMAT_YUV410       fourcc_code('Y', 'U', 'V', '9') /* 4x4 subsampled Cb (1) and Cr (2) planes */
-#define DRM_FORMAT_YVU410       fourcc_code('Y', 'V', 'U', '9') /* 4x4 subsampled Cr (1) and Cb (2) planes */
-#define DRM_FORMAT_YUV411       fourcc_code('Y', 'U', '1', '1') /* 4x1 subsampled Cb (1) and Cr (2) planes */
-#define DRM_FORMAT_YVU411       fourcc_code('Y', 'V', '1', '1') /* 4x1 subsampled Cr (1) and Cb (2) planes */
-#define DRM_FORMAT_YUV420       fourcc_code('Y', 'U', '1', '2') /* 2x2 subsampled Cb (1) and Cr (2) planes */
-#define DRM_FORMAT_YVU420       fourcc_code('Y', 'V', '1', '2') /* 2x2 subsampled Cr (1) and Cb (2) planes */
-#define DRM_FORMAT_YUV422       fourcc_code('Y', 'U', '1', '6') /* 2x1 subsampled Cb (1) and Cr (2) planes */
-#define DRM_FORMAT_YVU422       fourcc_code('Y', 'V', '1', '6') /* 2x1 subsampled Cr (1) and Cb (2) planes */
-#define DRM_FORMAT_YUV444       fourcc_code('Y', 'U', '2', '4') /* non-subsampled Cb (1) and Cr (2) planes */
-#define DRM_FORMAT_YVU444       fourcc_code('Y', 'V', '2', '4') /* non-subsampled Cr (1) and Cb (2) planes */
-#define DRM_FORMAT_NV12         fourcc_code('N', 'V', '1', '2') /* 2x2 subsampled Cr:Cb plane */
-#define DRM_FORMAT_NV21         fourcc_code('N', 'V', '2', '1') /* 2x2 subsampled Cb:Cr plane */
-#define DRM_FORMAT_NV16         fourcc_code('N', 'V', '1', '6') /* 2x1 subsampled Cr:Cb plane */
-#define DRM_FORMAT_NV61         fourcc_code('N', 'V', '6', '1') /* 2x1 subsampled Cb:Cr plane */
-#define DRM_FORMAT_NV24         fourcc_code('N', 'V', '2', '4') /* non-subsampled Cr:Cb plane */
-#define DRM_FORMAT_NV42         fourcc_code('N', 'V', '4', '2') /* non-subsampled Cb:Cr plane */
-#define DRM_FORMAT_YUYV         fourcc_code('Y', 'U', 'Y', 'V') /* [31:0] V0:Y1:U0:Y0 8:8:8:8 little endian */
-#define DRM_FORMAT_YVYU         fourcc_code('Y', 'V', 'Y', 'U') /* [31:0] U0:Y1:V0:Y0 8:8:8:8 little endian */
-#define DRM_FORMAT_UYVY         fourcc_code('U', 'Y', 'V', 'Y') /* [31:0] Y1:V0:Y0:U0 8:8:8:8 little endian */
-#define DRM_FORMAT_VYUY         fourcc_code('V', 'Y', 'U', 'Y') /* [31:0] Y1:U0:Y0:V0 8:8:8:8 little endian */
-#define DRM_FORMAT_Y210         fourcc_code('Y', '2', '1', '0') /* [63:0] V:X 10:6 little endian per 2 Y pixels */
-#define DRM_FORMAT_Y212         fourcc_code('Y', '2', '1', '2') /* [63:0] V:X 12:4 little endian per 2 Y pixels */
-#define DRM_FORMAT_Y216         fourcc_code('Y', '2', '1', '6') /* [63:0] V0:Y1:U0:Y0 16:16:16:16 */
-#define DRM_FORMAT_NV15         fourcc_code('N', 'V', '1', '5') /* 2x2 subsampled Cr:Cb plane */
-#define DRM_FORMAT_NV20         fourcc_code('N', 'V', '2', '0') /* 2x1 subsampled Cr:Cb plane */
-#define DRM_FORMAT_NV30         fourcc_code('N', 'V', '3', '0') /* non-subsampled Cr:Cb plane */
-#define DRM_FORMAT_R1           fourcc_code('R', '1', ' ', ' ') /* [7:0] 1:1:1:1:1:1:1:1 eight pixels/byte */
-#define DRM_FORMAT_R2           fourcc_code('R', '2', ' ', ' ') /* [7:0] R0:R1:R2:R3 2:2:2:2 four pixels/byte */
-#define DRM_FORMAT_R4           fourcc_code('R', '4', ' ', ' ') /* [7:0] R0:R1 4:4 two pixels/byte */
-#define DRM_FORMAT_R8           fourcc_code('R', '8', ' ', ' ') /* [7:0] R */
-#define DRM_FORMAT_R10          fourcc_code('R', '1', '0', ' ') /* [15:0] x:R 6:10 little endian */
-#define DRM_FORMAT_R12          fourcc_code('R', '1', '2', ' ') /* [15:0] x:R 4:12 little endian */
-#define DRM_FORMAT_R16          fourcc_code('R', '1', '6', ' ') /* [15:0] R little endian */
-#endif
-
-pixfmt_e pixfmt_from_drm_fourcc(uint32_t fourcc)
+static pixfmt_e pixfmt_from_drm_fourcc(uint32_t fourcc)
 {
     switch (fourcc) {
     /* RGB formats */
@@ -1453,6 +1418,8 @@ pixfmt_e pixfmt_from_drm_fourcc(uint32_t fourcc)
     case DRM_FORMAT_RGBA4444:    return PIXFMT_RGBA4444;
     case DRM_FORMAT_ABGR2101010: return PIXFMT_ABGR2101010;
     case DRM_FORMAT_RGBA1010102: return PIXFMT_RGBA1010102;
+    case DRM_FORMAT_BGRA1010102: return PIXFMT_BGRA1010102;
+    case DRM_FORMAT_ARGB2101010: return PIXFMT_ARGB2101010;
 
     /* YUV interleaved/planar/semiplanar formats */
     case DRM_FORMAT_VUY888:      return PIXFMT_YUV444I_VU24;
@@ -1498,7 +1465,7 @@ pixfmt_e pixfmt_from_drm_fourcc(uint32_t fourcc)
     }
 }
 
-uint32_t pixfmt_to_drm_fourcc(pixfmt_e fmt)
+static uint32_t pixfmt_to_drm_fourcc(pixfmt_e fmt)
 {
     switch (fmt) {
     /* RGB formats */
@@ -1518,6 +1485,8 @@ uint32_t pixfmt_to_drm_fourcc(pixfmt_e fmt)
     case PIXFMT_RGBA4444:         return DRM_FORMAT_RGBA4444;
     case PIXFMT_ABGR2101010:      return DRM_FORMAT_ABGR2101010;
     case PIXFMT_RGBA1010102:      return DRM_FORMAT_RGBA1010102;
+    case PIXFMT_BGRA1010102:      return DRM_FORMAT_BGRA1010102;
+    case PIXFMT_ARGB2101010:      return DRM_FORMAT_ARGB2101010;
 
     /* YUV interleaved/planar/semiplanar formats */
     case PIXFMT_YUV444I_VU24:     return DRM_FORMAT_VUY888;
@@ -1560,18 +1529,264 @@ uint32_t pixfmt_to_drm_fourcc(pixfmt_e fmt)
     case PIXFMT_YUV400_R16:       return DRM_FORMAT_R16;
 
     /* No DRM format for these */
-    case PIXFMT_RGB10Lsb:
-    case PIXFMT_RGBA10Lsb:
-    case PIXFMT_YUV444I_10LSB:
-    case PIXFMT_YUV444P_10LSB:
-    case PIXFMT_YUV444SP_10LSB:
-    case PIXFMT_YUV422P_10LSB:
-    case PIXFMT_YUV422SP_10LSB:
-    case PIXFMT_YUV420P_10LSB:
-    case PIXFMT_YUV420SP_10LSB:
-    case PIXFMT_YUV444SP_TILE4x4:
-    case PIXFMT_YUV422SP_TILE4x4:
-    case PIXFMT_YUV420SP_TILE4x4:
+    case PIXFMT_RGB_10L:
+    case PIXFMT_RGBA_10L:
+    case PIXFMT_YUV444I_10L:
+    case PIXFMT_YUV444P_10L:
+    case PIXFMT_YUV444SP_10L:
+    case PIXFMT_YUV422P_10L:
+    case PIXFMT_YUV422SP_10L:
+    case PIXFMT_YUV420P_10L:
+    case PIXFMT_YUV420SP_10L:
+    case PIXFMT_YUV422I_YVYU_10M:
+    case PIXFMT_YUV422I_UYVY_10M:
+    case PIXFMT_YUV422I_VYUY_10M:
+    case PIXFMT_YUV420I_LEGACY:
     default:                      return 0;
+    }
+}
+
+/* ========== V4L2 FourCC mapping ========== */
+#ifndef v4l2_fourcc
+#define v4l2_fourcc(a, b, c, d) fourcc_code(a, b, c, d)
+#endif
+#define V4L2_PIX_FMT_RGB332       v4l2_fourcc('R', 'G', 'B', '1')
+#define V4L2_PIX_FMT_RGB444       v4l2_fourcc('R', '4', '4', '4')
+#define V4L2_PIX_FMT_ARGB444      v4l2_fourcc('A', 'R', '1', '2')
+#define V4L2_PIX_FMT_XRGB444      v4l2_fourcc('X', 'R', '1', '2')
+#define V4L2_PIX_FMT_RGBA444      v4l2_fourcc('R', 'A', '1', '2')
+#define V4L2_PIX_FMT_RGBX444      v4l2_fourcc('R', 'X', '1', '2')
+#define V4L2_PIX_FMT_ABGR444      v4l2_fourcc('A', 'B', '1', '2')
+#define V4L2_PIX_FMT_XBGR444      v4l2_fourcc('X', 'B', '1', '2')
+#define V4L2_PIX_FMT_BGRA444      v4l2_fourcc('G', 'A', '1', '2')
+#define V4L2_PIX_FMT_BGRX444      v4l2_fourcc('B', 'X', '1', '2')
+#define V4L2_PIX_FMT_RGB555       v4l2_fourcc('R', 'G', 'B', 'O')
+#define V4L2_PIX_FMT_ARGB555      v4l2_fourcc('A', 'R', '1', '5')
+#define V4L2_PIX_FMT_XRGB555      v4l2_fourcc('X', 'R', '1', '5')
+#define V4L2_PIX_FMT_RGBA555      v4l2_fourcc('R', 'A', '1', '5')
+#define V4L2_PIX_FMT_RGBX555      v4l2_fourcc('R', 'X', '1', '5')
+#define V4L2_PIX_FMT_ABGR555      v4l2_fourcc('A', 'B', '1', '5')
+#define V4L2_PIX_FMT_XBGR555      v4l2_fourcc('X', 'B', '1', '5')
+#define V4L2_PIX_FMT_BGRA555      v4l2_fourcc('B', 'A', '1', '5')
+#define V4L2_PIX_FMT_BGRX555      v4l2_fourcc('B', 'X', '1', '5')
+#define V4L2_PIX_FMT_RGB565       v4l2_fourcc('R', 'G', 'B', 'P')
+#define V4L2_PIX_FMT_RGB555X      v4l2_fourcc('R', 'G', 'B', 'Q')
+#define V4L2_PIX_FMT_RGB565X      v4l2_fourcc('R', 'G', 'B', 'R')
+#define V4L2_PIX_FMT_BGR666       v4l2_fourcc('B', 'G', 'R', 'H')
+#define V4L2_PIX_FMT_BGR24        v4l2_fourcc('B', 'G', 'R', '3')
+#define V4L2_PIX_FMT_RGB24        v4l2_fourcc('R', 'G', 'B', '3')
+#define V4L2_PIX_FMT_BGR32        v4l2_fourcc('B', 'G', 'R', '4')
+#define V4L2_PIX_FMT_ABGR32       v4l2_fourcc('A', 'R', '2', '4')
+#define V4L2_PIX_FMT_XBGR32       v4l2_fourcc('X', 'R', '2', '4')
+#define V4L2_PIX_FMT_BGRA32       v4l2_fourcc('R', 'A', '2', '4')
+#define V4L2_PIX_FMT_BGRX32       v4l2_fourcc('R', 'X', '2', '4')
+#define V4L2_PIX_FMT_RGB32        v4l2_fourcc('R', 'G', 'B', '4')
+#define V4L2_PIX_FMT_RGBA32       v4l2_fourcc('A', 'B', '2', '4')
+#define V4L2_PIX_FMT_RGBX32       v4l2_fourcc('X', 'B', '2', '4')
+#define V4L2_PIX_FMT_ARGB32       v4l2_fourcc('B', 'A', '2', '4')
+#define V4L2_PIX_FMT_XRGB32       v4l2_fourcc('B', 'X', '2', '4')
+#define V4L2_PIX_FMT_RGBX1010102  v4l2_fourcc('R', 'X', '3', '0')
+#define V4L2_PIX_FMT_RGBA1010102  v4l2_fourcc('R', 'A', '3', '0')
+#define V4L2_PIX_FMT_ARGB2101010  v4l2_fourcc('A', 'R', '3', '0')
+#define V4L2_PIX_FMT_GREY         v4l2_fourcc('G', 'R', 'E', 'Y')
+#define V4L2_PIX_FMT_Y4           v4l2_fourcc('Y', '0', '4', ' ')
+#define V4L2_PIX_FMT_Y6           v4l2_fourcc('Y', '0', '6', ' ')
+#define V4L2_PIX_FMT_Y10          v4l2_fourcc('Y', '1', '0', ' ')
+#define V4L2_PIX_FMT_Y12          v4l2_fourcc('Y', '1', '2', ' ')
+#define V4L2_PIX_FMT_Y14          v4l2_fourcc('Y', '1', '4', ' ')
+#define V4L2_PIX_FMT_Y16          v4l2_fourcc('Y', '1', '6', ' ')
+#define V4L2_PIX_FMT_Y10BPACK     v4l2_fourcc('Y', '1', '0', 'B')
+#define V4L2_PIX_FMT_Y10P         v4l2_fourcc('Y', '1', '0', 'P')
+#define V4L2_PIX_FMT_IPU3_Y10     v4l2_fourcc('i', 'p', '3', 'y')
+#define V4L2_PIX_FMT_PAL8         v4l2_fourcc('P', 'A', 'L', '8')
+#define V4L2_PIX_FMT_UV8          v4l2_fourcc('U', 'V', '8', ' ')
+#define V4L2_PIX_FMT_YUYV         v4l2_fourcc('Y', 'U', 'Y', 'V')
+#define V4L2_PIX_FMT_YYUV         v4l2_fourcc('Y', 'Y', 'U', 'V')
+#define V4L2_PIX_FMT_YVYU         v4l2_fourcc('Y', 'V', 'Y', 'U')
+#define V4L2_PIX_FMT_UYVY         v4l2_fourcc('U', 'Y', 'V', 'Y')
+#define V4L2_PIX_FMT_VYUY         v4l2_fourcc('V', 'Y', 'U', 'Y')
+#define V4L2_PIX_FMT_Y41P         v4l2_fourcc('Y', '4', '1', 'P')
+#define V4L2_PIX_FMT_YUV444       v4l2_fourcc('Y', '4', '4', '4')
+#define V4L2_PIX_FMT_YUV555       v4l2_fourcc('Y', 'U', 'V', 'O')
+#define V4L2_PIX_FMT_YUV565       v4l2_fourcc('Y', 'U', 'V', 'P')
+#define V4L2_PIX_FMT_YUV24        v4l2_fourcc('Y', 'U', 'V', '3')
+#define V4L2_PIX_FMT_YUV32        v4l2_fourcc('Y', 'U', 'V', '4')
+#define V4L2_PIX_FMT_AYUV32       v4l2_fourcc('A', 'Y', 'U', 'V')
+#define V4L2_PIX_FMT_XYUV32       v4l2_fourcc('X', 'Y', 'U', 'V')
+#define V4L2_PIX_FMT_VUYA32       v4l2_fourcc('V', 'U', 'Y', 'A')
+#define V4L2_PIX_FMT_VUYX32       v4l2_fourcc('V', 'U', 'Y', 'X')
+#define V4L2_PIX_FMT_YUVA32       v4l2_fourcc('Y', 'U', 'V', 'A')
+#define V4L2_PIX_FMT_YUVX32       v4l2_fourcc('Y', 'U', 'V', 'X')
+#define V4L2_PIX_FMT_M420         v4l2_fourcc('M', '4', '2', '0')
+#define V4L2_PIX_FMT_Y210         v4l2_fourcc('Y', '2', '1', '0')
+#define V4L2_PIX_FMT_Y212         v4l2_fourcc('Y', '2', '1', '2')
+#define V4L2_PIX_FMT_Y216         v4l2_fourcc('Y', '2', '1', '6')
+#define V4L2_PIX_FMT_NV12         v4l2_fourcc('N', 'V', '1', '2')
+#define V4L2_PIX_FMT_NV21         v4l2_fourcc('N', 'V', '2', '1')
+#define V4L2_PIX_FMT_NV16         v4l2_fourcc('N', 'V', '1', '6')
+#define V4L2_PIX_FMT_NV61         v4l2_fourcc('N', 'V', '6', '1')
+#define V4L2_PIX_FMT_NV24         v4l2_fourcc('N', 'V', '2', '4')
+#define V4L2_PIX_FMT_NV42         v4l2_fourcc('N', 'V', '4', '2')
+#define V4L2_PIX_FMT_P010         v4l2_fourcc('P', '0', '1', '0')
+#define V4L2_PIX_FMT_NV12M        v4l2_fourcc('N', 'M', '1', '2')
+#define V4L2_PIX_FMT_NV21M        v4l2_fourcc('N', 'M', '2', '1')
+#define V4L2_PIX_FMT_NV16M        v4l2_fourcc('N', 'M', '1', '6')
+#define V4L2_PIX_FMT_NV61M        v4l2_fourcc('N', 'M', '6', '1')
+#define V4L2_PIX_FMT_YUV410       v4l2_fourcc('Y', 'U', 'V', '9')
+#define V4L2_PIX_FMT_YVU410       v4l2_fourcc('Y', 'V', 'U', '9')
+#define V4L2_PIX_FMT_YUV411P      v4l2_fourcc('4', '1', '1', 'P')
+#define V4L2_PIX_FMT_YUV420       v4l2_fourcc('Y', 'U', '1', '2')
+#define V4L2_PIX_FMT_YVU420       v4l2_fourcc('Y', 'V', '1', '2')
+#define V4L2_PIX_FMT_YUV422P      v4l2_fourcc('4', '2', '2', 'P')
+#define V4L2_PIX_FMT_YUV420M      v4l2_fourcc('Y', 'M', '1', '2')
+#define V4L2_PIX_FMT_YVU420M      v4l2_fourcc('Y', 'M', '2', '1')
+#define V4L2_PIX_FMT_YUV422M      v4l2_fourcc('Y', 'M', '1', '6')
+#define V4L2_PIX_FMT_YVU422M      v4l2_fourcc('Y', 'M', '6', '1')
+#define V4L2_PIX_FMT_YUV444M      v4l2_fourcc('Y', 'M', '2', '4')
+#define V4L2_PIX_FMT_YVU444M      v4l2_fourcc('Y', 'M', '4', '2')
+#define V4L2_PIX_FMT_NV12_4L4     v4l2_fourcc('V', 'T', '1', '2')
+#define V4L2_PIX_FMT_NV12_16L16   v4l2_fourcc('H', 'M', '1', '2')
+#define V4L2_PIX_FMT_NV12_32L32   v4l2_fourcc('S', 'T', '1', '2')
+#define V4L2_PIX_FMT_P010_4L4     v4l2_fourcc('T', '0', '1', '0')
+#define V4L2_PIX_FMT_NV12_8L128   v4l2_fourcc('A', 'T', '1', '2')
+#define V4L2_PIX_FMT_NV12MT       v4l2_fourcc('T', 'M', '1', '2')
+#define V4L2_PIX_FMT_NV12MT_16X16 v4l2_fourcc('V', 'M', '1', '2')
+#define V4L2_PIX_FMT_NV12M_8L128  v4l2_fourcc('N', 'A', '1', '2')
+
+/**
+ * @brief: Map a V4L2 FourCC code to a pixel format
+ */
+static pixfmt_e pixfmt_from_v4l2_fourcc(uint32_t fourcc)
+{
+    switch (fourcc) {
+    /* RGB formats */
+    case V4L2_PIX_FMT_RGB332:      return PIXFMT_RGB332;
+    case V4L2_PIX_FMT_RGB24:       return PIXFMT_RGB888;
+    case V4L2_PIX_FMT_BGR24:       return PIXFMT_BGR888;
+    case V4L2_PIX_FMT_RGB565:      return PIXFMT_RGB565;
+    case V4L2_PIX_FMT_RGBA32:      return PIXFMT_RGBA8888;
+    case V4L2_PIX_FMT_ABGR32:      return PIXFMT_BGRA8888;
+    case V4L2_PIX_FMT_BGRA32:      return PIXFMT_ABGR8888;
+    case V4L2_PIX_FMT_ARGB32:      return PIXFMT_ARGB8888;
+    case V4L2_PIX_FMT_RGBA444:     return PIXFMT_RGBA4444;
+    case V4L2_PIX_FMT_ABGR444:     return PIXFMT_ABGR4444;
+    case V4L2_PIX_FMT_RGBA555:     return PIXFMT_RGBA5551;
+    case V4L2_PIX_FMT_ABGR555:     return PIXFMT_ABGR1555;
+    case V4L2_PIX_FMT_RGBA1010102: return PIXFMT_RGBA1010102;
+    case V4L2_PIX_FMT_ARGB2101010: return PIXFMT_ARGB2101010;
+
+    /* Grey formats */
+    case V4L2_PIX_FMT_GREY:        return PIXFMT_YUV400_R8;
+    case V4L2_PIX_FMT_Y4:          return PIXFMT_YUV400_R4;
+    case V4L2_PIX_FMT_Y10:         return PIXFMT_YUV400_R10;
+    case V4L2_PIX_FMT_Y12:         return PIXFMT_YUV400_R12;
+    case V4L2_PIX_FMT_Y16:         return PIXFMT_YUV400_R16;
+
+    /* YUV formats */
+    case V4L2_PIX_FMT_YUYV:        return PIXFMT_YUV422I_YUYV;
+    case V4L2_PIX_FMT_YVYU:        return PIXFMT_YUV422I_YVYU;
+    case V4L2_PIX_FMT_UYVY:        return PIXFMT_YUV422I_UYVY;
+    case V4L2_PIX_FMT_VYUY:        return PIXFMT_YUV422I_VYUY;
+    case V4L2_PIX_FMT_Y210:        return PIXFMT_YUV422I_Y210;
+    case V4L2_PIX_FMT_Y212:        return PIXFMT_YUV422I_Y212;
+    case V4L2_PIX_FMT_Y216:        return PIXFMT_YUV422I_Y216;
+    case V4L2_PIX_FMT_YUV24:       return PIXFMT_YUV444I_VU24;
+    case V4L2_PIX_FMT_YUV444M:     return PIXFMT_YUV444P_YU24;
+    case V4L2_PIX_FMT_YVU444M:     return PIXFMT_YUV444P_YV24;
+    case V4L2_PIX_FMT_YUV422P:     return PIXFMT_YUV422P_YU16;
+    case V4L2_PIX_FMT_NV24:        return PIXFMT_YUV444SP_NV24;
+    case V4L2_PIX_FMT_NV42:        return PIXFMT_YUV444SP_NV42;
+    case V4L2_PIX_FMT_NV16:        return PIXFMT_YUV422SP_NV16;
+    case V4L2_PIX_FMT_NV61:        return PIXFMT_YUV422SP_NV61;
+    case V4L2_PIX_FMT_YUV420:      return PIXFMT_YUV420P_YU12;
+    case V4L2_PIX_FMT_YVU420:      return PIXFMT_YUV420P_YV12;
+    case V4L2_PIX_FMT_NV12:        return PIXFMT_YUV420SP_NV12;
+    case V4L2_PIX_FMT_NV21:        return PIXFMT_YUV420SP_NV21;
+    case V4L2_PIX_FMT_YUV411P:     return PIXFMT_YUV411P_YU11;
+    case V4L2_PIX_FMT_YUV410:      return PIXFMT_YUV410P_YUV9;
+    case V4L2_PIX_FMT_YVU410:      return PIXFMT_YUV410P_YVU9;
+
+    default:                       return PIXFMT_INVALID;
+    }
+}
+
+/**
+ * @brief: Map a pixel format to a V4L2 FourCC code
+ */
+static uint32_t pixfmt_to_v4l2_fourcc(pixfmt_e fmt)
+{
+    switch (fmt) {
+    /* RGB formats */
+    case PIXFMT_RGB332:           return V4L2_PIX_FMT_RGB332;
+    case PIXFMT_RGB888:           return V4L2_PIX_FMT_RGB24;
+    case PIXFMT_BGR888:           return V4L2_PIX_FMT_BGR24;
+    case PIXFMT_RGB565:           return V4L2_PIX_FMT_RGB565;
+    case PIXFMT_RGBA8888:         return V4L2_PIX_FMT_RGBA32;
+    case PIXFMT_BGRA8888:         return V4L2_PIX_FMT_ABGR32;
+    case PIXFMT_ABGR8888:         return V4L2_PIX_FMT_BGRA32;
+    case PIXFMT_ARGB8888:         return V4L2_PIX_FMT_ARGB32;
+    case PIXFMT_RGBA4444:         return V4L2_PIX_FMT_RGBA444;
+    case PIXFMT_ABGR4444:         return V4L2_PIX_FMT_ABGR444;
+    case PIXFMT_RGBA5551:         return V4L2_PIX_FMT_RGBA555;
+    case PIXFMT_ABGR1555:         return V4L2_PIX_FMT_ABGR555;
+    case PIXFMT_RGBA1010102:      return V4L2_PIX_FMT_RGBA1010102;
+    case PIXFMT_ARGB2101010:      return V4L2_PIX_FMT_ARGB2101010;
+
+    /* Grey formats */
+    case PIXFMT_YUV400_R8:        return V4L2_PIX_FMT_GREY;
+    case PIXFMT_YUV400_R4:        return V4L2_PIX_FMT_Y4;
+    case PIXFMT_YUV400_R10:       return V4L2_PIX_FMT_Y10;
+    case PIXFMT_YUV400_R12:       return V4L2_PIX_FMT_Y12;
+    case PIXFMT_YUV400_R16:       return V4L2_PIX_FMT_Y16;
+
+    /* YUV formats */
+    case PIXFMT_YUV422I_YUYV:     return V4L2_PIX_FMT_YUYV;
+    case PIXFMT_YUV422I_YVYU:     return V4L2_PIX_FMT_YVYU;
+    case PIXFMT_YUV422I_UYVY:     return V4L2_PIX_FMT_UYVY;
+    case PIXFMT_YUV422I_VYUY:     return V4L2_PIX_FMT_VYUY;
+    case PIXFMT_YUV422I_Y210:     return V4L2_PIX_FMT_Y210;
+    case PIXFMT_YUV422I_Y212:     return V4L2_PIX_FMT_Y212;
+    case PIXFMT_YUV422I_Y216:     return V4L2_PIX_FMT_Y216;
+    case PIXFMT_YUV444I_VU24:     return V4L2_PIX_FMT_YUV24;
+    case PIXFMT_YUV444P_YU24:     return V4L2_PIX_FMT_YUV444M;
+    case PIXFMT_YUV444P_YV24:     return V4L2_PIX_FMT_YVU444M;
+    case PIXFMT_YUV422P_YU16:     return V4L2_PIX_FMT_YUV422P;
+    case PIXFMT_YUV444SP_NV24:    return V4L2_PIX_FMT_NV24;
+    case PIXFMT_YUV444SP_NV42:    return V4L2_PIX_FMT_NV42;
+    case PIXFMT_YUV422SP_NV16:    return V4L2_PIX_FMT_NV16;
+    case PIXFMT_YUV422SP_NV61:    return V4L2_PIX_FMT_NV61;
+    case PIXFMT_YUV420P_YU12:     return V4L2_PIX_FMT_YUV420;
+    case PIXFMT_YUV420P_YV12:     return V4L2_PIX_FMT_YVU420;
+    case PIXFMT_YUV420SP_NV12:    return V4L2_PIX_FMT_NV12;
+    case PIXFMT_YUV420SP_NV21:    return V4L2_PIX_FMT_NV21;
+    case PIXFMT_YUV411P_YU11:     return V4L2_PIX_FMT_YUV411P;
+    case PIXFMT_YUV410P_YUV9:     return V4L2_PIX_FMT_YUV410;
+    case PIXFMT_YUV410P_YVU9:     return V4L2_PIX_FMT_YVU410;
+
+    default:                      return 0;
+    }
+}
+
+/**
+ * @brief: Map a FourCC code of the given kind to a pixel format
+ */
+pixfmt_e pixfmt_from_fourcc(uint32_t fourcc, pixfmt_fourcc_kind_e kind)
+{
+    switch (kind) {
+    case PIXFMT_FOURCC_DRM:  return pixfmt_from_drm_fourcc(fourcc);
+    case PIXFMT_FOURCC_V4L2: return pixfmt_from_v4l2_fourcc(fourcc);
+    default:                 return PIXFMT_INVALID;
+    }
+}
+
+/**
+ * @brief: Map a pixel format to a FourCC code of the given kind
+ */
+uint32_t pixfmt_to_fourcc(pixfmt_e fmt, pixfmt_fourcc_kind_e kind)
+{
+    switch (kind) {
+    case PIXFMT_FOURCC_DRM:  return pixfmt_to_drm_fourcc(fmt);
+    case PIXFMT_FOURCC_V4L2: return pixfmt_to_v4l2_fourcc(fmt);
+    default:                 return 0;
     }
 }

@@ -10,32 +10,45 @@
 
 #include <string.h>
 
+/**
+ * @brief: Get the color space name string
+ */
 const char *pixfmt_colorspcae_name(pixfmt_colorspcae_e clrspc)
 {
     switch (clrspc) {
-    case PIXFMT_CLRSPC_RGB_LIMITED: return "RGB_Limited";
-    case PIXFMT_CLRSPC_RGB_FULL:    return "RGB_FULL";
-    case PIXFMT_CLRSPC_YUV_601L:    return "YUV_601L";
-    case PIXFMT_CLRSPC_YUV_601F:    return "YUV_601F";
-    case PIXFMT_CLRSPC_YUV_709L:    return "YUV_709L";
-    case PIXFMT_CLRSPC_YUV_709F:    return "YUV_709F";
-    case PIXFMT_CLRSPC_YUV_2020L:   return "YUV_2020L";
-    case PIXFMT_CLRSPC_YUV_2020F:   return "YUV_2020F";
-    default:                        return "UnknownColorSpace";
+    case PIXFMT_CLRSPC_BT709:  return "BT709";
+    case PIXFMT_CLRSPC_BT601:  return "BT601";
+    case PIXFMT_CLRSPC_BT2020: return "BT2020";
+    default:                   return "UnknownColorSpace";
     }
 }
 
+/**
+ * @brief: Get the color range name string
+ */
+const char *pixfmt_colorrange_name(pixfmt_colorrange_e clrrng)
+{
+    switch (clrrng) {
+    case PIXFMT_CLRRNG_LIMIT: return "Limited";
+    case PIXFMT_CLRRNG_FULL:  return "Full";
+    default:                  return "UnknownColorRange";
+    }
+}
+
+/**
+ * @brief: Copy pixel data between two frames of the same color space family
+ */
 int pixfmt_csc_exec(const pixfmt_frame_s *src, pixfmt_frame_s *dst)
 {
-    if (!src || !dst || !src->addr || !dst->addr)
+    if (!src || !dst || !src->bos[0].addr || !dst->bos[0].addr)
         return -1;
 
     if (pixfmt_is_rgb(src->fmt) && pixfmt_is_rgb(dst->fmt)) {
-        memcpy(dst->addr, src->addr, src->size);
+        memcpy(dst->bos[0].addr, src->bos[0].addr, src->frame_size);
         return 0;
     }
     if (pixfmt_is_yuv(src->fmt) && pixfmt_is_yuv(dst->fmt)) {
-        memcpy(dst->addr, src->addr, src->size);
+        memcpy(dst->bos[0].addr, src->bos[0].addr, src->frame_size);
         return 0;
     }
 

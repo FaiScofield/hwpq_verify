@@ -3,12 +3,12 @@ static void test_pixfmt_cvt_is_supported(void)
 {
     printf("\n=== Test: Conversion Support Check ===\n");
 
-    TEST_ASSERT(pixfmt_cvt_is_supported(PIXFMT_RGB888, PIXFMT_RGB888) == true,
+    TEST_ASSERT(pixfmt_cvt_is_supported(PIXFMT_RGB888, PIXFMT_RGB888, NULL, NULL) == true,
         "Same format conversion should be supported");
-    TEST_ASSERT(pixfmt_cvt_is_supported(PIXFMT_RGB888, PIXFMT_RGB565) == true, "RGB888 to RGB565 should be supported");
-    TEST_ASSERT(pixfmt_cvt_is_supported(PIXFMT_RGB888, PIXFMT_YUV420P_YU12) == true,
+    TEST_ASSERT(pixfmt_cvt_is_supported(PIXFMT_RGB888, PIXFMT_RGB565, NULL, NULL) == true, "RGB888 to RGB565 should be supported");
+    TEST_ASSERT(pixfmt_cvt_is_supported(PIXFMT_RGB888, PIXFMT_YUV420P_YU12, NULL, NULL) == true,
         "RGB888 to YUV420P should be supported");
-    TEST_ASSERT(pixfmt_cvt_is_supported(PIXFMT_YUV420P_YU12, PIXFMT_RGB888) == true,
+    TEST_ASSERT(pixfmt_cvt_is_supported(PIXFMT_YUV420P_YU12, PIXFMT_RGB888, NULL, NULL) == true,
         "YUV420P to RGB888 should be supported");
 }
 
@@ -20,48 +20,48 @@ static void test_pixfmt_cvt_common_fmt(void)
 
     pixfmt_e rgb_coms[] = {PIXFMT_RGB888, PIXFMT_BGR888, PIXFMT_RGB332, PIXFMT_BGR233, PIXFMT_RGB565, PIXFMT_BGR565};
     for (int i = 0; i < ARRAY_SIZE(rgb_coms); ++i) {
-        com_fmt = pixfmt_get_common_fmt(rgb_coms[i], PIXFMT_LAYOUT_INTERLEAVED);
+        com_fmt = pixfmt_get_common_fmt(rgb_coms[i], PIXFMT_YUV_LAYOUT_INTERLEAVED, false);
         TEST_ASSERT(com_fmt == PIXFMT_RGB888, "%s to RGB common should be RGB888", pixfmt_short_name(rgb_coms[i]));
     }
 
     pixfmt_e rgba_coms[] = {PIXFMT_RGBA8888, PIXFMT_BGRA8888, PIXFMT_ARGB8888, PIXFMT_ABGR8888, PIXFMT_RGBA5551,
         PIXFMT_ABGR1555, PIXFMT_RGBA4444, PIXFMT_ABGR4444};
     for (int i = 0; i < ARRAY_SIZE(rgba_coms); ++i) {
-        com_fmt = pixfmt_get_common_fmt(rgba_coms[i], PIXFMT_LAYOUT_INTERLEAVED);
+        com_fmt = pixfmt_get_common_fmt(rgba_coms[i], PIXFMT_YUV_LAYOUT_INTERLEAVED, false);
         TEST_ASSERT(com_fmt == PIXFMT_RGBA8888, "%s to RGB common should be RGBA8888", pixfmt_short_name(rgba_coms[i]));
     }
 
     pixfmt_e rgba10_coms[] = {PIXFMT_RGBA1010102, PIXFMT_ABGR2101010};
     for (int i = 0; i < ARRAY_SIZE(rgba10_coms); ++i) {
-        com_fmt = pixfmt_get_common_fmt(rgba10_coms[i], PIXFMT_LAYOUT_INTERLEAVED);
-        TEST_ASSERT(com_fmt == PIXFMT_RGBA10Lsb, "%s to RGB common should be RGBA10Lsb", pixfmt_short_name(rgba10_coms[i]));
+        com_fmt = pixfmt_get_common_fmt(rgba10_coms[i], PIXFMT_YUV_LAYOUT_INTERLEAVED, false);
+        TEST_ASSERT(com_fmt == PIXFMT_RGBA_10L, "%s to RGB common should be RGBA10Lsb", pixfmt_short_name(rgba10_coms[i]));
     }
 
     pixfmt_e yuv444_8bit_coms[] = {
         PIXFMT_YUV444I_VU24, PIXFMT_YUV444P_YU24, PIXFMT_YUV444P_YV24, PIXFMT_YUV444SP_NV24, PIXFMT_YUV444SP_NV42};
     for (int i = 0; i < ARRAY_SIZE(yuv444_8bit_coms); ++i) {
-        com_fmt = pixfmt_get_common_fmt(yuv444_8bit_coms[i], PIXFMT_LAYOUT_INTERLEAVED);
+        com_fmt = pixfmt_get_common_fmt(yuv444_8bit_coms[i], PIXFMT_YUV_LAYOUT_INTERLEAVED, false);
         TEST_ASSERT(com_fmt == PIXFMT_YUV444I_VU24, "%s to 8bit YUV444I common should be PIXFMT_YUV444I_VU24",
             pixfmt_short_name(yuv444_8bit_coms[i]));
-        com_fmt = pixfmt_get_common_fmt(yuv444_8bit_coms[i], PIXFMT_LAYOUT_PLANAR);
+        com_fmt = pixfmt_get_common_fmt(yuv444_8bit_coms[i], PIXFMT_YUV_LAYOUT_PLANAR, false);
         TEST_ASSERT(com_fmt == PIXFMT_YUV444P_YU24, "%s to 8bit YUV444P common should be PIXFMT_YUV444P_YU24",
             pixfmt_short_name(yuv444_8bit_coms[i]));
-        com_fmt = pixfmt_get_common_fmt(yuv444_8bit_coms[i], PIXFMT_LAYOUT_SEMIPLANAR);
+        com_fmt = pixfmt_get_common_fmt(yuv444_8bit_coms[i], PIXFMT_YUV_LAYOUT_SEMIPLANAR, false);
         TEST_ASSERT(com_fmt == PIXFMT_YUV444SP_NV24, "%s to 8bit YUV444SP common should be PIXFMT_YUV444SP_NV24",
             pixfmt_short_name(yuv444_8bit_coms[i]));
     }
 
-    pixfmt_e yuv444_10bit_coms[] = {PIXFMT_YUV444I_VU30, PIXFMT_YUV444I_XV30, PIXFMT_YUV444I_10LSB,
-        PIXFMT_YUV444P_10LSB, PIXFMT_YUV444SP_NV30, PIXFMT_YUV444SP_10LSB};
+    pixfmt_e yuv444_10bit_coms[] = {PIXFMT_YUV444I_VU30, PIXFMT_YUV444I_XV30, PIXFMT_YUV444I_10L,
+        PIXFMT_YUV444P_10L, PIXFMT_YUV444SP_NV30, PIXFMT_YUV444SP_10L};
     for (int i = 0; i < ARRAY_SIZE(yuv444_10bit_coms); ++i) {
-        com_fmt = pixfmt_get_common_fmt(yuv444_10bit_coms[i], PIXFMT_LAYOUT_INTERLEAVED);
-        TEST_ASSERT(com_fmt == PIXFMT_YUV444I_10LSB, "%s to 10bit YUV444I common should be PIXFMT_YUV444I_10LSB",
+        com_fmt = pixfmt_get_common_fmt(yuv444_10bit_coms[i], PIXFMT_YUV_LAYOUT_INTERLEAVED, false);
+        TEST_ASSERT(com_fmt == PIXFMT_YUV444I_10L, "%s to 10bit YUV444I common should be PIXFMT_YUV444I_10L",
             pixfmt_short_name(yuv444_10bit_coms[i]));
-        com_fmt = pixfmt_get_common_fmt(yuv444_10bit_coms[i], PIXFMT_LAYOUT_PLANAR);
-        TEST_ASSERT(com_fmt == PIXFMT_YUV444P_10LSB, "%s to 10bit YUV444P common should be PIXFMT_YUV444P_10LSB",
+        com_fmt = pixfmt_get_common_fmt(yuv444_10bit_coms[i], PIXFMT_YUV_LAYOUT_PLANAR, false);
+        TEST_ASSERT(com_fmt == PIXFMT_YUV444P_10L, "%s to 10bit YUV444P common should be PIXFMT_YUV444P_10L",
             pixfmt_short_name(yuv444_10bit_coms[i]));
-        com_fmt = pixfmt_get_common_fmt(yuv444_10bit_coms[i], PIXFMT_LAYOUT_SEMIPLANAR);
-        TEST_ASSERT(com_fmt == PIXFMT_YUV444SP_10LSB, "%s to 10bit YUV444SP common should be PIXFMT_YUV444SP_10LSB",
+        com_fmt = pixfmt_get_common_fmt(yuv444_10bit_coms[i], PIXFMT_YUV_LAYOUT_SEMIPLANAR, false);
+        TEST_ASSERT(com_fmt == PIXFMT_YUV444SP_10L, "%s to 10bit YUV444SP common should be PIXFMT_YUV444SP_10L",
             pixfmt_short_name(yuv444_10bit_coms[i]));
     }
 
@@ -70,29 +70,25 @@ static void test_pixfmt_cvt_common_fmt(void)
     for (int i = 0; i < ARRAY_SIZE(yuv422_8bit_coms); ++i) {
         // TODO, shoule be PIXFMT_YUV422P_YU16/PIXFMT_YUV422SP_NV16
     }
-    com_fmt = pixfmt_get_common_fmt(PIXFMT_YUV422SP_NV20, PIXFMT_LAYOUT_SEMIPLANAR);
-    TEST_ASSERT(com_fmt == PIXFMT_YUV422SP_10LSB, "%s to 10bit YUV422SP common should be PIXFMT_YUV422SP_10LSB",
+    com_fmt = pixfmt_get_common_fmt(PIXFMT_YUV422SP_NV20, PIXFMT_YUV_LAYOUT_SEMIPLANAR, false);
+    TEST_ASSERT(com_fmt == PIXFMT_YUV422SP_10L, "%s to 10bit YUV422SP common should be PIXFMT_YUV422SP_10L",
         pixfmt_short_name(PIXFMT_YUV422SP_NV20));
 
     pixfmt_e yuv420_8bit_coms[] = {PIXFMT_YUV420P_YU12, PIXFMT_YUV420P_YV12, PIXFMT_YUV420SP_NV12, PIXFMT_YUV420SP_NV21};
     for (int i = 0; i < ARRAY_SIZE(yuv420_8bit_coms); ++i) {
         // TODO, shoule be PIXFMT_YUV420P_YU12/PIXFMT_YUV420SP_NV12
     }
-    com_fmt = pixfmt_get_common_fmt(PIXFMT_YUV420SP_NV15, PIXFMT_LAYOUT_SEMIPLANAR);
-    TEST_ASSERT(com_fmt == PIXFMT_YUV420SP_10LSB, "%s to 10bit YUV420SP common should be PIXFMT_YUV420SP_10LSB",
+    com_fmt = pixfmt_get_common_fmt(PIXFMT_YUV420SP_NV15, PIXFMT_YUV_LAYOUT_SEMIPLANAR, false);
+    TEST_ASSERT(com_fmt == PIXFMT_YUV420SP_10L, "%s to 10bit YUV420SP common should be PIXFMT_YUV420SP_10L",
         pixfmt_short_name(PIXFMT_YUV420SP_NV15));
 
-    com_fmt = pixfmt_get_common_fmt(PIXFMT_YUV444SP_TILE4x4, PIXFMT_LAYOUT_SEMIPLANAR);
-    TEST_ASSERT(com_fmt == PIXFMT_YUV444SP_NV24, "%s to 10bit YUV444SP common should be PIXFMT_YUV444SP_NV24",
-        pixfmt_short_name(PIXFMT_YUV444SP_TILE4x4));
+    com_fmt = pixfmt_get_common_fmt(PIXFMT_YUV422I_YVYU_10M, PIXFMT_YUV_LAYOUT_INTERLEAVED, false);
+    TEST_ASSERT(com_fmt == PIXFMT_YUV422I_Y210, "%s to 10bit YUV422I common should be PIXFMT_YUV422I_Y210",
+        pixfmt_short_name(PIXFMT_YUV422I_YVYU_10M));
 
-    com_fmt = pixfmt_get_common_fmt(PIXFMT_YUV422SP_TILE4x4, PIXFMT_LAYOUT_SEMIPLANAR);
-    TEST_ASSERT(com_fmt == PIXFMT_YUV422SP_NV16, "%s to 10bit YUV444SP common should be PIXFMT_YUV422SP_NV16",
-        pixfmt_short_name(PIXFMT_YUV422SP_TILE4x4));
-
-    com_fmt = pixfmt_get_common_fmt(PIXFMT_YUV420SP_TILE4x4, PIXFMT_LAYOUT_SEMIPLANAR);
-    TEST_ASSERT(com_fmt == PIXFMT_YUV420SP_NV12, "%s to 10bit YUV444SP common should be PIXFMT_YUV420SP_NV12",
-        pixfmt_short_name(PIXFMT_YUV420SP_TILE4x4));
+    com_fmt = pixfmt_get_common_fmt(PIXFMT_YUV420I_LEGACY, PIXFMT_YUV_LAYOUT_PLANAR, false);
+    TEST_ASSERT(com_fmt == PIXFMT_YUV420P_YU12, "%s to planar YUV420 common should be PIXFMT_YUV420P_YU12",
+        pixfmt_short_name(PIXFMT_YUV420I_LEGACY));
 }
 
 static void test_pixfmt_supported_fmts(void)

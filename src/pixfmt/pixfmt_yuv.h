@@ -54,49 +54,57 @@ typedef enum pixfmt_yuv_order {
     PIXFMT_YUV_ORDER_VYUY,
 } pixfmt_yuv_order_e;
 
+/**
+ * YUV layout enumeration
+ */
+typedef enum pixfmt_yuv_layout {
+    PIXFMT_YUV_LAYOUT_UNKNOWN = 0,
+    PIXFMT_YUV_LAYOUT_INTERLEAVED = 1,
+    PIXFMT_YUV_LAYOUT_SEMIPLANAR = 2,
+    PIXFMT_YUV_LAYOUT_PLANAR = 3,
+} pixfmt_yuv_layout_e;
 
 /**
  * YUV format description structure
  */
 typedef struct pixfmt_yuv_desc {
     pixfmt_yuv_sampling_e sampling;
+    pixfmt_yuv_layout_e layout;
+    pixfmt_yuv_order_e order; // always form LSB to MSB
+
     uint8_t uv_sample_ratio_ver;
     uint8_t uv_sample_ratio_hor;
 
-    pixfmt_yuv_order_e order; // always form LSB to MSB
-
-    // tile info
-    bool is_tile;
-    int tile_wid;
-    int tile_hgt;
-    int tile_bytes;
-    int tile_offset_uv;
-
-    bool is_line_variant;
+    bool is_line_variant; // true if the component packing varies per line
 } pixfmt_yuv_desc_s;
 
 /**
  * YUV predefined format descriptors
  */
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv444_yuv;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv444_yvu;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv444_uyv;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv422_yuyv;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv422_yvyu;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv422_uyvy;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv422_vyuy;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv422_yuv;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv422_yvu;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv420_yuv;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv420_yvu;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv410_yuv;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv410_yvu;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv411_yuv;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv411_yvu;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yuv444i;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yuv444p;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yuv444sp;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yvu444p;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yvu444sp;
+extern const pixfmt_yuv_desc_s g_yuv_desc_uyv444i;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yuyv422i;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yvyu422i;
+extern const pixfmt_yuv_desc_s g_yuv_desc_uyvy422i;
+extern const pixfmt_yuv_desc_s g_yuv_desc_vyuy422i;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yuv422p;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yuv422sp;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yvu422p;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yvu422sp;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yuv420p;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yuv420sp;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yuv420i_legacy;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yvu420p;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yvu420sp;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yuv410p;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yvu410p;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yuv411p;
+extern const pixfmt_yuv_desc_s g_yuv_desc_yvu411p;
 extern const pixfmt_yuv_desc_s g_yuv_desc_yuv400;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv444_tile4x4;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv422_tile4x4;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv420_tile4x4;
 
 /* forward declaration */
 struct pixfmt_attr;
@@ -113,10 +121,8 @@ extern const char *pixfmt_yuv_order_name(pixfmt_yuv_order_e order);
 /** YUV format information query functions */
 extern bool pixfmt_yuv_desc_is_valid(const pixfmt_yuv_desc_s *desc);
 extern bool pixfmt_yuv_desc_is_yuv_order(const pixfmt_yuv_desc_s *desc);
-extern bool pixfmt_yuv_desc_is_tile(const pixfmt_yuv_desc_s *desc);
 extern bool pixfmt_yuv_desc_is_line_variant(const pixfmt_yuv_desc_s *desc);
 
-extern int pixfmt_yuv_desc_get_tile_size(const pixfmt_yuv_desc_s *desc, int *tile_w, int *tile_h);
 extern int pixfmt_yuv_desc_get_chroma_subsampling(const pixfmt_yuv_desc_s *desc, int *h_sub, int *v_sub);
 
 /** YUV format calculation helper functions */
@@ -124,7 +130,6 @@ extern int pixfmt_yuv_get_min_align_width(const struct pixfmt_attr *attr, int wi
 extern int pixfmt_yuv_get_min_align_height(const struct pixfmt_attr *attr, int hgt, int *retAlign);
 extern int pixfmt_yuv_get_min_pitches(const struct pixfmt_attr *attr, int wid, int *retPitchesx3);
 extern size_t pixfmt_yuv_get_framesize(const struct pixfmt_attr *attr, int w, int h, int rowpitch, size_t *retPlaneSizesx3);
-extern uint8_t pixfmt_yuv_desc_calc_tile_bytes(const pixfmt_yuv_desc_s *desc);
 
 extern size_t pixfmt_yuv_desc_calc_framesize(const pixfmt_yuv_desc_s *desc, int w, int h, int stride);
 extern size_t pixfmt_yuv_desc_calc_planesize(const pixfmt_yuv_desc_s *desc, int plane_idx, int w, int h, int stride);

@@ -16,17 +16,17 @@
  * RGB channel order from LSB to MSB
  */
 typedef enum pixfmt_rgb_order {
-    PIXFMT_RGB_ORDER_RGB,
-    PIXFMT_RGB_ORDER_BGR,
+    PIXFMT_RGB_ORDER_RGB = 0,
+    PIXFMT_RGB_ORDER_BGR = 1,
 } pixfmt_rgb_order_e;
 
 /**
  * Alpha position enumeration
  */
 typedef enum pixfmt_alpha_pos {
-    PIXFMT_NO_ALPHA,
-    PIXFMT_ALPHA_AT_LSB,
-    PIXFMT_ALPHA_AT_MSB,
+    PIXFMT_NO_ALPHA = 0,
+    PIXFMT_ALPHA_AT_LSB = 1,
+    PIXFMT_ALPHA_AT_MSB = 2,
 } pixfmt_alpha_pos_e;
 
 /**
@@ -36,6 +36,7 @@ typedef struct pixfmt_rgb_desc {
     pixfmt_alpha_pos_e alpha_pos; // at LSB or MSB
     pixfmt_rgb_order_e order;     // always form LSB to MSB
     uint8_t comp_bits[4];         // always in R-G-B-A order
+    bool is_planar;               // true if the rgb is planar
 } pixfmt_rgb_desc_s;
 
 /**
@@ -58,6 +59,8 @@ extern const pixfmt_rgb_desc_s g_rgb_desc_abgr1555;
 extern const pixfmt_rgb_desc_s g_rgb_desc_rgba4444;
 extern const pixfmt_rgb_desc_s g_rgb_desc_abgr4444;
 extern const pixfmt_rgb_desc_s g_rgb_desc_rgba1010102;
+extern const pixfmt_rgb_desc_s g_rgb_desc_bgra1010102;
+extern const pixfmt_rgb_desc_s g_rgb_desc_argb2101010;
 extern const pixfmt_rgb_desc_s g_rgb_desc_abgr2101010;
 
 /* forward declaration */

@@ -29,7 +29,7 @@
 
 - **false 格式**: 每个分量独立字节，通道顺序按命名从低到高存储 (如 RGB888, RGBA8888)
 - **Bitpacked 格式**: 多个分量紧凑打包，通道顺序按命名从高到低存储 (如 RGB565, RGBA5551, PIXFMT_RGBA1010102)
-- **10LSB 格式**: 10bit 低位有效数据，6bit 高位填充，通道顺序按命名从低到高存储 (目前仅 PIXFMT_RGBA10Lsb)
+- **10LSB 格式**: 10bit 低位有效数据，6bit 高位填充，通道顺序按命名从低到高存储 (目前仅 PIXFMT_RGBA_10L)
 
 #### YUV 格式
 
@@ -71,7 +71,7 @@
 | PIXFMT_ABGR8888 | DRM_FORMAT_RGBA8888 | abgr8888 / abgr32 / abgr | 32 | 8 | 4 | NO_PADDING | false | order: ABGR 8:8:8:8 |
 | PIXFMT_RGBA1010102 | DRM_FORMAT_RGBA1010102 | rgba1010102 / rgba1010102 / - | 32 | 10 | 4 | NO_PADDING | true | order: ABGR 2:10:10:10 |
 | PIXFMT_ABGR2101010 | DRM_FORMAT_ABGR2101010 | abgr2101010 / abgr2101010 / - | 32 | 10 | 4 | NO_PADDING | true | order: RGBA 10:10:10:2 |
-| PIXFMT_RGBA10Lsb | -                        | rgba10l / rgba10l / - | 64 | 10 | 4 | PADDING_AT_MSB | false | order: RGBA 10:10:10:10 with 6bit padding@MSB |
+| PIXFMT_RGBA_10L | -                        | rgba10l / rgba10l / - | 64 | 10 | 4 | PADDING_AT_MSB | false | order: RGBA 10:10:10:10 with 6bit padding@MSB |
 
 ### 2.2 YUV Raster 格式
 
@@ -80,14 +80,14 @@
 | PIXFMT_YUV444I_VU24 | DRM_FORMAT_VUY888 | yuv444i8 / vu24 / yuv444i_vu24 | 24 | 8 | 3 | INTERLEAVED | NO_PADDING | false | sampling: 4:4:4, order: yuv |
 | PIXFMT_YUV444I_VU30 | DRM_FORMAT_VUY101010 | yuv444i10bp / vu30 / yuv444i_vu30 | 30 | 10 | 3 | INTERLEAVED | NO_PADDING | true | sampling: 4:4:4, order: yuv |
 | PIXFMT_YUV444I_XV30 | DRM_FORMAT_XVYU2101010 | uyv444i10bpl / xv30 / yuv444i_xv30, uyvx444i10bp | 32 | 10 | 3 | INTERLEAVED | PADDING_AT_MSB | true | sampling: 4:4:4, order: uyv |
-| PIXFMT_YUV444I_10LSB | -                | yuv444i10l / yuv444i10l / yuv444i_10lsb | 48 | 10 | 3 | INTERLEAVED | PADDING_AT_MSB | false | sampling: 4:4:4, order: yuv |
+| PIXFMT_YUV444I_10L | -                | yuv444i10l / yuv444i10l / yuv444i_10lsb | 48 | 10 | 3 | INTERLEAVED | PADDING_AT_MSB | false | sampling: 4:4:4, order: yuv |
 | PIXFMT_YUV444P_YU24 | DRM_FORMAT_YUV444 | yuv444p8 / yu24 / yuv444p_yu24 | 24 | 8 | 3 | PLANAR | NO_PADDING | false | sampling: 4:4:4, order: yuv |
 | PIXFMT_YUV444P_YV24 | DRM_FORMAT_YVU444 | yvu444p8 / yv24 / yuv444p_yv24 | 24 | 8 | 3 | PLANAR | NO_PADDING | false | sampling: 4:4:4, order: yvu |
-| PIXFMT_YUV444P_10LSB | -                | yuv444p10l / yuv444p10l / yuv444p_10lsb | 48 | 10 | 3 | PLANAR | PADDING_AT_MSB | false | sampling: 4:4:4, order: yuv |
+| PIXFMT_YUV444P_10L | -                | yuv444p10l / yuv444p10l / yuv444p_10lsb | 48 | 10 | 3 | PLANAR | PADDING_AT_MSB | false | sampling: 4:4:4, order: yuv |
 | PIXFMT_YUV444SP_NV24 | DRM_FORMAT_NV24 | yuv444sp8 / nv24 / yuv444sp_nv24 | 24 | 8 | 3 | SEMIPLANAR | NO_PADDING | false | sampling: 4:4:4, order: yuv |
 | PIXFMT_YUV444SP_NV42 | DRM_FORMAT_NV42 | yvu444sp8 / nv42 / yuv444sp_nv42 | 24 | 8 | 3 | SEMIPLANAR | NO_PADDING | false | sampling: 4:4:4, order: yvu |
 | PIXFMT_YUV444SP_NV30 | DRM_FORMAT_NV30 | yuv444sp10bp / nv30 / yuv444sp_nv30 | 30 | 10 | 3 | SEMIPLANAR | NO_PADDING | true | sampling: 4:4:4, order: yuv |
-| PIXFMT_YUV444SP_10LSB | -              | yuv444sp10l / yuv444sp10l / yuv444sp_10lsb | 48 | 10 | 3 | SEMIPLANAR | PADDING_AT_MSB | false | sampling: 4:4:4, order: yuv |
+| PIXFMT_YUV444SP_10L | -              | yuv444sp10l / yuv444sp10l / yuv444sp_10lsb | 48 | 10 | 3 | SEMIPLANAR | PADDING_AT_MSB | false | sampling: 4:4:4, order: yuv |
 | PIXFMT_YUV422I_YUYV | DRM_FORMAT_YUYV | yuyv422i8 / yuyv / yuv422i_yuyv | 16 | 8 | 3 | INTERLEAVED | NO_PADDING | false | sampling: 4:2:2, order: yuyv |
 | PIXFMT_YUV422I_YVYU | DRM_FORMAT_YVYU | yvyu422i8 / yvyu / yuv422i_yvyu | 16 | 8 | 3 | INTERLEAVED | NO_PADDING | false | sampling: 4:2:2, order: yvyu |
 | PIXFMT_YUV422I_UYVY | DRM_FORMAT_UYVY | uyvy422i8 / uyvy / yuv422i_uyvy | 16 | 8 | 3 | INTERLEAVED | NO_PADDING | false | sampling: 4:2:2, order: uyvy |
@@ -97,18 +97,18 @@
 | PIXFMT_YUV422I_Y216 | DRM_FORMAT_Y216 | yuyv422i16 / y216 / yuv422i_y216 | 32 | 16 | 3 | INTERLEAVED | NO_PADDING | false | sampling: 4:2:2, order: yuyv |
 | PIXFMT_YUV422P_YU16 | DRM_FORMAT_YUV422 | yuv422p8 / yu16 / yuv422p_yu16 | 16 | 8 | 3 | PLANAR | NO_PADDING | false | sampling: 4:2:2, order: yuv |
 | PIXFMT_YUV422P_YV16 | DRM_FORMAT_YVU422 | yvu422p8 / yv16 / yuv422p_yv16 | 16 | 8 | 3 | PLANAR | NO_PADDING | false | sampling: 4:2:2, order: yvu |
-| PIXFMT_YUV422P_10LSB | -               | yuv422p10l / yuv422p10l / yuv422p_10lsb | 32 | 10 | 3 | PLANAR | PADDING_AT_MSB | false | sampling: 4:2:2, order: yuv |
+| PIXFMT_YUV422P_10L | -               | yuv422p10l / yuv422p10l / yuv422p_10lsb | 32 | 10 | 3 | PLANAR | PADDING_AT_MSB | false | sampling: 4:2:2, order: yuv |
 | PIXFMT_YUV422SP_NV16 | DRM_FORMAT_NV16 | yuv422sp8 / nv16 / yuv422sp_nv16 | 16 | 8 | 3 | SEMIPLANAR | NO_PADDING | false | sampling: 4:2:2, order: yuv |
 | PIXFMT_YUV422SP_NV61 | DRM_FORMAT_NV61 | yvu422sp8 / nv61 / yuv422sp_nv61 | 16 | 8 | 3 | SEMIPLANAR | NO_PADDING | false | sampling: 4:2:2, order: yvu |
 | PIXFMT_YUV422SP_NV20 | DRM_FORMAT_NV20 | yuv422sp10bp / nv20 / yuv422sp_nv20 | 20 | 10 | 3 | SEMIPLANAR | NO_PADDING | true | sampling: 4:2:2, order: yuv |
-| PIXFMT_YUV422SP_10LSB | -              | yuv422sp10l / yuv422sp10l / yuv422sp_10lsb | 32 | 10 | 3 | SEMIPLANAR | PADDING_AT_MSB | false | sampling: 4:2:2, order: yuv |
+| PIXFMT_YUV422SP_10L | -              | yuv422sp10l / yuv422sp10l / yuv422sp_10lsb | 32 | 10 | 3 | SEMIPLANAR | PADDING_AT_MSB | false | sampling: 4:2:2, order: yuv |
 | PIXFMT_YUV420P_YU12 | DRM_FORMAT_YUV420 | yuv420p8 / yu12 / yuv420p_yu12 | 12 | 8 | 3 | PLANAR | NO_PADDING | false | sampling: 4:2:0, order: yuv |
 | PIXFMT_YUV420P_YV12 | DRM_FORMAT_YVU420 | yvu420p8 / yv12 / yuv420p_yv12 | 12 | 8 | 3 | PLANAR | NO_PADDING | false | sampling: 4:2:0, order: yvu |
-| PIXFMT_YUV420P_10LSB | -                | yuv420p10l / yuv420p10l / yuv420p_10lsb | 24 | 10 | 3 | PLANAR | PADDING_AT_MSB | false | sampling: 4:2:0, order: yuv |
+| PIXFMT_YUV420P_10L | -                | yuv420p10l / yuv420p10l / yuv420p_10lsb | 24 | 10 | 3 | PLANAR | PADDING_AT_MSB | false | sampling: 4:2:0, order: yuv |
 | PIXFMT_YUV420SP_NV12 | DRM_FORMAT_NV12 | yuv420sp8 / nv12 / yuv420sp_nv12 | 12 | 8 | 3 | SEMIPLANAR | NO_PADDING | false | sampling: 4:2:0, order: yuv |
 | PIXFMT_YUV420SP_NV21 | DRM_FORMAT_NV21 | yvu420sp8 / nv21 / yuv420sp_nv21 | 12 | 8 | 3 | SEMIPLANAR | NO_PADDING | false | sampling: 4:2:0, order: yvu |
 | PIXFMT_YUV420SP_NV15 | DRM_FORMAT_NV15 | yuv420sp10bp / nv15 / yuv420sp_nv15 | 15 | 10 | 3 | SEMIPLANAR | NO_PADDING | true | sampling: 4:2:0, order: yuv |
-| PIXFMT_YUV420SP_10LSB | -              | yuv420sp10l / yuv420sp10l / yuv420sp_10lsb | 24 | 10 | 3 | SEMIPLANAR | PADDING_AT_MSB | false | sampling: 4:2:0, order: yuv |
+| PIXFMT_YUV420SP_10L | -              | yuv420sp10l / yuv420sp10l / yuv420sp_10lsb | 24 | 10 | 3 | SEMIPLANAR | PADDING_AT_MSB | false | sampling: 4:2:0, order: yuv |
 | PIXFMT_YUV411P_YU11 | DRM_FORMAT_YUV411 | yuv411p8 / yu11 / yuv411p_yu11 | 12 | 8 | 3 | PLANAR | NO_PADDING | false | sampling: 4:1:1, order: yuv |
 | PIXFMT_YUV411P_YV11 | DRM_FORMAT_YVU411 | yvu411p8 / yv11 / yuv411p_yv11 | 12 | 8 | 3 | PLANAR | NO_PADDING | false | sampling: 4:1:1, order: yvu |
 | PIXFMT_YUV410P_YUV9 | DRM_FORMAT_YUV410 | yuv410p8 / yuv9 / yuv410p_yuv9 | 9 | 8 | 3 | PLANAR | NO_PADDING | false | sampling: 4:1:0, order: yuv |

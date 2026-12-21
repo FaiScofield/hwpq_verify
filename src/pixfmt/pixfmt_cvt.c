@@ -145,6 +145,9 @@ static uint32_t pixfmt_cvt_scale_comp(uint32_t val, int src_bits, int dst_bits)
     }
 }
 
+/**
+ * @brief: Convert between two RGB frames (same layout family)
+ */
 static int pixfmt_cvt_impl_r2r(const pixfmt_frame_s *frame0, pixfmt_frame_s *frame1)
 {
     assert(frame0 && frame1);
@@ -153,18 +156,23 @@ static int pixfmt_cvt_impl_r2r(const pixfmt_frame_s *frame0, pixfmt_frame_s *fra
 
     const pixfmt_attr_s *src_attr = pixfmt_get_attr(frame0->fmt);
     const pixfmt_attr_s *dst_attr = pixfmt_get_attr(frame1->fmt);
+    assert(src_attr && dst_attr);
     const pixfmt_rgb_desc_s *src_desc = src_attr->desc.rgb;
     const pixfmt_rgb_desc_s *dst_desc = dst_attr->desc.rgb;
     const bool src_has_alpha = (src_desc->comp_bits[3] > 0);
     const bool dst_has_alpha = (dst_desc->comp_bits[3] > 0);
     const int max_alpha_val = (1 << dst_desc->comp_bits[3]) - 1;
-    assert(src_attr && dst_attr);
+
+    const uint32_t src_pitch = frame0->u.raster.planes[0].row_pitch;
+    const uint32_t dst_pitch = frame1->u.raster.planes[0].row_pitch;
+    const uint8_t *src_addr = (const uint8_t *)frame0->bos[0].addr;
+    uint8_t *dst_addr = (uint8_t *)frame1->bos[0].addr;
 
     /* if same format, just copy */
     if (frame0->fmt == frame1->fmt) {
-        int copy_row_size = MIN(frame0->pitch, frame1->pitch);
-        for (int i = 0; i < frame0->hgt; i++) {
-            memcpy((uint8_t *)frame1->addr + i * frame1->pitch, (uint8_t *)frame0->addr + i * frame0->pitch, copy_row_size);
+        int copy_row_size = MIN(src_pitch, dst_pitch);
+        for (uint32_t i = 0; i < frame0->hgt; i++) {
+            memcpy(dst_addr + i * dst_pitch, src_addr + i * src_pitch, copy_row_size);
         }
         return 0;
     }
@@ -177,11 +185,11 @@ static int pixfmt_cvt_impl_r2r(const pixfmt_frame_s *frame0, pixfmt_frame_s *fra
     pixfmt_cvt_rgb_calc_param(src_attr, src_seq, &src_slen, src_offset, src_shift, src_mask, &src_pbytes);
     pixfmt_cvt_rgb_calc_param(dst_attr, dst_seq, &dst_slen, dst_offset, dst_shift, dst_mask, &dst_pbytes);
 
-    for (int i = 0; i < frame0->hgt; i++) {
-        const uint8_t *psrc = (uint8_t *)frame0->addr + i * frame0->pitch;
-        uint8_t *pdst = (uint8_t *)frame1->addr + i * frame1->pitch;
+    for (uint32_t i = 0; i < frame0->hgt; i++) {
+        const uint8_t *psrc = src_addr + i * src_pitch;
+        uint8_t *pdst = dst_addr + i * dst_pitch;
 
-        for (int j = 0; j < frame0->wid; j++) {
+        for (uint32_t j = 0; j < frame0->wid; j++) {
             uint32_t r = pixfmt_cvt_rgb_read_comp(psrc, src_offset[0], src_shift[0], src_mask[0],
                 src_attr->is_bitpacked, src_pbytes);
             uint32_t g = pixfmt_cvt_rgb_read_comp(psrc, src_offset[1], src_shift[1], src_mask[1],
@@ -230,6 +238,17 @@ static int pixfmt_cvt_range_y2y(const pixfmt_frame_s *frame0, pixfmt_frame_s *fr
     return -1;
 }
 
+/**
+ * @brief: Get the effective YUV layout passed to common format selection
+ */
+static pixfmt_yuv_layout_e pixfmt_cvt_get_target_layout(pixfmt_e fmt)
+{
+    const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
+    if (attr && attr->base_type == PIXFMT_TYPE_YUV)
+        return attr->desc.yuv->layout;
+    return PIXFMT_YUV_LAYOUT_INTERLEAVED;
+}
+
 bool pixfmt_cvt_is_supported(pixfmt_e src_fmt, pixfmt_e dst_fmt, pixfmt_e *retSrcBaseFmt, pixfmt_e *retDstBaseFmt)
 {
     pixfmt_e src_base = src_fmt;
@@ -244,13 +263,15 @@ bool pixfmt_cvt_is_supported(pixfmt_e src_fmt, pixfmt_e dst_fmt, pixfmt_e *retSr
         assert(src_attr && dst_attr);
 
         const bool need_alpha = pixfmt_has_alpha(dst_fmt);
-        src_base = pixfmt_get_common_fmt(src_fmt, src_attr->layout, need_alpha);
-        dst_base = pixfmt_get_common_fmt(dst_fmt, src_attr->layout, need_alpha);
+        const pixfmt_yuv_layout_e src_layout = pixfmt_cvt_get_target_layout(src_fmt);
+        const pixfmt_yuv_layout_e dst_layout = pixfmt_cvt_get_target_layout(dst_fmt);
+        src_base = pixfmt_get_common_fmt(src_fmt, src_layout, need_alpha);
+        dst_base = pixfmt_get_common_fmt(dst_fmt, src_layout, need_alpha);
         if (src_base != PIXFMT_INVALID && dst_base != PIXFMT_INVALID)
             break;
 
-        src_base = pixfmt_get_common_fmt(src_fmt, dst_attr->layout, need_alpha);
-        dst_base = pixfmt_get_common_fmt(dst_fmt, dst_attr->layout, need_alpha);
+        src_base = pixfmt_get_common_fmt(src_fmt, dst_layout, need_alpha);
+        dst_base = pixfmt_get_common_fmt(dst_fmt, dst_layout, need_alpha);
     } while (0);
 
     if (src_base != PIXFMT_INVALID && dst_base != PIXFMT_INVALID) {
@@ -270,14 +291,14 @@ bool pixfmt_cvt_check(const pixfmt_frame_s *frame0, const pixfmt_frame_s *frame1
     if (frame0->wid != frame1->wid || frame0->hgt != frame1->hgt)
         return false;
 
-    /* check if same color space */
-    if (!pixfmt_colorspcae_check_same(frame0->clrspc, frame1->clrspc))
+    /* check if same color space and range */
+    if (!pixfmt_frame_is_same_color(frame0, frame1))
         return false;
 
     /* check if memory valid */
-    if (!frame0->addr || !frame1->addr)
+    if (!frame0->bos[0].addr || !frame1->bos[0].addr)
         return false;
-    if (frame0->fd > 0 && frame1->fd > 0 && frame0->fd == frame1->fd)
+    if (frame0->bos[0].fd > 0 && frame1->bos[0].fd > 0 && frame0->bos[0].fd == frame1->bos[0].fd)
         return false;
 
     return true;
@@ -308,15 +329,17 @@ int pixfmt_cvt_exec(const pixfmt_frame_s *frame0, pixfmt_frame_s *frame1)
 
         /* do conversion directly from frame0 to frame1 */
         if (frame0->fmt == frame1->fmt) {
-            if (frame0->clrspc == frame1->clrspc) {
-                int copy_row_size = MIN(frame0->pitch, frame1->pitch);
-                for (int i = 0; i < frame0->hgt; i++) {
-                    memcpy((uchar *)frame1->addr + i * frame1->pitch, (uchar *)frame0->addr + i * frame0->pitch, copy_row_size);
+            if (pixfmt_frame_is_same_color(frame0, frame1)) {
+                int src_pitch = (int)frame0->u.raster.planes[0].row_pitch;
+                int dst_pitch = (int)frame1->u.raster.planes[0].row_pitch;
+                int copy_row_size = MIN(src_pitch, dst_pitch);
+                for (uint32_t i = 0; i < frame0->hgt; i++) {
+                    memcpy((uchar *)frame1->bos[0].addr + i * dst_pitch,
+                        (uchar *)frame0->bos[0].addr + i * src_pitch, copy_row_size);
                 }
                 break;
             }
-            else {
-                assert(pixfmt_colorspcae_check_same(frame0->clrspc, frame1->clrspc) == true);
+            else if (frame0->clrrng != frame1->clrrng) {
                 if (pixfmt_is_rgb(frame0->fmt)) {
                     ret = pixfmt_cvt_range_r2r(frame0, frame1);
                     break;
@@ -330,6 +353,10 @@ int pixfmt_cvt_exec(const pixfmt_frame_s *frame0, pixfmt_frame_s *frame1)
                     break;
                 }
             }
+            else {
+                ret = -1;
+                break;
+            }
         }
 
         /* do conversion from frame0 to src_base_frame, malloc memory if need */
@@ -338,11 +365,13 @@ int pixfmt_cvt_exec(const pixfmt_frame_s *frame0, pixfmt_frame_s *frame1)
         else {
             // malloc memory for src_base_frame
             src_base_frame.fmt = src_base_fmt;
-            src_base_frame.clrspc = frame0->clrspc;
             src_base_frame.wid = frame0->wid;
             src_base_frame.hgt = frame0->hgt;
+            src_base_frame.layout_type = PIXFMT_LAYOUT_TYPE_RASTER;
             pixfmt_frame_fill(&src_base_frame);
-            src_base_frame.addr = malloc(src_base_frame.size);
+            src_base_frame.clrspc = frame0->clrspc;
+            src_base_frame.clrrng = frame0->clrrng;
+            src_base_frame.bos[0].addr = malloc(src_base_frame.frame_size);
             src_base_frame_reuse = false;
 
             // src to src_base
@@ -361,18 +390,20 @@ int pixfmt_cvt_exec(const pixfmt_frame_s *frame0, pixfmt_frame_s *frame1)
             memcpy(&dst_base_frame, frame1, sizeof(dst_base_frame));
         else {
             dst_base_frame.fmt = dst_base_fmt;
-            dst_base_frame.clrspc = frame1->clrspc;
             dst_base_frame.wid = frame1->wid;
             dst_base_frame.hgt = frame1->hgt;
+            dst_base_frame.layout_type = PIXFMT_LAYOUT_TYPE_RASTER;
             pixfmt_frame_fill(&dst_base_frame);
-            dst_base_frame.addr = malloc(dst_base_frame.size);
+            dst_base_frame.clrspc = frame1->clrspc;
+            dst_base_frame.clrrng = frame1->clrrng;
+            dst_base_frame.bos[0].addr = malloc(dst_base_frame.frame_size);
             dst_base_frame_reuse = false;
         }
 
         /* do conversion from src_base_frame to dst_base_frame via CSC */
         if (src_base_fmt == dst_base_fmt) {
-            size_t copy_sz = MIN(src_base_frame.size, dst_base_frame.size);
-            memcpy(dst_base_frame.addr, src_base_frame.addr, copy_sz);
+            size_t copy_sz = MIN(src_base_frame.frame_size, dst_base_frame.frame_size);
+            memcpy(dst_base_frame.bos[0].addr, src_base_frame.bos[0].addr, copy_sz);
         }
         else {
             ret = pixfmt_csc_exec(&src_base_frame, &dst_base_frame);
@@ -394,10 +425,10 @@ int pixfmt_cvt_exec(const pixfmt_frame_s *frame0, pixfmt_frame_s *frame1)
     } while (0);
 
     /* release the base frames */
-    if (!src_base_frame_reuse && src_base_frame.addr)
-        free(src_base_frame.addr);
-    if (!dst_base_frame_reuse && dst_base_frame.addr)
-        free(dst_base_frame.addr);
+    if (!src_base_frame_reuse && src_base_frame.bos[0].addr)
+        free(src_base_frame.bos[0].addr);
+    if (!dst_base_frame_reuse && dst_base_frame.bos[0].addr)
+        free(dst_base_frame.bos[0].addr);
 
     return ret;
 }

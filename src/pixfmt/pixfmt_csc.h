@@ -12,29 +12,33 @@
 
 typedef enum pixfmt_colorspcae {
     PIXFMT_CLRSPC_UNKNOWN = -1,
-    PIXFMT_CLRSPC_RGB_LIMITED,
-    PIXFMT_CLRSPC_RGB_FULL,
-    PIXFMT_CLRSPC_YUV_601L,
-    PIXFMT_CLRSPC_YUV_601F,
-    PIXFMT_CLRSPC_YUV_709L,
-    PIXFMT_CLRSPC_YUV_709F,
-    PIXFMT_CLRSPC_YUV_2020L,
-    PIXFMT_CLRSPC_YUV_2020F,
+    PIXFMT_CLRSPC_BT709 = 0,
+    PIXFMT_CLRSPC_BT601 = 1,
+    PIXFMT_CLRSPC_BT2020 = 2,
 } pixfmt_colorspcae_e;
 
-extern const char *pixfmt_colorspcae_name(pixfmt_colorspcae_e clrspc);
+typedef enum pixfmt_colorrange {
+    PIXFMT_CLRRNG_LIMIT = 0,
+    PIXFMT_CLRRNG_FULL = 1,
+} pixfmt_colorrange_e;
 
-static inline bool pixfmt_colorspcae_check_same(pixfmt_colorspcae_e clrspc0, pixfmt_colorspcae_e clrspc1)
+extern const char *pixfmt_colorspcae_name(pixfmt_colorspcae_e clrspc);
+extern const char *pixfmt_colorrange_name(pixfmt_colorrange_e clrrng);
+
+/**
+ * @brief: Check whether two color spaces are the same and known
+ */
+static inline bool pixfmt_colorspcae_is_same(pixfmt_colorspcae_e a, pixfmt_colorspcae_e b)
 {
-    return clrspc0 != PIXFMT_CLRSPC_UNKNOWN && clrspc1 != PIXFMT_CLRSPC_UNKNOWN && (clrspc0 & 0xE) == (clrspc1 & 0xE);
+    return a != PIXFMT_CLRSPC_UNKNOWN && a == b;
 }
-static inline bool pixfmt_colorspcae_is_fullrange(pixfmt_colorspcae_e clrspc)
+
+/**
+ * @brief: Check whether the color range is full range
+ */
+static inline bool pixfmt_colorrange_is_full(pixfmt_colorrange_e r)
 {
-    return clrspc != PIXFMT_CLRSPC_UNKNOWN && (clrspc & 0x1) == 1;
-}
-static inline bool pixfmt_colorspcae_is_limitrange(pixfmt_colorspcae_e clrspc)
-{
-    return clrspc != PIXFMT_CLRSPC_UNKNOWN && (clrspc & 0x1) == 0;
+    return r == PIXFMT_CLRRNG_FULL;
 }
 
 #endif /* _PIXFMT_CSC_H_ */

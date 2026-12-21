@@ -38,18 +38,28 @@ static void test_pixfmt_rgb_desc_all(void)
     TEST_ASSERT(!pixfmt_has_alpha(PIXFMT_RGB888), "RGB888 should not have alpha");
     TEST_ASSERT(!pixfmt_is_bgr_order(PIXFMT_RGB888), "RGB888 is RGB order");
     TEST_ASSERT(pixfmt_is_bgr_order(PIXFMT_BGR888), "BGR888 is BGR order");
+    TEST_ASSERT(pixfmt_is_alpha_at_msb(PIXFMT_RGBA8888), "RGBA8888 alpha at MSB");
+    TEST_ASSERT(pixfmt_is_alpha_at_msb(PIXFMT_BGRA8888), "BGRA8888 alpha at MSB");
+    TEST_ASSERT(!pixfmt_is_alpha_at_msb(PIXFMT_ARGB8888), "ARGB8888 alpha at LSB");
+    TEST_ASSERT(!pixfmt_is_alpha_at_msb(PIXFMT_ABGR8888), "ABGR8888 alpha at LSB");
+    TEST_ASSERT(!pixfmt_is_alpha_at_msb(PIXFMT_RGB888), "RGB888 has no alpha");
+    TEST_ASSERT(pixfmt_is_alpha_at_msb(PIXFMT_ABGR1555), "ABGR1555 alpha at MSB");
+    TEST_ASSERT(!pixfmt_is_alpha_at_msb(PIXFMT_RGBA5551), "RGBA5551 alpha at LSB");
+    TEST_ASSERT(pixfmt_is_alpha_at_msb(PIXFMT_ARGB2101010), "ARGB2101010 alpha at MSB");
+    TEST_ASSERT(!pixfmt_is_alpha_at_msb(PIXFMT_BGRA1010102), "BGRA1010102 alpha at LSB");
+    TEST_ASSERT(!pixfmt_is_alpha_at_msb(PIXFMT_YUV420SP_NV12), "YUV format has no alpha at MSB");
 
     /* --- 10bit LSB (unpacked, padding at MSB) --- */
-    pixfmt_rgb_check_comp_bits(PIXFMT_RGB10Lsb,  10, 10, 10, 0);
-    pixfmt_rgb_check_comp_bits(PIXFMT_RGBA10Lsb, 10, 10, 10, 10);
+    pixfmt_rgb_check_comp_bits(PIXFMT_RGB_10L,  10, 10, 10, 0);
+    pixfmt_rgb_check_comp_bits(PIXFMT_RGBA_10L, 10, 10, 10, 10);
 
-    const pixfmt_attr_s *a10l = pixfmt_get_attr(PIXFMT_RGB10Lsb);
+    const pixfmt_attr_s *a10l = pixfmt_get_attr(PIXFMT_RGB_10L);
     TEST_ASSERT(a10l->padding_pos == PIXFMT_PADDING_AT_MSB, "RGB10Lsb padding at MSB");
     TEST_ASSERT(!a10l->is_bitpacked, "RGB10Lsb is not bitpacked");
     TEST_ASSERT(a10l->bpp == 48, "RGB10Lsb bpp=48");
     TEST_ASSERT(a10l->depth == 10, "RGB10Lsb depth=10");
 
-    const pixfmt_attr_s *a10la = pixfmt_get_attr(PIXFMT_RGBA10Lsb);
+    const pixfmt_attr_s *a10la = pixfmt_get_attr(PIXFMT_RGBA_10L);
     TEST_ASSERT(a10la->padding_pos == PIXFMT_PADDING_AT_MSB, "RGBA10Lsb padding at MSB");
     TEST_ASSERT(!a10la->is_bitpacked, "RGBA10Lsb is not bitpacked");
     TEST_ASSERT(a10la->bpp == 64, "RGBA10Lsb bpp=64");
@@ -77,12 +87,29 @@ static void test_pixfmt_rgb_desc_all(void)
 
     /* --- 32bpp 10bit bitpacked --- */
     pixfmt_rgb_check_comp_bits(PIXFMT_RGBA1010102, 10, 10, 10, 2);
+    pixfmt_rgb_check_comp_bits(PIXFMT_BGRA1010102, 10, 10, 10, 2);
+    pixfmt_rgb_check_comp_bits(PIXFMT_ARGB2101010, 10, 10, 10, 2);
     pixfmt_rgb_check_comp_bits(PIXFMT_ABGR2101010, 10, 10, 10, 2);
 
     const pixfmt_attr_s *a1010 = pixfmt_get_attr(PIXFMT_RGBA1010102);
     TEST_ASSERT(a1010->is_bitpacked, "RGBA1010102 is bitpacked");
     TEST_ASSERT(a1010->bpp == 32, "RGBA1010102 bpp=32");
     TEST_ASSERT(a1010->depth == 10, "RGBA1010102 depth=10");
+
+    const pixfmt_attr_s *abgra1010 = pixfmt_get_attr(PIXFMT_BGRA1010102);
+    TEST_ASSERT(abgra1010->is_bitpacked && abgra1010->bpp == 32 && abgra1010->depth == 10,
+        "BGRA1010102 is 32bpp 10bit bitpacked");
+    TEST_ASSERT(abgra1010->desc.rgb->order == PIXFMT_RGB_ORDER_RGB &&
+                    abgra1010->desc.rgb->alpha_pos == PIXFMT_ALPHA_AT_LSB,
+        "BGRA1010102 desc order RGB with alpha at LSB");
+    const pixfmt_attr_s *aargb2101 = pixfmt_get_attr(PIXFMT_ARGB2101010);
+    TEST_ASSERT(aargb2101->is_bitpacked && aargb2101->bpp == 32 && aargb2101->depth == 10,
+        "ARGB2101010 is 32bpp 10bit bitpacked");
+    TEST_ASSERT(aargb2101->desc.rgb->order == PIXFMT_RGB_ORDER_BGR &&
+                    aargb2101->desc.rgb->alpha_pos == PIXFMT_ALPHA_AT_MSB,
+        "ARGB2101010 desc order BGR with alpha at MSB");
+    TEST_ASSERT(pixfmt_has_alpha(PIXFMT_BGRA1010102) && pixfmt_has_alpha(PIXFMT_ARGB2101010),
+        "new 10bit RGB formats have alpha");
 
     /* --- name-based lookups --- */
     TEST_ASSERT(pixfmt_get_attr_by_name("rgb888") != NULL, "find 'rgb888' by full_name");
@@ -97,12 +124,12 @@ static void test_pixfmt_rgb_desc_all(void)
         PIXFMT_RGB565, PIXFMT_BGR565,
         PIXFMT_RGBA5551, PIXFMT_ABGR1555,
         PIXFMT_RGBA4444, PIXFMT_ABGR4444,
-        PIXFMT_RGBA1010102, PIXFMT_ABGR2101010,
+        PIXFMT_RGBA1010102, PIXFMT_BGRA1010102, PIXFMT_ARGB2101010, PIXFMT_ABGR2101010,
     };
     for (int i = 0; i < ARRAY_SIZE(drm_rgb_fmts); i++) {
-        uint32_t fourcc = pixfmt_to_drm_fourcc(drm_rgb_fmts[i]);
+        uint32_t fourcc = pixfmt_to_fourcc(drm_rgb_fmts[i], PIXFMT_FOURCC_DRM);
         TEST_ASSERT(fourcc != 0, "%s drm_fourcc should be non-zero", pixfmt_short_name(drm_rgb_fmts[i]));
-        pixfmt_e back = pixfmt_from_drm_fourcc(fourcc);
+        pixfmt_e back = pixfmt_from_fourcc(fourcc, PIXFMT_FOURCC_DRM);
         TEST_ASSERT(back == drm_rgb_fmts[i], "%s drm_fourcc round-trip", pixfmt_short_name(drm_rgb_fmts[i]));
     }
 }
@@ -117,17 +144,15 @@ static void pixfmt_setup_frame(pixfmt_frame_s *f, pixfmt_e fmt, int w, int h, vo
 {
     memset(f, 0, sizeof(*f));
     f->fmt = fmt;
-    f->clrspc = PIXFMT_CLRSPC_RGB_FULL;
+    f->clrspc = PIXFMT_CLRSPC_UNKNOWN;
+    f->clrrng = PIXFMT_CLRRNG_FULL;
     f->wid = w;
     f->hgt = h;
-    f->vwid = w;
-    f->vhgt = h;
-
-    int pitches[3] = {0};
-    pixfmt_frame_get_min_pitches(fmt, w, pitches);
-    f->pitch = pitches[0];
-    f->addr = buf;
-    f->size = buf_sz;
+    f->layout_type = PIXFMT_LAYOUT_TYPE_RASTER;
+    pixfmt_frame_fill(f);
+    f->bos[0].addr = buf;
+    f->bos[0].size = buf_sz;
+    f->frame_size = buf_sz;
 }
 
 /* fill rgb888 src with known ramp: pixel(x,y) = { (x*17)&0xFF, (y*37)&0xFF, 0x80 } */
@@ -178,15 +203,15 @@ static void test_pixfmt_rgb_cvt(void)
         memset(src_buf, 0, sizeof(src_buf));
         memset(dst_buf, 0, sizeof(dst_buf));
         pixfmt_setup_frame(&src, PIXFMT_RGB888, w, h, src_buf, sizeof(src_buf));
-        src.pitch = w * 4; // extra padding per row
-        fill_rgb888_ramp(src_buf, w, h, src.pitch);
+        src.u.raster.planes[0].row_pitch = w * 4; // extra padding per row
+        fill_rgb888_ramp(src_buf, w, h, src.u.raster.planes[0].row_pitch);
 
         pixfmt_setup_frame(&dst, PIXFMT_RGB888, w, h, dst_buf, sizeof(dst_buf));
-        dst.pitch = w * 3; // normal pitch
+        dst.u.raster.planes[0].row_pitch = w * 3; // normal pitch
 
         int ret = pixfmt_cvt_exec(&src, &dst);
         TEST_ASSERT(ret == 0, "R2R same-format copy OK");
-        verify_rgb888_ramp(dst_buf, w, h, dst.pitch, "same-fmt-copy", 0);
+        verify_rgb888_ramp(dst_buf, w, h, dst.u.raster.planes[0].row_pitch, "same-fmt-copy", 0);
     }
 
     /* ----- 2. RGB888 -> BGR888 (channel swap) ----- */
@@ -195,7 +220,7 @@ static void test_pixfmt_rgb_cvt(void)
         memset(src_buf, 0, sizeof(src_buf));
         memset(dst_buf, 0, sizeof(dst_buf));
         pixfmt_setup_frame(&src, PIXFMT_RGB888, w, h, src_buf, sizeof(src_buf));
-        fill_rgb888_ramp(src_buf, w, h, src.pitch);
+        fill_rgb888_ramp(src_buf, w, h, src.u.raster.planes[0].row_pitch);
 
         pixfmt_setup_frame(&dst, PIXFMT_BGR888, w, h, dst_buf, sizeof(dst_buf));
 
@@ -203,8 +228,8 @@ static void test_pixfmt_rgb_cvt(void)
         TEST_ASSERT(ret == 0, "RGB888->BGR888 cvt OK");
 
         for (int y = 0; y < h; y++) {
-            const uint8_t *sr = src_buf + y * src.pitch;
-            const uint8_t *dr = dst_buf + y * dst.pitch;
+            const uint8_t *sr = src_buf + y * src.u.raster.planes[0].row_pitch;
+            const uint8_t *dr = dst_buf + y * dst.u.raster.planes[0].row_pitch;
             for (int x = 0; x < w; x++) {
                 TEST_ASSERT(dr[x*3+0] == sr[x*3+2], "BGR[%d,%d] B==src.R", x, y);
                 TEST_ASSERT(dr[x*3+1] == sr[x*3+1], "BGR[%d,%d] G==src.G", x, y);
@@ -219,7 +244,7 @@ static void test_pixfmt_rgb_cvt(void)
         memset(src_buf, 0, sizeof(src_buf));
         memset(dst_buf, 0, sizeof(dst_buf));
         pixfmt_setup_frame(&src, PIXFMT_RGB888, w, h, src_buf, sizeof(src_buf));
-        fill_rgb888_ramp(src_buf, w, h, src.pitch);
+        fill_rgb888_ramp(src_buf, w, h, src.u.raster.planes[0].row_pitch);
 
         pixfmt_setup_frame(&dst, PIXFMT_RGB565, w, h, dst_buf, sizeof(dst_buf));
 
@@ -235,7 +260,7 @@ static void test_pixfmt_rgb_cvt(void)
         ret = pixfmt_cvt_exec(&src, &back);
         TEST_ASSERT(ret == 0, "RGB565->RGB888 cvt OK");
 
-        verify_rgb888_ramp(back_buf, w, h, back.pitch, "565-rt", 8);
+        verify_rgb888_ramp(back_buf, w, h, back.u.raster.planes[0].row_pitch, "565-rt", 8);
     }
 
     /* ----- 4. RGBA8888 -> ABGR8888 (full reorder) ----- */

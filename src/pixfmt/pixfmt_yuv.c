@@ -14,250 +14,219 @@
 #include <assert.h>
 // #include <math.h>
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv444_yuv = {
+const pixfmt_yuv_desc_s g_yuv_desc_yuv444i = {
     .sampling = PIXFMT_YUV_SAMPLING_444,
+    .layout = PIXFMT_YUV_LAYOUT_INTERLEAVED,
     .uv_sample_ratio_ver = PIXFMT_YUV444_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV444_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YUV,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv444_yvu = {
+const pixfmt_yuv_desc_s g_yuv_desc_yuv444p = {
     .sampling = PIXFMT_YUV_SAMPLING_444,
+    .layout = PIXFMT_YUV_LAYOUT_PLANAR,
+    .uv_sample_ratio_ver = PIXFMT_YUV444_SAMPLE_RATIO_VER,
+    .uv_sample_ratio_hor = PIXFMT_YUV444_SAMPLE_RATIO_HOR,
+    .order = PIXFMT_YUV_ORDER_YUV,
+    .is_line_variant = false,
+};
+
+const pixfmt_yuv_desc_s g_yuv_desc_yuv444sp = {
+    .sampling = PIXFMT_YUV_SAMPLING_444,
+    .layout = PIXFMT_YUV_LAYOUT_SEMIPLANAR,
+    .uv_sample_ratio_ver = PIXFMT_YUV444_SAMPLE_RATIO_VER,
+    .uv_sample_ratio_hor = PIXFMT_YUV444_SAMPLE_RATIO_HOR,
+    .order = PIXFMT_YUV_ORDER_YUV,
+    .is_line_variant = false,
+};
+
+const pixfmt_yuv_desc_s g_yuv_desc_yvu444p = {
+    .sampling = PIXFMT_YUV_SAMPLING_444,
+    .layout = PIXFMT_YUV_LAYOUT_PLANAR,
     .uv_sample_ratio_ver = PIXFMT_YUV444_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV444_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YVU,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv444_uyv = {
+const pixfmt_yuv_desc_s g_yuv_desc_yvu444sp = {
     .sampling = PIXFMT_YUV_SAMPLING_444,
+    .layout = PIXFMT_YUV_LAYOUT_SEMIPLANAR,
+    .uv_sample_ratio_ver = PIXFMT_YUV444_SAMPLE_RATIO_VER,
+    .uv_sample_ratio_hor = PIXFMT_YUV444_SAMPLE_RATIO_HOR,
+    .order = PIXFMT_YUV_ORDER_YVU,
+    .is_line_variant = false,
+};
+
+const pixfmt_yuv_desc_s g_yuv_desc_uyv444i = {
+    .sampling = PIXFMT_YUV_SAMPLING_444,
+    .layout = PIXFMT_YUV_LAYOUT_INTERLEAVED,
     .uv_sample_ratio_ver = PIXFMT_YUV444_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV444_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_UYV,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv422_yuyv = {
+const pixfmt_yuv_desc_s g_yuv_desc_yuyv422i = {
     .sampling = PIXFMT_YUV_SAMPLING_422,
+    .layout = PIXFMT_YUV_LAYOUT_INTERLEAVED,
     .uv_sample_ratio_ver = PIXFMT_YUV422_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV422_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YUYV,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv422_yvyu = {
+const pixfmt_yuv_desc_s g_yuv_desc_yvyu422i = {
     .sampling = PIXFMT_YUV_SAMPLING_422,
+    .layout = PIXFMT_YUV_LAYOUT_INTERLEAVED,
     .uv_sample_ratio_ver = PIXFMT_YUV422_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV422_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YVYU,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv422_uyvy = {
+const pixfmt_yuv_desc_s g_yuv_desc_uyvy422i = {
     .sampling = PIXFMT_YUV_SAMPLING_422,
+    .layout = PIXFMT_YUV_LAYOUT_INTERLEAVED,
     .uv_sample_ratio_ver = PIXFMT_YUV422_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV422_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_UYVY,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv422_vyuy = {
+const pixfmt_yuv_desc_s g_yuv_desc_vyuy422i = {
     .sampling = PIXFMT_YUV_SAMPLING_422,
+    .layout = PIXFMT_YUV_LAYOUT_INTERLEAVED,
     .uv_sample_ratio_ver = PIXFMT_YUV422_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV422_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_VYUY,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv422_yuv = {
+const pixfmt_yuv_desc_s g_yuv_desc_yuv422p = {
     .sampling = PIXFMT_YUV_SAMPLING_422,
+    .layout = PIXFMT_YUV_LAYOUT_PLANAR,
     .uv_sample_ratio_ver = PIXFMT_YUV422_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV422_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YUV,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv422_yvu = {
+const pixfmt_yuv_desc_s g_yuv_desc_yuv422sp = {
     .sampling = PIXFMT_YUV_SAMPLING_422,
+    .layout = PIXFMT_YUV_LAYOUT_SEMIPLANAR,
+    .uv_sample_ratio_ver = PIXFMT_YUV422_SAMPLE_RATIO_VER,
+    .uv_sample_ratio_hor = PIXFMT_YUV422_SAMPLE_RATIO_HOR,
+    .order = PIXFMT_YUV_ORDER_YUV,
+    .is_line_variant = false,
+};
+
+const pixfmt_yuv_desc_s g_yuv_desc_yvu422p = {
+    .sampling = PIXFMT_YUV_SAMPLING_422,
+    .layout = PIXFMT_YUV_LAYOUT_PLANAR,
     .uv_sample_ratio_ver = PIXFMT_YUV422_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV422_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YVU,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv420_yuv = {
+const pixfmt_yuv_desc_s g_yuv_desc_yvu422sp = {
+    .sampling = PIXFMT_YUV_SAMPLING_422,
+    .layout = PIXFMT_YUV_LAYOUT_SEMIPLANAR,
+    .uv_sample_ratio_ver = PIXFMT_YUV422_SAMPLE_RATIO_VER,
+    .uv_sample_ratio_hor = PIXFMT_YUV422_SAMPLE_RATIO_HOR,
+    .order = PIXFMT_YUV_ORDER_YVU,
+    .is_line_variant = false,
+};
+
+const pixfmt_yuv_desc_s g_yuv_desc_yuv420p = {
     .sampling = PIXFMT_YUV_SAMPLING_420,
+    .layout = PIXFMT_YUV_LAYOUT_PLANAR,
     .uv_sample_ratio_ver = PIXFMT_YUV420_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV420_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YUV,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv420_yvu = {
+const pixfmt_yuv_desc_s g_yuv_desc_yuv420sp = {
     .sampling = PIXFMT_YUV_SAMPLING_420,
+    .layout = PIXFMT_YUV_LAYOUT_SEMIPLANAR,
+    .uv_sample_ratio_ver = PIXFMT_YUV420_SAMPLE_RATIO_VER,
+    .uv_sample_ratio_hor = PIXFMT_YUV420_SAMPLE_RATIO_HOR,
+    .order = PIXFMT_YUV_ORDER_YUV,
+    .is_line_variant = false,
+};
+
+const pixfmt_yuv_desc_s g_yuv_desc_yvu420p = {
+    .sampling = PIXFMT_YUV_SAMPLING_420,
+    .layout = PIXFMT_YUV_LAYOUT_PLANAR,
     .uv_sample_ratio_ver = PIXFMT_YUV420_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV420_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YVU,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv411_yuv = {
+const pixfmt_yuv_desc_s g_yuv_desc_yvu420sp = {
+    .sampling = PIXFMT_YUV_SAMPLING_420,
+    .layout = PIXFMT_YUV_LAYOUT_SEMIPLANAR,
+    .uv_sample_ratio_ver = PIXFMT_YUV420_SAMPLE_RATIO_VER,
+    .uv_sample_ratio_hor = PIXFMT_YUV420_SAMPLE_RATIO_HOR,
+    .order = PIXFMT_YUV_ORDER_YVU,
+    .is_line_variant = false,
+};
+
+const pixfmt_yuv_desc_s g_yuv_desc_yuv420i_legacy = {
+    .sampling = PIXFMT_YUV_SAMPLING_420,
+    .layout = PIXFMT_YUV_LAYOUT_INTERLEAVED,
+    .uv_sample_ratio_ver = PIXFMT_YUV420_SAMPLE_RATIO_VER,
+    .uv_sample_ratio_hor = PIXFMT_YUV420_SAMPLE_RATIO_HOR,
+    .order = PIXFMT_YUV_ORDER_UYV,
+    .is_line_variant = true,
+};
+
+const pixfmt_yuv_desc_s g_yuv_desc_yuv411p = {
     .sampling = PIXFMT_YUV_SAMPLING_411,
+    .layout = PIXFMT_YUV_LAYOUT_PLANAR,
     .uv_sample_ratio_ver = PIXFMT_YUV411_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV411_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YUV,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv411_yvu = {
+const pixfmt_yuv_desc_s g_yuv_desc_yvu411p = {
     .sampling = PIXFMT_YUV_SAMPLING_411,
+    .layout = PIXFMT_YUV_LAYOUT_PLANAR,
     .uv_sample_ratio_ver = PIXFMT_YUV411_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV411_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YVU,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv410_yuv = {
+const pixfmt_yuv_desc_s g_yuv_desc_yuv410p = {
     .sampling = PIXFMT_YUV_SAMPLING_410,
+    .layout = PIXFMT_YUV_LAYOUT_PLANAR,
     .uv_sample_ratio_ver = PIXFMT_YUV410_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV410_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YUV,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
-const pixfmt_yuv_desc_s g_yuv_desc_yuv410_yvu = {
+const pixfmt_yuv_desc_s g_yuv_desc_yvu410p = {
     .sampling = PIXFMT_YUV_SAMPLING_410,
+    .layout = PIXFMT_YUV_LAYOUT_PLANAR,
     .uv_sample_ratio_ver = PIXFMT_YUV410_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV410_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YVU,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
     .is_line_variant = false,
 };
 
 const pixfmt_yuv_desc_s g_yuv_desc_yuv400 = {
     .sampling = PIXFMT_YUV_SAMPLING_400,
+    .layout = PIXFMT_YUV_LAYOUT_PLANAR,
     .uv_sample_ratio_ver = PIXFMT_YUV400_SAMPLE_RATIO_VER,
     .uv_sample_ratio_hor = PIXFMT_YUV400_SAMPLE_RATIO_HOR,
     .order = PIXFMT_YUV_ORDER_YUV,
-    .is_tile = false,
-    .tile_wid = 0,
-    .tile_hgt = 0,
-    .tile_bytes = 0,
-    .tile_offset_uv = 0,
-    .is_line_variant = false,
-};
-
-const pixfmt_yuv_desc_s g_yuv_desc_yuv444_tile4x4 = {
-    .sampling = PIXFMT_YUV_SAMPLING_444,
-    .uv_sample_ratio_ver = PIXFMT_YUV444_SAMPLE_RATIO_VER,
-    .uv_sample_ratio_hor = PIXFMT_YUV444_SAMPLE_RATIO_HOR,
-    .order = PIXFMT_YUV_ORDER_YUV,
-    .is_tile = true,
-    .tile_wid = 4,
-    .tile_hgt = 4,
-    .tile_bytes = 48,
-    .tile_offset_uv = 16,
-    .is_line_variant = false,
-};
-
-const pixfmt_yuv_desc_s g_yuv_desc_yuv422_tile4x4 = {
-    .sampling = PIXFMT_YUV_SAMPLING_422,
-    .uv_sample_ratio_ver = PIXFMT_YUV422_SAMPLE_RATIO_VER,
-    .uv_sample_ratio_hor = PIXFMT_YUV422_SAMPLE_RATIO_HOR,
-    .order = PIXFMT_YUV_ORDER_YUV,
-    .is_tile = true,
-    .tile_wid = 4,
-    .tile_hgt = 4,
-    .tile_bytes = 32,
-    .tile_offset_uv = 16,
-    .is_line_variant = false,
-};
-
-const pixfmt_yuv_desc_s g_yuv_desc_yuv420_tile4x4 = {
-    .sampling = PIXFMT_YUV_SAMPLING_420,
-    .uv_sample_ratio_ver = PIXFMT_YUV420_SAMPLE_RATIO_VER,
-    .uv_sample_ratio_hor = PIXFMT_YUV420_SAMPLE_RATIO_HOR,
-    .order = PIXFMT_YUV_ORDER_YUV,
-    .is_tile = true,
-    .tile_wid = 4,
-    .tile_hgt = 4,
-    .tile_bytes = 24,
-    .tile_offset_uv = 16,
     .is_line_variant = false,
 };
 
@@ -291,11 +260,19 @@ const char *pixfmt_yuv_order_name(pixfmt_yuv_order_e order)
     }
 }
 
+/**
+ * @brief: Check whether a YUV descriptor is valid
+ */
 bool pixfmt_yuv_desc_is_valid(const pixfmt_yuv_desc_s *desc)
 {
     if (!desc)
         return false;
-    return desc->sampling >= PIXFMT_YUV_SAMPLING_444 && desc->sampling <= PIXFMT_YUV_SAMPLING_400;
+    if (desc->sampling < PIXFMT_YUV_SAMPLING_444 || desc->sampling > PIXFMT_YUV_SAMPLING_400)
+        return false;
+    if (desc->layout != PIXFMT_YUV_LAYOUT_INTERLEAVED && desc->layout != PIXFMT_YUV_LAYOUT_SEMIPLANAR &&
+        desc->layout != PIXFMT_YUV_LAYOUT_PLANAR)
+        return false;
+    return true;
 }
 
 bool pixfmt_yuv_desc_is_yuv_order(const pixfmt_yuv_desc_s *desc)
@@ -303,19 +280,7 @@ bool pixfmt_yuv_desc_is_yuv_order(const pixfmt_yuv_desc_s *desc)
     return desc ? desc->order == PIXFMT_YUV_ORDER_YUV : false;
 }
 
-bool pixfmt_yuv_desc_is_tile(const pixfmt_yuv_desc_s *desc) { return desc ? desc->is_tile : false; }
-
 bool pixfmt_yuv_desc_is_line_variant(const pixfmt_yuv_desc_s *desc) { return desc ? desc->is_line_variant : false; }
-
-int pixfmt_yuv_desc_get_tile_size(const pixfmt_yuv_desc_s *desc, int *tile_w, int *tile_h)
-{
-    if (!desc)
-        return -1;
-
-    *tile_w = desc->tile_wid;
-    *tile_h = desc->tile_hgt;
-    return 0;
-}
 
 int pixfmt_yuv_desc_get_chroma_subsampling(const pixfmt_yuv_desc_s *desc, int *h_sub, int *v_sub)
 {
@@ -327,6 +292,9 @@ int pixfmt_yuv_desc_get_chroma_subsampling(const pixfmt_yuv_desc_s *desc, int *h
     return 0;
 }
 
+/**
+ * @brief: Get the packed bits-per-pixel for a YUV sampling format
+ */
 uint8_t pixfmt_yuv_desc_calc_bpp(const pixfmt_yuv_desc_s *desc)
 {
     if (!desc)
@@ -344,17 +312,20 @@ uint8_t pixfmt_yuv_desc_calc_bpp(const pixfmt_yuv_desc_s *desc)
     }
 }
 
+/**
+ * @brief: Get the minimum aligned width for a YUV format (raster only)
+ */
 int pixfmt_yuv_get_min_align_width(const pixfmt_attr_s *attr, int wid, int *retAlign)
 {
     assert(attr && attr->base_type == PIXFMT_TYPE_YUV);
 
+    if (attr->fmt_id == PIXFMT_YUV420I_LEGACY)
+        return ALIGN_2(wid) / 2 * 3;
+
     const pixfmt_yuv_desc_s *desc = attr->desc.yuv;
     int align = 1;
 
-    if (attr->layout == PIXFMT_LAYOUT_TILE) {
-        align = desc->tile_wid;
-    }
-    else if (attr->is_bitpacked) {
+    if (attr->is_bitpacked) {
         /**
          * for bitpacked formats, most of them must have an align width
          * interleaved: VU30/XV30, bpp=30/32
@@ -373,10 +344,11 @@ int pixfmt_yuv_get_min_align_width(const pixfmt_attr_s *attr, int wid, int *retA
         default:                   break;
         }
     }
-    else if (attr->layout == PIXFMT_LAYOUT_SEMIPLANAR) {
+    else if (desc->layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR) {
         // no YUV400 included
         align = desc->uv_sample_ratio_hor;
     }
+    assert(align > 0);
 
     wid = ALIGN_N_DIV(wid, align);
 
@@ -386,23 +358,27 @@ int pixfmt_yuv_get_min_align_width(const pixfmt_attr_s *attr, int wid, int *retA
     return wid;
 }
 
+/**
+ * @brief: Get the minimum aligned height for a YUV format (raster only)
+ */
 int pixfmt_yuv_get_min_align_height(const pixfmt_attr_s *attr, int hgt, int *retAlign)
 {
     assert(attr && attr->base_type == PIXFMT_TYPE_YUV);
 
+    if (attr->fmt_id == PIXFMT_YUV420I_LEGACY)
+        return hgt;
+
     const pixfmt_yuv_desc_s *desc = attr->desc.yuv;
     int align = 1;
 
-    if (attr->layout == PIXFMT_LAYOUT_TILE) {
-        align = desc->tile_hgt;
-    }
-    else if (attr->layout == PIXFMT_LAYOUT_INTERLEAVED || desc->sampling == PIXFMT_YUV_SAMPLING_400) {
+    if (desc->layout == PIXFMT_YUV_LAYOUT_INTERLEAVED || desc->sampling == PIXFMT_YUV_SAMPLING_400) {
         align = 1;
     }
-    else if (attr->layout == PIXFMT_LAYOUT_SEMIPLANAR || attr->layout == PIXFMT_LAYOUT_PLANAR) {
+    else if (desc->layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR || desc->layout == PIXFMT_YUV_LAYOUT_PLANAR) {
         // no YUV400 included
         align = desc->uv_sample_ratio_ver;
     }
+    assert(align > 0);
 
     hgt = ALIGN_N_DIV(hgt, align);
 
@@ -412,44 +388,49 @@ int pixfmt_yuv_get_min_align_height(const pixfmt_attr_s *attr, int hgt, int *ret
     return hgt;
 }
 
+/**
+ * @brief: Get the minimum row pitches for a YUV format (raster only)
+ */
 int pixfmt_yuv_get_min_pitches(const pixfmt_attr_s *attr, int wid, int *retPitchesx3)
 {
     assert(attr && attr->base_type == PIXFMT_TYPE_YUV && attr->desc.yuv);
     assert(retPitchesx3 != NULL);
 
+    const pixfmt_yuv_desc_s *desc = attr->desc.yuv;
+
     // get align width first
     wid = pixfmt_yuv_get_min_align_width(attr, wid, NULL);
 
-    if (PIXFMT_LAYOUT_INTERLEAVED == attr->layout) {
+    if (PIXFMT_YUV_LAYOUT_INTERLEAVED == desc->layout) {
         retPitchesx3[0] = attr->bpp * wid / 8;
         retPitchesx3[1] = retPitchesx3[2] = 0;
     }
     else {
-        switch (attr->desc.yuv->sampling) {
+        switch (desc->sampling) {
         case PIXFMT_YUV_SAMPLING_444: {
             retPitchesx3[0] = attr->bpp / 3 * wid / 8;
-            retPitchesx3[1] = retPitchesx3[2] = (PIXFMT_LAYOUT_SEMIPLANAR == attr->layout) ? retPitchesx3[0] * 2
-                                                                                           : retPitchesx3[0];
+            retPitchesx3[1] = retPitchesx3[2] = (PIXFMT_YUV_LAYOUT_SEMIPLANAR == desc->layout) ? retPitchesx3[0] * 2
+                                                                                              : retPitchesx3[0];
         } break;
         case PIXFMT_YUV_SAMPLING_422: {
             retPitchesx3[0] = attr->bpp / 2 * wid / 8;
-            retPitchesx3[1] = retPitchesx3[2] = (PIXFMT_LAYOUT_SEMIPLANAR == attr->layout) ? retPitchesx3[0] * 2
-                                                                                           : retPitchesx3[0];
+            retPitchesx3[1] = retPitchesx3[2] = (PIXFMT_YUV_LAYOUT_SEMIPLANAR == desc->layout) ? retPitchesx3[0]
+                                                                                              : retPitchesx3[0] / 2;
         } break;
         case PIXFMT_YUV_SAMPLING_420: {
             retPitchesx3[0] = attr->bpp * 2 / 3 * wid / 8;
-            retPitchesx3[1] = retPitchesx3[2] = (PIXFMT_LAYOUT_SEMIPLANAR == attr->layout) ? retPitchesx3[0]
-                                                                                           : retPitchesx3[0] / 2;
+            retPitchesx3[1] = retPitchesx3[2] = (PIXFMT_YUV_LAYOUT_SEMIPLANAR == desc->layout) ? retPitchesx3[0]
+                                                                                              : retPitchesx3[0] / 2;
         } break;
         case PIXFMT_YUV_SAMPLING_411: {
             retPitchesx3[0] = attr->bpp * 2 / 3 * wid / 8;
-            retPitchesx3[1] = retPitchesx3[2] = (PIXFMT_LAYOUT_SEMIPLANAR == attr->layout) ? retPitchesx3[0] / 2
-                                                                                           : retPitchesx3[0] / 4;
+            retPitchesx3[1] = retPitchesx3[2] = (PIXFMT_YUV_LAYOUT_SEMIPLANAR == desc->layout) ? retPitchesx3[0] / 2
+                                                                                              : retPitchesx3[0] / 4;
         } break;
         case PIXFMT_YUV_SAMPLING_410: {
             retPitchesx3[0] = attr->bpp * 8 / 9 * wid / 8;
-            retPitchesx3[1] = retPitchesx3[2] = (PIXFMT_LAYOUT_SEMIPLANAR == attr->layout) ? retPitchesx3[0] / 2
-                                                                                           : retPitchesx3[0] / 4;
+            retPitchesx3[1] = retPitchesx3[2] = (PIXFMT_YUV_LAYOUT_SEMIPLANAR == desc->layout) ? retPitchesx3[0] / 2
+                                                                                              : retPitchesx3[0] / 4;
         } break;
         case PIXFMT_YUV_SAMPLING_400: {
             retPitchesx3[0] = attr->bpp * wid / 8;
@@ -462,6 +443,9 @@ int pixfmt_yuv_get_min_pitches(const pixfmt_attr_s *attr, int wid, int *retPitch
     return 0;
 }
 
+/**
+ * @brief: Calculate the frame size for a YUV format (raster only)
+ */
 size_t pixfmt_yuv_get_framesize(const pixfmt_attr_s *attr, int w, int h, int rowpitch, size_t *retPlaneSizesx3)
 {
     assert(attr && attr->base_type == PIXFMT_TYPE_YUV);
@@ -469,12 +453,7 @@ size_t pixfmt_yuv_get_framesize(const pixfmt_attr_s *attr, int w, int h, int row
     const pixfmt_yuv_desc_s *desc = attr->desc.yuv;
     size_t size = 0;
 
-    if (desc->is_tile) {
-        int nb_tile_w = (w + desc->tile_wid - 1) / desc->tile_wid;
-        int nb_tile_h = (h + desc->tile_hgt - 1) / desc->tile_hgt;
-        size = desc->tile_bytes * nb_tile_w * nb_tile_h;
-    }
-    else {
+    {
         int alignment = 1;
         int real_wid = w;
         int align_wid = pixfmt_yuv_get_min_align_width(attr, w, &alignment);
@@ -505,17 +484,15 @@ size_t pixfmt_yuv_get_framesize(const pixfmt_attr_s *attr, int w, int h, int row
         size_t chroma_size = size / chroma_ratio;
         size_t luma_size = chroma_size * desc->uv_sample_ratio_ver * desc->uv_sample_ratio_hor;
 
-        if (PIXFMT_LAYOUT_INTERLEAVED == attr->layout || PIXFMT_LAYOUT_TILE == attr->layout ||
-            PIXFMT_YUV_SAMPLING_400 == desc->sampling)
-        {
+        if (PIXFMT_YUV_LAYOUT_INTERLEAVED == desc->layout || PIXFMT_YUV_SAMPLING_400 == desc->sampling) {
             retPlaneSizesx3[0] = size;
             retPlaneSizesx3[1] = retPlaneSizesx3[2] = 0;
         }
-        if (PIXFMT_LAYOUT_PLANAR == attr->layout) {
+        else if (PIXFMT_YUV_LAYOUT_PLANAR == desc->layout) {
             retPlaneSizesx3[0] = luma_size;
             retPlaneSizesx3[1] = retPlaneSizesx3[2] = chroma_size;
         }
-        else if (PIXFMT_LAYOUT_SEMIPLANAR == attr->layout) {
+        else if (PIXFMT_YUV_LAYOUT_SEMIPLANAR == desc->layout) {
             retPlaneSizesx3[0] = luma_size;
             retPlaneSizesx3[1] = chroma_size * 2;
             retPlaneSizesx3[2] = 0;
@@ -525,34 +502,28 @@ size_t pixfmt_yuv_get_framesize(const pixfmt_attr_s *attr, int w, int h, int row
     return size;
 }
 
-uint8_t pixfmt_yuv_desc_calc_tile_bytes(const pixfmt_yuv_desc_s *desc)
-{
-    if (!desc || !desc->is_tile)
-        return 0;
-
-    return (uint8_t)desc->tile_bytes;
-}
-
+/**
+ * @brief: Compare two YUV descriptors
+ */
 bool pixfmt_yuv_desc_equal(const pixfmt_yuv_desc_s *desc1, const pixfmt_yuv_desc_s *desc2)
 {
     if (!desc1 || !desc2)
         return false;
 
-    return desc1->sampling == desc2->sampling && desc1->order == desc2->order && desc1->is_tile == desc2->is_tile &&
-           desc1->tile_wid == desc2->tile_wid && desc1->tile_hgt == desc2->tile_hgt &&
-           desc1->tile_bytes == desc2->tile_bytes && desc1->tile_offset_uv == desc2->tile_offset_uv &&
+    return desc1->sampling == desc2->sampling && desc1->layout == desc2->layout && desc1->order == desc2->order &&
+           desc1->uv_sample_ratio_ver == desc2->uv_sample_ratio_ver &&
+           desc1->uv_sample_ratio_hor == desc2->uv_sample_ratio_hor &&
            desc1->is_line_variant == desc2->is_line_variant;
 }
 
+/**
+ * @brief: Dump a YUV descriptor for debugging
+ */
 void pixfmt_yuv_dump_desc(const pixfmt_yuv_desc_s *desc)
 {
     LOGI(" - Sampling: %s, sample ratios: %d/%d\n", pixfmt_yuv_sampling_name(desc->sampling), desc->uv_sample_ratio_ver,
         desc->uv_sample_ratio_hor);
+    LOGI(" - Layout: %s\n", pixfmt_get_yuv_layout_str(desc->layout));
     LOGI(" - Order: %s\n", pixfmt_yuv_order_name(desc->order));
-    LOGI(" - Tile: %s\n", desc->is_tile ? "Yes" : "No");
-    if (desc->is_tile) {
-        LOGI(" - TileSize: %dx%d, Bytes: %d, Offset: %d\n", desc->tile_wid, desc->tile_hgt, desc->tile_bytes,
-            desc->tile_offset_uv);
-    }
     LOGI(" - LineVariant: %s\n", desc->is_line_variant ? "Yes" : "No");
 }
