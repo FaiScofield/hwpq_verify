@@ -29,12 +29,12 @@ const struct option g_common_verify_arg_supported_options[] = {
     {"width",    ARG_REQ,  NULL, 'w'}, // input image width, set to '1920' if not specified
     {"height",   ARG_REQ,  NULL, 'g'}, // input image height, set to '1080' if not specified
     {"format",   ARG_REQ,  NULL, 'f'}, // input image format, set to '0' if not specified
-    {"clrspc",   ARG_REQ,  NULL, 's'}, // input image colorspace, set to '1-RGBF/5-709F' if not specified
+    {"clrspc",   ARG_REQ,  NULL, 'r'}, // input image colorspace, packed as (colorrange << 4) | colorspace
     {"output",   ARG_REQ,  NULL, 'o'}, // output filename, set to 'dirname(input)/custom_output_basename' if not specified
     {"outwid",   ARG_REQ,  NULL, 'W'}, // output image width, same to 'width' if not specified
     {"outhgt",   ARG_REQ,  NULL, 'G'}, // output image height, same to 'height' if not specified
     {"outfmt",   ARG_REQ,  NULL, 'F'}, // output image format, same to 'format' if not specified
-    {"outclr",   ARG_REQ,  NULL, 'S'}, // output image colorspace, set to 'clrspc' if not specified
+    {"outclr",   ARG_REQ,  NULL, 'R'}, // output image colorspace, packed as (colorrange << 4) | colorspace
     {"nframes",  ARG_REQ,  NULL, 'n'}, // number of frames of to process, set to '1' if not specified
     {"config",   ARG_REQ,  NULL, 'c'}, // config file ('.json' for config; '.bin/.dat' for register data), set to 'NULL' if not specified
     {"crc",      ARG_REQ,  NULL, 'C'}, // crc file ('.txt/.dat'), set to 'NULL' if not specified
@@ -51,34 +51,85 @@ void common_verify_arg_print_usage(const char *program)
     printf("  -i  --input       [intput_file] | input filename\n");
     printf("  -w  --width       [input_width] | input image width, default: 1920\n");
     printf("  -g  --height     [input_height] | input image height, default: 1080\n");
-    printf("  -f  --format     [input_format] | input image format, default: 0x0, support: {rgb(0)[a(1)|planar(2)]; "
-           "yuv[444p(3)|444sp(4)|444i(5)|422p(6)|422sp(7)|420p(8)|420sp(9)|400(a)}"
-           "(+0x10 for 10bit unpacked(LSB); +0x20 for 10bit packed, +0x30 for tile4x4)\n");
-    printf("  -r  --clrspc [input_colorspace] | input image colorspace, default: 1-RGBF/5-709F, support: {0/1(RGBL/F), "
-           "2/3(601L/F), 4/5(709L/F), 8/9(2020L/F)}\n");
-    printf("  -o  --output      [output_file] | output filename, default: 'dirname(input)/custom_output_basename'\n");
+    printf("  -f  --format     [input_format] | input image format, default: rgb888; support "
+           "legacy code "
+           "((rgb888=0, rgba8888=1, rgb_planar=2, yuv444p=3, ...) or format name, e.g. "
+           "rgb888/nv12/nv21/yu12/"
+           "yv16; optional layout suffix: _tile4x4, e.g. nv21_tile4x4)\n");
+    printf("  -r  --clrspc [packed_color] | packed as (colorrange << 4) | colorspace: colorspace "
+           "{0-BT709,1-BT601,2-BT2020}, colorrange {0-FULL,1-LIMIT}; default: BT709/full\n");
+    printf("  -o  --output      [output_file] | output filename, default: "
+           "'dirname(input)/custom_output_basename'\n");
     printf("  -W  --outwid     [output_width] | output image width, default: same to 'width'\n");
     printf("  -G  --outhgt    [output_height] | output image height, default: same to 'height'\n");
-    printf("  -F  --outfmt    [output_format] | output image format, default: mod('format',16)+0x10\n");
-    printf("  -R  --outclr [output_colorspace]| output image colorspace, default: same to 'clrspc'\n");
+    printf("  -F  --outfmt    [output_format] | output image format, default: "
+           "mod('format',16)+0x10\n");
+    printf("  -R  --outclr [packed_color] | output image packed color, same format as 'clrspc'\n");
     printf("  -n  --nframes      [num_frames] | number of frames to process, default: 1\n");
-    printf("  -c  --config      [config_file] | config filename, default: 'NULL'; '.json' for config; '.bin/.dat' for "
+    printf("  -c  --config      [config_file] | config filename, default: 'NULL'; '.json' for "
+           "config; '.bin/.dat' for "
            "register data\n");
-    printf("  -C  --crc            [crc_file] | crc output filename with write mode 'a', default: 'NULL'\n");
+    printf("  -C  --crc            [crc_file] | crc output filename with write mode 'a', default: "
+           "'NULL'\n");
     printf("  -p  --platform  [platform_name] | platform like: RK3572(default)/RK3576/RK3538...\n");
-    printf("  -m  --mode           [mode_num] | test mode, customized by each model, default: -1\n");
-    printf("  -s  --seed        [random_seed] | random seed, customized using by each model, default: -1\n");
+    printf(
+        "  -m  --mode           [mode_num] | test mode, customized by each model, default: -1\n");
+    printf("  -s  --seed        [random_seed] | random seed, customized using by each model, "
+           "default: -1\n");
     printf("      --swvir    [src_wid_stride] | src width  stride\n");
     printf("      --shvir    [src_hgt_stride] | src height stride\n");
     printf("      --dwvir    [dst_wid_stride] | dst width  stride\n");
     printf("      --dhvir    [dst_hgt_stride] | dst height stride\n");
-    printf("      --dup           [dither_up] | dither up method, default: 0, support: {1-scale, 2-fillMsb, "
+    printf("      --dup           [dither_up] | dither up method, default: 0, support: {1-scale, "
+           "2-fillMsb, "
            "else-shift}\n");
-    printf("      --ddn         [dither_down] | dither down method, default: 0, support: {1-scale, 2-fillMsb, "
+    printf("      --ddn         [dither_down] | dither down method, default: 0, support: {1-scale, "
+           "2-fillMsb, "
            "else-shift}\n");
-    printf("      --dump          [dump_mask] | debug dump flag mask, default: 0x0, support: 0x{1-cfg, 2-reg, 4-blob, "
+    printf("      --dump          [dump_mask] | debug dump flag mask, default: 0x0, support: "
+           "0x{1-cfg, 2-reg, 4-blob, "
            "8-crc, 10-io, 20-med, 40-lut}\n");
     printf("\n");
+}
+
+/**
+ * @brief: Parse packed color argument: (colorrange << 4) | colorspace
+ * @note: colorspace: 0-BT709, 1-BT601, 2-BT2020; colorrange: 0-FULL, 1-LIMIT
+ */
+static int verify_cmd_parse_clrspc(
+    const char *arg, pixfmt_colorspcae_e *clrspc_out, pixfmt_colorrange_e *clrrng_out)
+{
+    if (!arg || !*arg || !clrspc_out || !clrrng_out)
+        return -1;
+
+    char *end = NULL;
+    long  val = strtol(arg, &end, 0);
+    if (end == arg || *end != '\0' || val < 0) {
+        LOGE("invalid clrspc value '%s'! expect (colorrange << 4) | colorspace\n", arg);
+        return -1;
+    }
+
+    int range_val = (int)((val >> 4) & 0xF);
+    int cs_val    = (int)(val & 0xF);
+    if (range_val != 0 && range_val != 1) {
+        LOGE("invalid colorrange %d in '%s'! expect 0(FULL) or 1(LIMIT)\n", range_val, arg);
+        return -1;
+    }
+
+    pixfmt_colorspcae_e cs;
+    switch (cs_val) {
+    case 0:   cs = PIXFMT_CLRSPC_BT709; break;
+    case 1:   cs = PIXFMT_CLRSPC_BT601; break;
+    case 2:   cs = PIXFMT_CLRSPC_BT2020; break;
+    case 0xF: cs = PIXFMT_CLRSPC_UNKNOWN; break;
+    default:
+        LOGE("invalid colorspace %d in '%s'! expect 0(BT709), 1(BT601) or 2(BT2020)\n", cs_val, arg);
+        return -1;
+    }
+
+    *clrspc_out = cs;
+    *clrrng_out = (range_val == 1) ? PIXFMT_CLRRNG_LIMIT : PIXFMT_CLRRNG_FULL;
+    return 0;
 }
 
 int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common_verify_cmd_config *pConfigRet)
@@ -90,13 +141,25 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
     /* set default values frist */
     struct common_verify_cmd_config config = {0};
     memset(&config.src_wid, 0xFF,
-        sizeof(struct common_verify_cmd_config) - offsetof(struct common_verify_cmd_config, src_wid)); // set to -1
+           sizeof(struct common_verify_cmd_config) - offsetof(struct common_verify_cmd_config, src_wid)); // set to -1
+    config.src_fmt    = PIXFMT_INVALID;
+    config.dst_fmt    = PIXFMT_INVALID;
+    config.src_layout = PIXFMT_LAYOUT_TYPE_RASTER;
+    config.dst_layout = PIXFMT_LAYOUT_TYPE_RASTER;
+    memset(&config.src_tile, 0, sizeof(config.src_tile));
+    memset(&config.dst_tile, 0, sizeof(config.dst_tile));
+    config.src_clrspc = PIXFMT_CLRSPC_UNKNOWN;
+    config.src_clrrng = PIXFMT_CLRRNG_FULL;
+    config.dst_clrspc = PIXFMT_CLRSPC_UNKNOWN;
+    config.dst_clrrng = PIXFMT_CLRRNG_FULL;
 
     /* parse cmd args */
     int opt = -1;
     int idx = -1;
     const char *short_option_str = "-hi:w:g:f:r:o:W:G:F:R:n:c:C:p:m:s:"; // -1 for keep unknow option index unchanged
-    while ((opt = getopt_long_only(argc, argv, short_option_str, g_common_verify_arg_supported_options, &idx)) != -1) {
+    while ((opt = getopt_long_only(argc, argv, short_option_str,
+                                   g_common_verify_arg_supported_options, &idx)) != -1)
+    {
         switch (opt) {
         case 0: {
             switch (idx) {
@@ -109,7 +172,8 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
             case 6:  config.dump_flag = strtol(optarg, NULL, 0); break;
             default: break;
             }
-            printf(" - set %dth option: %s = %s\n", idx, g_common_verify_arg_supported_options[idx].name, optarg);
+            printf(" - set %dth option: %s = %s\n", idx,
+                   g_common_verify_arg_supported_options[idx].name, optarg);
         } break;
         case 'h': common_verify_arg_print_usage(argv[0]); return -1;
         case 'i': strncpy(config.input_file, optarg, 1024); break;
@@ -119,12 +183,34 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
         case 'p': strncpy(config.platform_name, optarg, 32); break;
         case 'w': config.src_wid = strtol(optarg, NULL, 0); break;
         case 'g': config.src_hgt = strtol(optarg, NULL, 0); break;
-        case 'f': config.src_fmt = strtol(optarg, NULL, 0); break;
-        case 'r': config.src_clrspc = strtol(optarg, NULL, 0); break;
+        case 'f': {
+            verify_imgfmt_desc_t desc;
+            if (common_verify_imgfmt_parse(optarg, &desc) != 0) {
+                return -1;
+            }
+            config.src_fmt    = desc.fmt;
+            config.src_layout = desc.layout;
+            config.src_tile   = desc.tile;
+        } break;
+        case 'r':
+            if (verify_cmd_parse_clrspc(optarg, &config.src_clrspc, &config.src_clrrng) != 0)
+                return -1;
+            break;
         case 'W': config.dst_wid = strtol(optarg, NULL, 0); break;
         case 'G': config.dst_hgt = strtol(optarg, NULL, 0); break;
-        case 'F': config.dst_fmt = strtol(optarg, NULL, 0); break;
-        case 'R': config.dst_clrspc = strtol(optarg, NULL, 0); break;
+        case 'F': {
+            verify_imgfmt_desc_t desc;
+            if (common_verify_imgfmt_parse(optarg, &desc) != 0) {
+                return -1;
+            }
+            config.dst_fmt    = desc.fmt;
+            config.dst_layout = desc.layout;
+            config.dst_tile   = desc.tile;
+        } break;
+        case 'R':
+            if (verify_cmd_parse_clrspc(optarg, &config.dst_clrspc, &config.dst_clrrng) != 0)
+                return -1;
+            break;
         case 'n': config.nb_frame = strtol(optarg, NULL, 0); break;
         case 'm': config.mode = strtol(optarg, NULL, 0); break;
         case 's': config.seed = strtol(optarg, NULL, 0); break;
@@ -142,12 +228,15 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
         config.src_wid = 1920;
     if (config.src_hgt < 0)
         config.src_hgt = 1080;
-    if (config.src_fmt < 0)
-        config.src_fmt = 0;
+    if (config.src_fmt == PIXFMT_INVALID) {
+        config.src_fmt    = PIXFMT_RGB888;
+        config.src_layout = PIXFMT_LAYOUT_TYPE_RASTER;
+    }
     if (config.src_clrspc < 0)
-        config.src_clrspc = common_verify_imgfmt_is_rgb(config.src_fmt) ? RGBFULL : YUV709F; // default to RGBF/709F
+        config.src_clrspc = PIXFMT_CLRSPC_BT709;
     if (config.src_wid_vir < 0)
-        config.src_wid_vir = ROUND_S32(config.src_wid * common_verify_imgfmt_pitch_ratio(config.src_fmt));
+        config.src_wid_vir =
+            ROUND_S32(config.src_wid * common_verify_imgfmt_pitch_ratio_pixfmt(config.src_fmt));
     if (config.src_hgt_vir < 0)
         config.src_hgt_vir = config.src_hgt;
 
@@ -155,12 +244,15 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
         config.dst_wid = config.src_wid;
     if (config.dst_hgt < 0)
         config.dst_hgt = config.src_hgt;
-    if (config.dst_fmt < 0)
-        config.dst_fmt = (config.src_fmt & 0xF) + 0x10; // default to [0x10, 0x1a], 10bit unpacked data
+    if (config.dst_fmt == PIXFMT_INVALID) {
+        config.dst_fmt    = common_verify_imgfmt_default_dst_fmt(config.src_fmt);
+        config.dst_layout = config.src_layout;
+    }
     if (config.dst_clrspc < 0)
-        config.dst_clrspc = common_verify_imgfmt_is_rgb(config.dst_fmt) ? RGBFULL : YUV709F; // default to RGBF/709F
+        config.dst_clrspc = PIXFMT_CLRSPC_BT709;
     if (config.dst_wid_vir < 0)
-        config.dst_wid_vir = ROUND_S32(config.dst_wid * common_verify_imgfmt_pitch_ratio(config.dst_fmt));
+        config.dst_wid_vir =
+            ROUND_S32(config.dst_wid * common_verify_imgfmt_pitch_ratio_pixfmt(config.dst_fmt));
     if (config.dst_hgt_vir < 0)
         config.dst_hgt_vir = config.dst_hgt;
 
@@ -171,7 +263,8 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
     if (config.output_file[0] == '\0') {
         strncpy(config.output_dir, get_dirname(config.input_file), 1024);
         snprintf(config.output_file, 1024, "%s/verify_out_%dx%d_%s.%s", config.output_dir, config.dst_wid,
-            config.dst_hgt, common_verify_imgfmt_name(config.dst_fmt), common_verify_imgfmt_exten_str(config.dst_fmt));
+                 config.dst_hgt, common_verify_imgfmt_display_name(config.dst_fmt, config.dst_layout),
+                 common_verify_imgfmt_exten_pixfmt(config.dst_fmt));
         printf(" - output_file no set, force update to '%s'!\n", config.output_file);
     }
     else {
@@ -180,8 +273,10 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
         int flag = is_directory(config.output_file);
         if (flag == 1) {
             strncpy(config.output_dir, config.output_file, 1024);
-            snprintf(config.output_file, 1024, "%s/verify_out_%dx%d_%s.%s", config.output_dir, config.dst_wid,
-                config.dst_hgt, common_verify_imgfmt_name(config.dst_fmt), common_verify_imgfmt_exten_str(config.dst_fmt));
+            snprintf(config.output_file, 1024, "%s/verify_out_%dx%d_%s.%s", config.output_dir,
+                     config.dst_wid, config.dst_hgt,
+                     common_verify_imgfmt_display_name(config.dst_fmt, config.dst_layout),
+                     common_verify_imgfmt_exten_pixfmt(config.dst_fmt));
             printf(" - output_file is a directory, force update to: '%s'!\n", config.output_file);
         }
     }
@@ -205,12 +300,18 @@ int common_verify_arg_dump_config(struct common_verify_cmd_config *config)
     LOGI(" - platform name: %s\n", config->platform_name);
     LOGI(" - src_wid: %d (%d)\n", config->src_wid, config->src_wid_vir);
     LOGI(" - src_hgt: %d (%d)\n", config->src_hgt, config->src_hgt_vir);
-    LOGI(" - src_fmt: %#x (%s)\n", config->src_fmt, common_verify_imgfmt_name(config->src_fmt));
-    LOGI(" - src_clrspc: %d (%s)\n", config->src_clrspc, common_verify_clrspc_str(config->src_clrspc));
+    LOGI(" - src_fmt: %d (%s), layout: %d\n", config->src_fmt,
+         common_verify_imgfmt_display_name(config->src_fmt, config->src_layout), config->src_layout);
+    LOGI(" - src_clrspc: %d (%s), src_clrrng: %d (%s)\n", config->src_clrspc,
+         pixfmt_colorspace_str(config->src_clrspc), config->src_clrrng,
+         pixfmt_colorrange_str(config->src_clrrng));
     LOGI(" - dst_wid: %d (%d)\n", config->dst_wid, config->dst_wid_vir);
     LOGI(" - dst_hgt: %d (%d)\n", config->dst_hgt, config->dst_hgt_vir);
-    LOGI(" - dst_fmt: %#x (%s)\n", config->dst_fmt, common_verify_imgfmt_name(config->dst_fmt));
-    LOGI(" - dst_clrspc: %d (%s)\n", config->dst_clrspc, common_verify_clrspc_str(config->dst_clrspc));
+    LOGI(" - dst_fmt: %d (%s), layout: %d\n", config->dst_fmt,
+         common_verify_imgfmt_display_name(config->dst_fmt, config->dst_layout), config->dst_layout);
+    LOGI(" - dst_clrspc: %d (%s), dst_clrrng: %d (%s)\n", config->dst_clrspc,
+         pixfmt_colorspace_str(config->dst_clrspc), config->dst_clrrng,
+         pixfmt_colorrange_str(config->dst_clrrng));
     LOGI(" - nb_frame: %d\n", config->nb_frame);
     LOGI(" - custom mode: %d\n", config->mode);
     LOGI(" - random seed: %d\n", config->seed);

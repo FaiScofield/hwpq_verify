@@ -462,21 +462,19 @@ static void test_pixfmt_rgb_planar(void)
             TEST_ASSERT(pl->plane_offset == (size_t)p * cases[i].plane_size, "%s plane[%d] offset",
                         pixfmt_short_name(cases[i].fmt), p);
         }
-        if (cases[i].planes == 4) {
-            int pitches[4] = {0};
-            TEST_ASSERT(pixfmt_frame_get_min_pitches(cases[i].fmt, 8, pitches) == 0,
-                        "%s min pitches OK", pixfmt_short_name(cases[i].fmt));
-            TEST_ASSERT(pitches[0] == cases[i].pitch && pitches[3] == cases[i].pitch,
-                        "%s four plane pitches", pixfmt_short_name(cases[i].fmt));
-        }
-        const pixfmt_attr_t *attr       = pixfmt_get_attr(cases[i].fmt);
-        int                  pitches[4] = {0};
-        TEST_ASSERT(pixfmt_rgb_get_min_pitch(attr, 8, pitches) == 0, "%s rgb min pitches OK",
-                    pixfmt_short_name(cases[i].fmt));
+        int pitches[4] = {0};
+        TEST_ASSERT(pixfmt_frame_get_min_pitches(cases[i].fmt, 8, pitches) == 0,
+                    "%s min pitches OK", pixfmt_short_name(cases[i].fmt));
         for (int p = 0; p < cases[i].planes; p++) {
-            TEST_ASSERT(pitches[p] == (int)cases[i].pitch, "%s rgb plane[%d] pitch=%d",
+            TEST_ASSERT(pitches[p] == (int)cases[i].pitch, "%s plane[%d] pitch=%d",
                         pixfmt_short_name(cases[i].fmt), p, pitches[p]);
         }
+        const pixfmt_attr_t *attr  = pixfmt_get_attr(cases[i].fmt);
+        int                  pitch = 0;
+        TEST_ASSERT(pixfmt_rgb_get_min_pitch(attr, 8, &pitch) == 0, "%s rgb min pitch OK",
+                    pixfmt_short_name(cases[i].fmt));
+        TEST_ASSERT(pitch == (int)cases[i].pitch, "%s rgb min pitch=%d",
+                    pixfmt_short_name(cases[i].fmt), pitch);
         size_t plane_size = 0;
         size_t total      = pixfmt_rgb_get_framesize(attr, 8, 4, 0, &plane_size);
         TEST_ASSERT(plane_size == cases[i].plane_size && total == cases[i].total,

@@ -26,10 +26,10 @@ int main(int argc, char *const argv[])
 
     void *p_src = NULL, *p_dst = NULL, *p_src_raw = NULL;
     FILE *fp_src = NULL, *fp_dst = NULL;
-    int src_depth = common_verify_imgfmt_depth(config.src_fmt);
-    const int dst_depth = common_verify_imgfmt_depth(config.dst_fmt);
+    int src_depth = pixfmt_depth(config.src_fmt);
+    const int dst_depth = pixfmt_depth(config.dst_fmt);
     const int mid_depth = MAX(src_depth, dst_depth);
-    int mid_fmt = RGB_PLANAR;
+    pixfmt_e mid_fmt = PIXFMT_RGB888_P;
     int mid_fmt_bpp = 24;
     int mid_fmt_size = 0;
     size_t frame_size_max = 0;
@@ -42,7 +42,8 @@ int main(int argc, char *const argv[])
         if (p_src_raw) {
             // update resolution
             config.nb_frame = 1;
-            config.src_fmt = RGB888;
+            config.src_fmt = PIXFMT_RGB888;
+            config.src_layout = PIXFMT_LAYOUT_TYPE_RASTER;
             config.src_wid_vir = config.src_wid * 3;
             config.src_hgt_vir = config.src_hgt;
             src_depth = 8;
@@ -51,7 +52,7 @@ int main(int argc, char *const argv[])
                 config.dst_hgt = config.src_hgt;
                 config.dst_wid = config.src_wid;
                 config.dst_wid_vir = MAX(config.dst_wid_vir,
-                    ROUND_S32(config.dst_wid * common_verify_imgfmt_pitch_ratio(config.dst_fmt)));
+                    ROUND_S32(config.dst_wid * common_verify_imgfmt_pitch_ratio_pixfmt(config.dst_fmt)));
                 config.dst_hgt_vir = MAX(config.dst_hgt_vir, config.dst_hgt);
                 LOGW("dst size updated to: %dx%d, the resolution in dst filename '%s' might not match!\n",
                     config.dst_wid, config.dst_hgt, config.output_file);
@@ -68,11 +69,12 @@ int main(int argc, char *const argv[])
         }
     }
 
-    mid_fmt = common_verify_imgfmt_get_def_planar(config.src_fmt, mid_depth);
-    mid_fmt_bpp = common_verify_imgfmt_bpp(mid_fmt);
+    mid_fmt = common_verify_imgfmt_get_def_planar_pixfmt(config.src_fmt, mid_depth);
+    mid_fmt_bpp = pixfmt_bpp(mid_fmt);
     mid_fmt_size = (config.src_wid * config.src_hgt * mid_fmt_bpp + 7) / 8;
     frame_size_max = config.src_wid_vir * config.src_hgt_vir * 4 * sizeof(uint16_t);
-    LOGI("mid_fmt: %#x(%s), bpp: %d, frame_size: %d\n", mid_fmt, common_verify_imgfmt_name(mid_fmt), mid_fmt_bpp, mid_fmt_size);
+    LOGI("mid_fmt: %d(%s), bpp: %d, frame_size: %d\n", mid_fmt,
+        common_verify_imgfmt_display_name(mid_fmt, PIXFMT_LAYOUT_TYPE_RASTER), mid_fmt_bpp, mid_fmt_size);
 
     p_src = calloc(frame_size_max, 1);
     // p_dst = calloc(frame_size_max, 1);
@@ -90,12 +92,14 @@ int main(int argc, char *const argv[])
         // read src data
         if (is_src_stb_img) {
             if (mid_depth == 8) { // to RGB_planar
-                ret = imgcvt_to_planar_8bit_lsb((uint8_t *)p_src_raw, (uint8_t *)p_src, config.src_wid, config.src_hgt,
-                    config.src_wid_vir, config.src_hgt_vir, config.src_wid, config.src_hgt, config.src_fmt, false, 0);
+                ret = imgcvt_to_planar_8bit_pixfmt((uint8_t *)p_src_raw, (uint8_t *)p_src, config.src_wid,
+                    config.src_hgt, config.src_wid_vir, config.src_hgt_vir, config.src_wid, config.src_hgt,
+                    config.src_fmt, false, 0);
             }
             else if (mid_depth == 10) { // to RGB10l_planar
-                ret = imgcvt_to_planar_10bit_lsb((uint8_t *)p_src_raw, (uint16_t *)p_src, config.src_wid, config.src_hgt,
-                    config.src_wid_vir, config.src_hgt_vir, config.src_wid * 2, config.src_hgt, config.src_fmt, false, 0);
+                ret = imgcvt_to_planar_10bit_pixfmt((uint8_t *)p_src_raw, (uint16_t *)p_src, config.src_wid,
+                    config.src_hgt, config.src_wid_vir, config.src_hgt_vir, config.src_wid * 2, config.src_hgt,
+                    config.src_fmt, false, 0);
             }
             else {
                 LOGE("unsupported mid depth: %d\n", mid_depth);
@@ -103,8 +107,8 @@ int main(int argc, char *const argv[])
             }
         }
         else {
-            ret = image_read_to_planar(fp_src, p_src, k, config.src_wid, config.src_hgt, config.src_wid_vir,
-                config.src_hgt_vir, config.src_fmt, mid_depth, config.dither_up);
+            ret = image_read_to_planar_pixfmt(fp_src, p_src, k, config.src_wid, config.src_hgt, config.src_wid_vir,
+                config.src_hgt_vir, config.src_fmt, config.src_layout, mid_depth, config.dither_up);
         }
         if (ret) {
             LOGE("Failed to read frame #%d from input file '%s'! %s\n", k, config.input_file, strerror(errno));
@@ -116,16 +120,18 @@ int main(int argc, char *const argv[])
         // write planar src data
         if (1) {
             char filename[1024];
-            snprintf(filename, 1023, "%s_midFmt_%s.%s", config.output_file, common_verify_imgfmt_name(mid_fmt),
-                common_verify_imgfmt_exten_str(mid_fmt));
+            snprintf(filename, 1023, "%s_midFmt_%s.%s", config.output_file,
+                common_verify_imgfmt_display_name(mid_fmt, PIXFMT_LAYOUT_TYPE_RASTER),
+                common_verify_imgfmt_exten_pixfmt(mid_fmt));
             FILE *fp = fopen(filename, "wb");
             fwrite(p_src, 1, mid_fmt_size, fp);
             fclose(fp);
         }
 
         // write dst data
-        ret = image_write_from_plannar(fp_dst, p_src, k, config.dst_wid, config.dst_hgt, config.dst_wid_vir,
-            config.dst_hgt_vir, config.dst_fmt, mid_depth, config.dither_dn);
+        ret = image_write_from_planar_pixfmt(fp_dst, p_src, k, config.dst_wid, config.dst_hgt,
+            config.dst_wid_vir, config.dst_hgt_vir, config.src_fmt, config.dst_fmt, config.dst_layout, mid_depth,
+            config.dither_dn);
         if (ret) {
             LOGE("Failed to write frame #%d to output file '%s'! %s\n", k, config.output_file, strerror(errno));
             break;

@@ -1013,6 +1013,20 @@ const pixfmt_attr_t g_pixfmt_attr_table[PIXFMT_NB_COUNT] =
                              .alias      = NULL,
                              },
 
+        [PIXFMT_YUV400_Y10BP] =
+            {
+                             .fmt_id     = PIXFMT_YUV400_Y10BP,
+                             .base_type  = PIXFMT_TYPE_YUV,
+                             .desc       = {.yuv = &g_yuv_desc_yuv400},
+                             .bit_align  = PIXFMT_BIT_PACKED,
+                             .bpp        = 10,
+                             .depth      = 10,
+                             .nb_comps   = 1,
+                             .full_name  = "yuv400y10bp",
+                             .short_name = "y10bp",
+                             .alias      = "yuv400_y10bp",
+                             },
+
         [PIXFMT_YUV044_UV88] =
             {
                              .fmt_id     = PIXFMT_YUV044_UV88,

@@ -9,6 +9,9 @@
 #include "verify_com.h"
 
 #include <assert.h>
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 
@@ -372,9 +375,7 @@ bool pixfmt_frame_fill(pixfmt_frame_t *frame)
         if (frame->clrspc == (pixfmt_colorspcae_e)0 || frame->clrspc == PIXFMT_CLRSPC_UNKNOWN)
             frame->clrspc = PIXFMT_CLRSPC_BT709;
     }
-    if (frame->clrrng == (pixfmt_colorrange_e)0)
-        frame->clrrng = PIXFMT_CLRRNG_FULL;
-
+    /* full range is the zero/default value; limited range is preserved */
     return true;
 }
 
@@ -630,8 +631,16 @@ int pixfmt_frame_get_min_pitches(pixfmt_e fmt, int wid, int *retPitchesx3)
     if (!attr)
         return PIXFMT_INVALID;
 
-    if (attr->base_type == PIXFMT_TYPE_RGB)
-        return pixfmt_rgb_get_min_pitch(attr, wid, retPitchesx3);
+    if (attr->base_type == PIXFMT_TYPE_RGB) {
+        int ret = pixfmt_rgb_get_min_pitch(attr, wid, retPitchesx3);
+        if (ret != 0)
+            return ret;
+        if (attr->desc.rgb && attr->desc.rgb->is_planar) {
+            for (int i = 1; i < attr->nb_comps; i++)
+                retPitchesx3[i] = retPitchesx3[0];
+        }
+        return 0;
+    }
     if (attr->base_type == PIXFMT_TYPE_YUV)
         return pixfmt_yuv_get_min_pitches(attr, wid, retPitchesx3);
 
@@ -672,4 +681,89 @@ void pixfmt_frame_dump_info(const pixfmt_frame_t *frame)
              frame->u.fbc.version, frame->u.fbc.block_w, frame->u.fbc.block_h, frame->u.fbc.header_stride,
              frame->u.fbc.header_size, frame->u.fbc.payload_offset, frame->u.fbc.payload_size);
     }
+}
+
+/**
+ * @brief: Read raw frame data from file into frame buffers
+ * @note: geometry is rebuild by pixfmt_frame_fill(); bos[].addr is allocated when NULL
+ */
+void pixfmt_frame_read(const char *filename, pixfmt_frame_t *frame)
+{
+    if (!filename || !frame) {
+        LOGE("pixfmt_frame_read: invalid filename or frame!\n");
+        return;
+    }
+
+    FILE *fp = fopen(filename, "rb");
+    if (!fp) {
+        LOGE("pixfmt_frame_read: failed to open '%s'! %s\n", filename, strerror(errno));
+        return;
+    }
+
+    if (!pixfmt_frame_fill(frame)) {
+        LOGE("pixfmt_frame_read: failed to fill frame geometry!\n");
+        fclose(fp);
+        return;
+    }
+
+    for (uint32_t i = 0; i < frame->nb_bos && i < PIXFMT_MAX_BOS; i++) {
+        size_t bos_size = frame->bos[i].size;
+        if (bos_size == 0)
+            continue;
+        if (!frame->bos[i].addr) {
+            frame->bos[i].addr = malloc(bos_size);
+            if (!frame->bos[i].addr) {
+                LOGE("pixfmt_frame_read: failed to allocate bos[%u] size %zu!\n", i, bos_size);
+                break;
+            }
+        }
+        size_t read_size = fread(frame->bos[i].addr, 1, bos_size, fp);
+        if (read_size != bos_size) {
+            LOGE("pixfmt_frame_read: read bos[%u] size %zu != %zu from '%s'!\n", i, read_size,
+                 bos_size, filename);
+            break;
+        }
+    }
+
+    fclose(fp);
+}
+
+/**
+ * @brief: Write raw frame data from frame buffers to file
+ */
+void pixfmt_frame_write(const char *filename, pixfmt_frame_t *frame)
+{
+    if (!filename || !frame) {
+        LOGE("pixfmt_frame_write: invalid filename or frame!\n");
+        return;
+    }
+
+    if (!pixfmt_frame_fill(frame)) {
+        LOGE("pixfmt_frame_write: failed to fill frame geometry!\n");
+        return;
+    }
+
+    FILE *fp = fopen(filename, "wb");
+    if (!fp) {
+        LOGE("pixfmt_frame_write: failed to open '%s'! %s\n", filename, strerror(errno));
+        return;
+    }
+
+    for (uint32_t i = 0; i < frame->nb_bos && i < PIXFMT_MAX_BOS; i++) {
+        size_t bos_size = frame->bos[i].size;
+        if (bos_size == 0)
+            continue;
+        if (!frame->bos[i].addr) {
+            LOGE("pixfmt_frame_write: bos[%u] addr is NULL!\n", i);
+            break;
+        }
+        size_t write_size = fwrite(frame->bos[i].addr, 1, bos_size, fp);
+        if (write_size != bos_size) {
+            LOGE("pixfmt_frame_write: write bos[%u] size %zu != %zu to '%s'!\n", i, write_size,
+                 bos_size, filename);
+            break;
+        }
+    }
+
+    fclose(fp);
 }

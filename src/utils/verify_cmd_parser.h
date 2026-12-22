@@ -41,27 +41,32 @@ extern "C" {
 
 /* common verify arguments */
 struct common_verify_cmd_config {
-    char input_file[1024];  // input raw file
-    char output_file[1024]; // output raw file
-    char output_dir[1024];  // parsed from 'output_file'
-    char config_file[1024]; // '.json' config file
-    char crc_file[1024];    // '.txt' file to record CRC values. NOTE: opened by mode 'a'
-    char platform_name[32]; // RK3576/RK3572/...
+    char input_file[1024];            // input raw file
+    char output_file[1024];           // output raw file
+    char output_dir[1024];            // parsed from 'output_file'
+    char config_file[1024];           // '.json' config file
+    char crc_file[1024];              // '.txt' file to record CRC values. NOTE: opened by mode 'a'
+    char platform_name[32];           // RK3576/RK3572/...
 
-    int src_wid;     // defaut: 1920
-    int src_hgt;     // default: 1080
-    int src_wid_vir; // default: src_wid
-    int src_hgt_vir; // default: src_hgt
-    int src_fmt;     // {0-yuv444p, 1-nyuv444sp(nv24), 2-yuv444i, 3-rgb888, 4-rgba8888}
-                     //   (+10 for 10bit lsb unpacked; +20 for 10bit packed)
-    int src_clrspc;  // {0/1(RGBL/F), 2/3(601L/F), 4/5(709L/F), 8/9(2020L/F)}
+    int                  src_wid;     // defaut: 1920
+    int                  src_hgt;     // default: 1080
+    int                  src_wid_vir; // default: src_wid
+    int                  src_hgt_vir; // default: src_hgt
+    pixfmt_e             src_fmt;
+    pixfmt_layout_type_e src_layout;
+    pixfmt_layout_tile_t src_tile;
+    pixfmt_colorspcae_e  src_clrspc;  // low nibble of (colorrange << 4) | colorspace
+    pixfmt_colorrange_e  src_clrrng;  // high nibble of (colorrange << 4) | colorspace
 
-    int dst_wid;     // default: 1920
-    int dst_hgt;     // default: 1080
-    int dst_wid_vir; // default: dst_wid
-    int dst_hgt_vir; // default: dst_hgt
-    int dst_fmt;     // same to src_fmt
-    int dst_clrspc;  // same to src_clrspc
+    int                  dst_wid;     // default: 1920
+    int                  dst_hgt;     // default: 1080
+    int                  dst_wid_vir; // default: dst_wid
+    int                  dst_hgt_vir; // default: dst_hgt
+    pixfmt_e             dst_fmt;
+    pixfmt_layout_type_e dst_layout;
+    pixfmt_layout_tile_t dst_tile;
+    pixfmt_colorspcae_e  dst_clrspc;
+    pixfmt_colorrange_e  dst_clrrng;
 
     int dither_up; // dither up method, default: 0, range: {1-scale, 2-fillMsb, else-shift}
     int dither_dn; // dither down method, default: 0

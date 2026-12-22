@@ -536,7 +536,7 @@ int main(int argc, char *const argv[])
         p_src_stb = read_stb_image_auto(config.input_file, &config.src_wid, &config.src_hgt, &nb_channels, 3);
         if (p_src_stb) {
             config.nb_frame = 1;
-            config.src_fmt = RGB888;
+            config.src_fmt = PIXFMT_RGB888;
             config.src_wid_vir = config.src_wid * 3;
             config.src_hgt_vir = config.src_hgt;
             bIsInputYuv = false;
@@ -603,7 +603,7 @@ int main(int argc, char *const argv[])
     dciSetDefaultParams(&dci_proc_param);
     dci_proc_param.dci_enable = 1;
     dci_proc_param.dci_mode = config.mode >= 0 ? config.mode : 1;
-    dci_proc_param.is_src_fullrange = common_verify_clrspc_is_full_range(config.src_clrspc);
+    dci_proc_param.is_src_fullrange = (config.src_clrrng == PIXFMT_CLRRNG_FULL);
     dci_proc_param.pixel_format = get_dci_pixel_format(config.src_fmt);
     // dci_proc_param.clahe.enable = config2.clahe_en;
     // dci_proc_param.clahe.clip_value = config2.clahe_clip_value;
@@ -748,7 +748,7 @@ int main(int argc, char *const argv[])
         }
 
         fill_img_info(&dci_proc_param.src_info, config.src_wid, config.src_hgt,
-            need_rgb_input_pack ? RGB_101010LSB : config.src_fmt, p_src_y, p_src_u, p_src_v);
+            need_rgb_input_pack ? (int)RGB_101010LSB : (int)config.src_fmt, p_src_y, p_src_u, p_src_v);
         fill_img_info(&dci_proc_param.dst_info, config.dst_wid, config.dst_hgt, dci_dst_fmt, p_dst_y, p_dst_u, p_dst_v);
         dci_proc_param.frame_idx = k;
         dci_proc_param.frame_num = config.nb_frame;

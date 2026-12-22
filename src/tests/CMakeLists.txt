@@ -18,7 +18,6 @@ target_link_libraries(test_verify_com ${VERIFY_LIBS})
 # test_pixfmt
 add_executable(test_pixfmt
     ${CMAKE_CURRENT_LIST_DIR}/test_pixfmt.c
-    $<TARGET_OBJECTS:pixfmt>
 )
 target_link_libraries(test_pixfmt ${VERIFY_LIBS})
 

@@ -24,8 +24,8 @@ typedef enum pixfmt_colorspcae {
 const char *pixfmt_colorspace_str(pixfmt_colorspcae_e clrspc);
 
 typedef enum pixfmt_colorrange {
-    PIXFMT_CLRRNG_LIMIT = 0,
-    PIXFMT_CLRRNG_FULL  = 1,
+    PIXFMT_CLRRNG_FULL  = 0,
+    PIXFMT_CLRRNG_LIMIT = 1,
 } pixfmt_colorrange_e;
 const char *pixfmt_colorrange_str(pixfmt_colorrange_e clrrng);
 
@@ -178,6 +178,9 @@ extern int pixfmt_frame_get_min_pitches(pixfmt_e fmt, int wid, int *retPitchesx3
 /// @brief: Dump the frame attributes
 extern void pixfmt_frame_dump_info(const pixfmt_frame_t *frame);
 extern void pixfmt_frame_dump_data(const pixfmt_frame_t *frame, const char *filename);
+
+extern void pixfmt_frame_read(const char *filename, pixfmt_frame_t *frame);
+extern void pixfmt_frame_write(const char *filename, pixfmt_frame_t *frame);
 
 #ifdef __cplusplus
 }

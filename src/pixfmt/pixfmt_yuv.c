@@ -364,6 +364,7 @@ int pixfmt_yuv_get_min_align_width(const pixfmt_attr_t *attr, int wid, int *retA
         case PIXFMT_YUV400_R1:     align = 8; break;
         case PIXFMT_YUV400_R2:     align = 4; break;
         case PIXFMT_YUV400_R4:     align = 2; break;
+        case PIXFMT_YUV400_Y10BP:  align = 4; break;
         default:                   LOGW("Unknown bitpacked format for %s!", __func__); break;
         }
     }

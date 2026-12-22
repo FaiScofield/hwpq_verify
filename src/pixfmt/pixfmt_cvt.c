@@ -503,6 +503,1475 @@ static int pixfmt_cvt_impl_r2r_planar(const pixfmt_frame_t *frame0,
     return 0;
 }
 
+/**
+ * @brief: Scale one RGB component value proportionally between bit depths
+ */
+static uint32_t pixfmt_cvt_rgb_scale_prop(uint32_t val, int src_bits, int dst_bits)
+{
+    if (src_bits == dst_bits)
+        return val;
+    uint32_t src_max = pixfmt_cvt_comp_mask(src_bits);
+    uint32_t dst_max = pixfmt_cvt_comp_mask(dst_bits);
+    if (src_max == 0)
+        return 0;
+    return (uint32_t)(((uint64_t)val * dst_max + src_max / 2) / src_max);
+}
+
+/**
+ * @brief: Read one RGB component from a planar plane
+ */
+static uint32_t pixfmt_cvt_rgb_read_planar_comp(const uint8_t *ptr, int comp_bytes, uint32_t mask)
+{
+    if (comp_bytes == 1)
+        return (uint32_t)(*ptr) & mask;
+    if (comp_bytes == 2) {
+        uint16_t val = 0;
+        memcpy(&val, ptr, sizeof(val));
+        return (uint32_t)val & mask;
+    }
+    if (comp_bytes == 4) {
+        uint32_t val = 0;
+        memcpy(&val, ptr, sizeof(val));
+        return val & mask;
+    }
+    return 0;
+}
+
+/**
+ * @brief: Write one RGB component to a planar plane
+ */
+static void pixfmt_cvt_rgb_write_planar_comp(uint8_t *ptr, int comp_bytes, uint32_t val)
+{
+    if (comp_bytes == 1) {
+        *ptr = (uint8_t)val;
+    }
+    else if (comp_bytes == 2) {
+        uint16_t v = (uint16_t)val;
+        memcpy(ptr, &v, sizeof(v));
+    }
+    else if (comp_bytes == 4) {
+        memcpy(ptr, &val, sizeof(val));
+    }
+}
+
+/**
+ * @brief: Convert RGB raster frame between two RGB formats (interleaved or planar)
+ * @note: for planar formats, all planes share the same row stride and are tightly packed
+ */
+int pixfmt_cvt_rgb(const void *src,
+                   int         sfmt,
+                   int         sstride,
+                   void       *dst,
+                   int         dfmt,
+                   int         dstride,
+                   int         wid,
+                   int         hgt,
+                   int         dither)
+{
+    (void)dither;
+    if (!src || !dst || sstride <= 0 || dstride <= 0 || wid <= 0 || hgt <= 0) {
+        LOGE("pixfmt_cvt_rgb: invalid arguments!\n");
+        return -1;
+    }
+
+    const pixfmt_attr_t *sattr = pixfmt_get_attr((pixfmt_e)sfmt);
+    const pixfmt_attr_t *dattr = pixfmt_get_attr((pixfmt_e)dfmt);
+    if (!sattr || sattr->base_type != PIXFMT_TYPE_RGB || !sattr->desc.rgb || !dattr ||
+        dattr->base_type != PIXFMT_TYPE_RGB || !dattr->desc.rgb) {
+        LOGE("pixfmt_cvt_rgb: not RGB formats src=%d dst=%d!\n", sfmt, dfmt);
+        return -1;
+    }
+
+    const pixfmt_rgb_desc_t *sdesc       = sattr->desc.rgb;
+    const pixfmt_rgb_desc_t *ddesc       = dattr->desc.rgb;
+    const bool               s_planar    = sdesc->is_planar;
+    const bool               d_planar    = ddesc->is_planar;
+    const bool               s_has_alpha = (sdesc->comp_bits[3] > 0);
+    const bool               d_has_alpha = (ddesc->comp_bits[3] > 0);
+    const uint32_t           d_alpha_max = d_has_alpha ? pixfmt_cvt_comp_mask(ddesc->comp_bits[3]) : 0;
+
+    int s_seq[4] = {0}, d_seq[4] = {0};
+    int s_off[4] = {0}, d_off[4] = {0};
+    int s_shift[4] = {0}, d_shift[4] = {0};
+    int s_mask[4] = {0}, d_mask[4] = {0};
+    int s_pbytes = 0, d_pbytes = 0;
+    int s_slen = 0, d_slen = 0;
+    int s_plane_of_comp[4] = {-1, -1, -1, -1};
+    int d_plane_of_comp[4] = {-1, -1, -1, -1};
+    int s_plane_sb[4] = {1, 1, 1, 1};
+    int d_plane_sb[4] = {1, 1, 1, 1};
+    bool s_packed = false, d_packed = false;
+
+    if (s_planar) {
+        s_slen = pixfmt_cvt_rgb_comp_seq(sdesc, s_seq);
+        for (int p = 0; p < s_slen; p++) {
+            int ci = s_seq[p];
+            s_plane_of_comp[ci] = p;
+            s_plane_sb[p]       = pixfmt_cvt_planar_comp_bytes(sdesc->comp_bits[ci]);
+            if (s_plane_sb[p] <= 0 || s_plane_sb[p] > 4) {
+                LOGE("pixfmt_cvt_rgb: unsupported planar comp bytes %d!\n", s_plane_sb[p]);
+                return -1;
+            }
+        }
+    }
+    else {
+        s_packed = pixfmt_is_bitpacked(sattr->bit_align);
+        pixfmt_cvt_rgb_calc_param(sattr, s_seq, &s_slen, s_off, s_shift, s_mask, &s_pbytes);
+    }
+
+    if (d_planar) {
+        d_slen = pixfmt_cvt_rgb_comp_seq(ddesc, d_seq);
+        for (int p = 0; p < d_slen; p++) {
+            int ci = d_seq[p];
+            d_plane_of_comp[ci] = p;
+            d_plane_sb[p]       = pixfmt_cvt_planar_comp_bytes(ddesc->comp_bits[ci]);
+            if (d_plane_sb[p] <= 0 || d_plane_sb[p] > 4) {
+                LOGE("pixfmt_cvt_rgb: unsupported planar comp bytes %d!\n", d_plane_sb[p]);
+                return -1;
+            }
+        }
+    }
+    else {
+        d_packed = pixfmt_is_bitpacked(dattr->bit_align);
+        pixfmt_cvt_rgb_calc_param(dattr, d_seq, &d_slen, d_off, d_shift, d_mask, &d_pbytes);
+    }
+
+    for (int y = 0; y < hgt; y++) {
+        const uint8_t *srow[4] = {NULL, NULL, NULL, NULL};
+        uint8_t       *drow[4] = {NULL, NULL, NULL, NULL};
+        const uint8_t *sptr    = NULL;
+        uint8_t       *dptr    = NULL;
+
+        if (s_planar) {
+            for (int p = 0; p < s_slen; p++) {
+                int ci = s_seq[p];
+                srow[ci] = (const uint8_t *)src + (size_t)p * sstride * hgt + (size_t)y * sstride;
+            }
+        }
+        else {
+            sptr = (const uint8_t *)src + (size_t)y * sstride;
+        }
+
+        if (d_planar) {
+            for (int p = 0; p < d_slen; p++) {
+                int ci = d_seq[p];
+                drow[ci] = (uint8_t *)dst + (size_t)p * dstride * hgt + (size_t)y * dstride;
+            }
+        }
+        else {
+            dptr = (uint8_t *)dst + (size_t)y * dstride;
+        }
+
+        for (int x = 0; x < wid; x++) {
+            uint32_t v[4]   = {0, 0, 0, 0};
+            uint32_t out[4] = {0, 0, 0, 0};
+
+            if (s_planar) {
+                for (int ci = 0; ci < 4; ci++) {
+                    int p = s_plane_of_comp[ci];
+                    if (p < 0)
+                        continue;
+                    int      sb   = s_plane_sb[p];
+                    uint32_t mask = pixfmt_cvt_comp_mask(sdesc->comp_bits[ci]);
+                    if (sb == 1)
+                        v[ci] = (uint32_t)srow[ci][x] & mask;
+                    else
+                        v[ci] = pixfmt_cvt_rgb_read_planar_comp(srow[ci] + (size_t)x * sb, sb, mask);
+                }
+            }
+            else {
+                if (!sptr)
+                    return -1;
+                v[0] = pixfmt_cvt_rgb_read_comp(sptr, s_off[0], s_shift[0], s_mask[0], s_packed,
+                                                s_pbytes);
+                v[1] = pixfmt_cvt_rgb_read_comp(sptr, s_off[1], s_shift[1], s_mask[1], s_packed,
+                                                s_pbytes);
+                v[2] = pixfmt_cvt_rgb_read_comp(sptr, s_off[2], s_shift[2], s_mask[2], s_packed,
+                                                s_pbytes);
+                if (s_has_alpha)
+                    v[3] = pixfmt_cvt_rgb_read_comp(sptr, s_off[3], s_shift[3], s_mask[3],
+                                                    s_packed, s_pbytes);
+            }
+
+            out[0] = pixfmt_cvt_rgb_scale_prop(v[0], sdesc->comp_bits[0], ddesc->comp_bits[0]);
+            out[1] = pixfmt_cvt_rgb_scale_prop(v[1], sdesc->comp_bits[1], ddesc->comp_bits[1]);
+            out[2] = pixfmt_cvt_rgb_scale_prop(v[2], sdesc->comp_bits[2], ddesc->comp_bits[2]);
+            if (d_has_alpha) {
+                if (s_has_alpha)
+                    out[3] = pixfmt_cvt_rgb_scale_prop(v[3], sdesc->comp_bits[3],
+                                                       ddesc->comp_bits[3]);
+                else
+                    out[3] = d_alpha_max;
+            }
+
+            if (d_planar) {
+                for (int ci = 0; ci < 4; ci++) {
+                    int p = d_plane_of_comp[ci];
+                    if (p < 0)
+                        continue;
+                    int      sb   = d_plane_sb[p];
+                    uint32_t mask = pixfmt_cvt_comp_mask(ddesc->comp_bits[ci]);
+                    uint32_t val  = out[ci] & mask;
+                    if (sb == 1)
+                        drow[ci][x] = (uint8_t)val;
+                    else
+                        pixfmt_cvt_rgb_write_planar_comp(drow[ci] + (size_t)x * sb, sb, val);
+                }
+            }
+            else {
+                if (!dptr)
+                    return -1;
+                memset(dptr, 0, d_pbytes);
+                pixfmt_cvt_rgb_write_comp(dptr, d_off[0], d_shift[0], d_mask[0], out[0], d_packed,
+                                          d_pbytes);
+                pixfmt_cvt_rgb_write_comp(dptr, d_off[1], d_shift[1], d_mask[1], out[1], d_packed,
+                                          d_pbytes);
+                pixfmt_cvt_rgb_write_comp(dptr, d_off[2], d_shift[2], d_mask[2], out[2], d_packed,
+                                          d_pbytes);
+                if (d_has_alpha)
+                    pixfmt_cvt_rgb_write_comp(dptr, d_off[3], d_shift[3], d_mask[3], out[3],
+                                              d_packed, d_pbytes);
+            }
+
+            if (!s_planar)
+                sptr += s_pbytes;
+            if (!d_planar)
+                dptr += d_pbytes;
+        }
+    }
+
+    return 0;
+}
+
+/* ================= YUV raster conversion implementation ================= */
+typedef struct pixfmt_cvt_yuv_info {
+    const pixfmt_attr_t     *attr;
+    const pixfmt_yuv_desc_t *desc;
+    pixfmt_e                 fmt;
+    int                      wid;
+    int                      hgt;
+    int                      cw;
+    int                      ch;
+    int                      depth;
+    uint32_t                 max_val;
+    bool                     has_luma;
+    bool                     has_chroma;
+} pixfmt_cvt_yuv_info_t;
+
+/**
+ * @brief: Get the component character of a YUV order at the given position
+ */
+static char pixfmt_cvt_yuv_order_char(pixfmt_yuv_order_e order, int pos)
+{
+    const char *str = NULL;
+    switch (order) {
+    case PIXFMT_YUV_ORDER_YUV:  str = "YUV";  break;
+    case PIXFMT_YUV_ORDER_YVU:  str = "YVU";  break;
+    case PIXFMT_YUV_ORDER_UYV:  str = "UYV";  break;
+    case PIXFMT_YUV_ORDER_VYU:  str = "VYU";  break;
+    case PIXFMT_YUV_ORDER_YUYV: str = "YUYV"; break;
+    case PIXFMT_YUV_ORDER_YVYU: str = "YVYU"; break;
+    case PIXFMT_YUV_ORDER_UYVY: str = "UYVY"; break;
+    case PIXFMT_YUV_ORDER_VYUY: str = "VYUY"; break;
+    default:                    return '\0';
+    }
+    int len = (order >= PIXFMT_YUV_ORDER_YUYV) ? 4 : 3;
+    if (pos < 0 || pos >= len)
+        return '\0';
+    return str[pos];
+}
+
+/**
+ * @brief: Get the bit mask of one sample depth
+ */
+static uint32_t pixfmt_cvt_yuv_depth_mask(int depth)
+{
+    return (depth >= 32) ? 0xFFFFFFFFu : ((1u << depth) - 1u);
+}
+
+/**
+ * @brief: Initialize YUV raster conversion geometry info
+ */
+static int pixfmt_cvt_yuv_info_init(pixfmt_e fmt, int wid, int hgt, pixfmt_cvt_yuv_info_t *info)
+{
+    memset(info, 0, sizeof(*info));
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
+    if (!attr || attr->base_type != PIXFMT_TYPE_YUV || !attr->desc.yuv) {
+        LOGE("pixfmt_cvt_yuv: invalid YUV format %d!\n", fmt);
+        return -1;
+    }
+    const pixfmt_yuv_desc_t *desc = attr->desc.yuv;
+    if (!pixfmt_yuv_desc_is_valid(desc)) {
+        LOGE("pixfmt_cvt_yuv: invalid YUV desc for format %d!\n", fmt);
+        return -1;
+    }
+    if (wid <= 0 || hgt <= 0)
+        return -1;
+
+    info->attr       = attr;
+    info->desc       = desc;
+    info->fmt        = fmt;
+    info->wid        = wid;
+    info->hgt        = hgt;
+    info->depth      = attr->depth;
+    info->max_val    = pixfmt_cvt_yuv_depth_mask(attr->depth);
+    info->has_luma   = (desc->sampling != PIXFMT_YUV_SAMPLING_044);
+    info->has_chroma = (desc->sampling != PIXFMT_YUV_SAMPLING_400);
+
+    if (info->has_chroma) {
+        switch (desc->sampling) {
+        case PIXFMT_YUV_SAMPLING_444: info->cw = wid;     info->ch = hgt;     break;
+        case PIXFMT_YUV_SAMPLING_422: info->cw = wid / 2; info->ch = hgt;     break;
+        case PIXFMT_YUV_SAMPLING_420: info->cw = wid / 2; info->ch = hgt / 2; break;
+        case PIXFMT_YUV_SAMPLING_440: info->cw = wid;     info->ch = hgt / 2; break;
+        case PIXFMT_YUV_SAMPLING_411: info->cw = wid / 4; info->ch = hgt;     break;
+        case PIXFMT_YUV_SAMPLING_410: info->cw = wid / 4; info->ch = hgt / 4; break;
+        case PIXFMT_YUV_SAMPLING_044: info->cw = wid;     info->ch = hgt;     break;
+        default:                      return -1;
+        }
+        if (info->cw <= 0 || info->ch <= 0)
+            return -1;
+    }
+    return 0;
+}
+
+/**
+ * @brief: Read one scalar YUV sample from unpacked/16bit storage
+ */
+static uint32_t pixfmt_cvt_yuv_read_scalar(const uint8_t *ptr, const pixfmt_attr_t *attr)
+{
+    if (attr->depth > 8) {
+        uint16_t v = 0;
+        memcpy(&v, ptr, sizeof(v));
+        if (attr->bit_align == PIXFMT_MSB_ALIGN) {
+            if (attr->depth < 16)
+                v = (uint16_t)(v >> (16 - attr->depth));
+        }
+        else {
+            v = (uint16_t)(v & pixfmt_cvt_yuv_depth_mask(attr->depth));
+        }
+        return (uint32_t)v;
+    }
+    return (uint32_t)(*ptr) & pixfmt_cvt_yuv_depth_mask(attr->depth);
+}
+
+/**
+ * @brief: Write one scalar YUV sample to unpacked/16bit storage
+ */
+static void pixfmt_cvt_yuv_write_scalar(uint8_t *ptr, const pixfmt_attr_t *attr, uint32_t val)
+{
+    uint32_t mask = pixfmt_cvt_yuv_depth_mask(attr->depth);
+    val          &= mask;
+    if (attr->depth > 8) {
+        uint16_t v = (uint16_t)val;
+        if (attr->bit_align == PIXFMT_MSB_ALIGN && attr->depth < 16)
+            v = (uint16_t)(val << (16 - attr->depth));
+        memcpy(ptr, &v, sizeof(v));
+    }
+    else {
+        *ptr = (uint8_t)val;
+    }
+}
+
+/**
+ * @brief: Unpack 4 x 10bit values from 5 bytes, LSB first
+ */
+static void pixfmt_cvt_yuv_unpack_bit10_4(const uint8_t *src, uint32_t vals[4])
+{
+    vals[0] = (uint32_t)src[0] | ((uint32_t)(src[1] & 0x03) << 8);
+    vals[1] = (uint32_t)(src[1] >> 2) | ((uint32_t)(src[2] & 0x0F) << 6);
+    vals[2] = (uint32_t)(src[2] >> 4) | ((uint32_t)(src[3] & 0x3F) << 4);
+    vals[3] = (uint32_t)(src[3] >> 6) | ((uint32_t)src[4] << 2);
+}
+
+/**
+ * @brief: Pack 4 x 10bit values into 5 bytes, LSB first
+ */
+static void pixfmt_cvt_yuv_pack_bit10_4(uint8_t *dst, const uint32_t vals[4])
+{
+    dst[0] = (uint8_t)(vals[0] & 0xFF);
+    dst[1] = (uint8_t)(((vals[1] & 0x3F) << 2) | ((vals[0] >> 8) & 0x03));
+    dst[2] = (uint8_t)(((vals[2] & 0x0F) << 4) | ((vals[1] >> 6) & 0x0F));
+    dst[3] = (uint8_t)(((vals[3] & 0x03) << 6) | ((vals[2] >> 4) & 0x3F));
+    dst[4] = (uint8_t)((vals[3] >> 2) & 0xFF);
+}
+
+/**
+ * @brief: Read one sub-byte sample (R1/R2/R4, MSB first in byte)
+ */
+static uint32_t pixfmt_cvt_yuv_read_subbyte(const uint8_t *row, int x, int depth)
+{
+    int group = 8 / depth;
+    int shift = 8 - depth * ((x % group) + 1);
+    return (uint32_t)(row[x / group] >> shift) & pixfmt_cvt_yuv_depth_mask(depth);
+}
+
+/**
+ * @brief: Write one sub-byte sample (R1/R2/R4, MSB first in byte)
+ */
+static void pixfmt_cvt_yuv_write_subbyte(uint8_t *row, int x, int depth, uint32_t val)
+{
+    int     group = 8 / depth;
+    int     shift = 8 - depth * ((x % group) + 1);
+    uint8_t mask  = (uint8_t)(pixfmt_cvt_yuv_depth_mask(depth) << shift);
+    row[x / group] = (uint8_t)((row[x / group] & ~mask) |
+                               ((val & pixfmt_cvt_yuv_depth_mask(depth)) << shift));
+}
+
+/**
+ * @brief: Decode one luma plane row region into canonical uint16 samples
+ */
+static int pixfmt_cvt_yuv_decode_luma(
+    const pixfmt_attr_t *attr, const uint8_t *plane, int pitch, int wid, int hgt, uint16_t *dst)
+{
+    if (!plane || !dst || pitch <= 0)
+        return -1;
+
+    if (attr->bit_align == PIXFMT_BIT_PACKED && attr->depth <= 4) {
+        int group = 8 / attr->depth;
+        if (wid % group != 0) {
+            LOGE("pixfmt_cvt_yuv_decode_luma: width %d not aligned to %d!\n", wid, group);
+            return -1;
+        }
+        for (int y = 0; y < hgt; y++) {
+            const uint8_t *row = plane + (size_t)y * pitch;
+            for (int x = 0; x < wid; x++)
+                dst[(size_t)y * wid + x] = (uint16_t)pixfmt_cvt_yuv_read_subbyte(row, x, attr->depth);
+        }
+        return 0;
+    }
+    if (attr->bit_align == PIXFMT_BIT_PACKED && attr->depth == 10) {
+        if (wid % 4 != 0) {
+            LOGE("pixfmt_cvt_yuv_decode_luma: width %d not aligned to 4!\n", wid);
+            return -1;
+        }
+        for (int y = 0; y < hgt; y++) {
+            const uint8_t *row = plane + (size_t)y * pitch;
+            for (int x = 0; x < wid; x += 4) {
+                uint32_t vals[4] = {0};
+                pixfmt_cvt_yuv_unpack_bit10_4(row + (size_t)(x / 4) * 5, vals);
+                for (int k = 0; k < 4; k++)
+                    dst[(size_t)y * wid + x + k] = (uint16_t)vals[k];
+            }
+        }
+        return 0;
+    }
+
+    int sb = (attr->depth > 8) ? 2 : 1;
+    for (int y = 0; y < hgt; y++) {
+        const uint8_t *row = plane + (size_t)y * pitch;
+        for (int x = 0; x < wid; x++)
+            dst[(size_t)y * wid + x] =
+                (uint16_t)pixfmt_cvt_yuv_read_scalar(row + (size_t)x * sb, attr);
+    }
+    return 0;
+}
+
+/**
+ * @brief: Encode canonical uint16 luma samples into one luma plane
+ */
+static int pixfmt_cvt_yuv_encode_luma(const pixfmt_attr_t *attr,
+                                      uint8_t             *plane,
+                                      int                  pitch,
+                                      int                  wid,
+                                      int                  hgt,
+                                      const uint16_t      *src)
+{
+    if (!plane || !src || pitch <= 0)
+        return -1;
+
+    if (attr->bit_align == PIXFMT_BIT_PACKED && attr->depth <= 4) {
+        int group = 8 / attr->depth;
+        if (wid % group != 0) {
+            LOGE("pixfmt_cvt_yuv_encode_luma: width %d not aligned to %d!\n", wid, group);
+            return -1;
+        }
+        int row_bytes = wid * attr->depth / 8;
+        for (int y = 0; y < hgt; y++) {
+            uint8_t *row = plane + (size_t)y * pitch;
+            memset(row, 0, row_bytes);
+            for (int x = 0; x < wid; x++)
+                pixfmt_cvt_yuv_write_subbyte(row, x, attr->depth, src[(size_t)y * wid + x]);
+        }
+        return 0;
+    }
+    if (attr->bit_align == PIXFMT_BIT_PACKED && attr->depth == 10) {
+        if (wid % 4 != 0) {
+            LOGE("pixfmt_cvt_yuv_encode_luma: width %d not aligned to 4!\n", wid);
+            return -1;
+        }
+        uint32_t mask = pixfmt_cvt_yuv_depth_mask(attr->depth);
+        for (int y = 0; y < hgt; y++) {
+            uint8_t *row = plane + (size_t)y * pitch;
+            for (int x = 0; x < wid; x += 4) {
+                uint32_t vals[4] = {0};
+                for (int k = 0; k < 4; k++)
+                    vals[k] = src[(size_t)y * wid + x + k] & mask;
+                pixfmt_cvt_yuv_pack_bit10_4(row + (size_t)(x / 4) * 5, vals);
+            }
+        }
+        return 0;
+    }
+
+    int sb = (attr->depth > 8) ? 2 : 1;
+    for (int y = 0; y < hgt; y++) {
+        uint8_t *row = plane + (size_t)y * pitch;
+        for (int x = 0; x < wid; x++)
+            pixfmt_cvt_yuv_write_scalar(row + (size_t)x * sb, attr, src[(size_t)y * wid + x]);
+    }
+    return 0;
+}
+
+/**
+ * @brief: Decode one scalar YUV plane into canonical uint16 samples
+ */
+static int pixfmt_cvt_yuv_decode_plane(
+    const pixfmt_attr_t *attr, const uint8_t *plane, int pitch, int wid, int hgt, uint16_t *dst)
+{
+    if (!plane || !dst || pitch <= 0)
+        return -1;
+    int sb = (attr->depth > 8) ? 2 : 1;
+    for (int y = 0; y < hgt; y++) {
+        const uint8_t *row = plane + (size_t)y * pitch;
+        for (int x = 0; x < wid; x++)
+            dst[(size_t)y * wid + x] =
+                (uint16_t)pixfmt_cvt_yuv_read_scalar(row + (size_t)x * sb, attr);
+    }
+    return 0;
+}
+
+/**
+ * @brief: Encode canonical uint16 samples into one scalar YUV plane
+ */
+static int pixfmt_cvt_yuv_encode_plane(const pixfmt_attr_t *attr,
+                                       uint8_t             *plane,
+                                       int                  pitch,
+                                       int                  wid,
+                                       int                  hgt,
+                                       const uint16_t      *src)
+{
+    if (!plane || !src || pitch <= 0)
+        return -1;
+    int sb = (attr->depth > 8) ? 2 : 1;
+    for (int y = 0; y < hgt; y++) {
+        uint8_t *row = plane + (size_t)y * pitch;
+        for (int x = 0; x < wid; x++)
+            pixfmt_cvt_yuv_write_scalar(row + (size_t)x * sb, attr, src[(size_t)y * wid + x]);
+    }
+    return 0;
+}
+
+/**
+ * @brief: Decode a YUV raster format into canonical Y/U/V uint16 planes
+ */
+static int pixfmt_cvt_yuv_decode(const void *srcs[3],
+                                 int         sfmt,
+                                 int         sstrides[3],
+                                 int         wid,
+                                 int         hgt,
+                                 uint16_t  **ret_y,
+                                 uint16_t  **ret_u,
+                                 uint16_t  **ret_v)
+{
+    *ret_y = *ret_u = *ret_v = NULL;
+
+    if (!srcs || !sstrides || !srcs[0] || sstrides[0] <= 0)
+        return -1;
+
+    pixfmt_cvt_yuv_info_t info;
+    if (pixfmt_cvt_yuv_info_init((pixfmt_e)sfmt, wid, hgt, &info) != 0)
+        return -1;
+
+    const pixfmt_attr_t     *attr = info.attr;
+    const pixfmt_yuv_desc_t *desc = info.desc;
+    uint16_t                *y    = NULL;
+    uint16_t                *u    = NULL;
+    uint16_t                *v    = NULL;
+
+    if (info.has_luma) {
+        y = (uint16_t *)calloc((size_t)wid * hgt, sizeof(uint16_t));
+        if (!y)
+            goto fail;
+    }
+    if (info.has_chroma) {
+        u = (uint16_t *)calloc((size_t)info.cw * info.ch, sizeof(uint16_t));
+        v = (uint16_t *)calloc((size_t)info.cw * info.ch, sizeof(uint16_t));
+        if (!u || !v)
+            goto fail;
+    }
+
+    int ret = -1;
+
+    if (desc->layout == PIXFMT_YUV_LAYOUT_PLANAR) {
+        if (desc->sampling == PIXFMT_YUV_SAMPLING_400) {
+            if (pixfmt_cvt_yuv_decode_luma(attr, (const uint8_t *)srcs[0], sstrides[0], wid, hgt, y) !=
+                0)
+                goto done;
+            ret = 0;
+            goto done;
+        }
+
+        if (!srcs[1] || !srcs[2] || sstrides[1] <= 0 || sstrides[2] <= 0)
+            goto done;
+
+        const uint8_t *py        = (const uint8_t *)srcs[0];
+        const uint8_t *pu        = NULL;
+        const uint8_t *pv        = NULL;
+        int            pu_stride = 0;
+        int            pv_stride = 0;
+        char           c1        = pixfmt_cvt_yuv_order_char(desc->order, 1);
+        char           c2        = pixfmt_cvt_yuv_order_char(desc->order, 2);
+        if (c1 == 'U' && c2 == 'V') {
+            pu        = (const uint8_t *)srcs[1];
+            pu_stride = sstrides[1];
+            pv        = (const uint8_t *)srcs[2];
+            pv_stride = sstrides[2];
+        }
+        else if (c1 == 'V' && c2 == 'U') {
+            pv        = (const uint8_t *)srcs[1];
+            pv_stride = sstrides[1];
+            pu        = (const uint8_t *)srcs[2];
+            pu_stride = sstrides[2];
+        }
+        else {
+            LOGE("pixfmt_cvt_yuv_decode: bad planar order %d!\n", desc->order);
+            goto done;
+        }
+
+        if (pixfmt_cvt_yuv_decode_plane(attr, py, sstrides[0], wid, hgt, y) != 0 ||
+            pixfmt_cvt_yuv_decode_plane(attr, pu, pu_stride, info.cw, info.ch, u) != 0 ||
+            pixfmt_cvt_yuv_decode_plane(attr, pv, pv_stride, info.cw, info.ch, v) != 0)
+            goto done;
+        ret = 0;
+    }
+    else if (desc->layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR) {
+        if (!srcs[1] || sstrides[1] <= 0)
+            goto done;
+
+        const uint8_t *py        = (const uint8_t *)srcs[0];
+        const uint8_t *pc        = (const uint8_t *)srcs[1];
+        int            py_stride = sstrides[0];
+        int            pc_stride = sstrides[1];
+        char           c1        = pixfmt_cvt_yuv_order_char(desc->order, 1);
+        char           c2        = pixfmt_cvt_yuv_order_char(desc->order, 2);
+        if (!((c1 == 'U' && c2 == 'V') || (c1 == 'V' && c2 == 'U'))) {
+            LOGE("pixfmt_cvt_yuv_decode: bad semiplanar order %d!\n", desc->order);
+            goto done;
+        }
+
+        if (pixfmt_cvt_yuv_decode_luma(attr, py, py_stride, wid, hgt, y) != 0)
+            goto done;
+
+        if (attr->bit_align == PIXFMT_BIT_PACKED && attr->depth == 10) {
+            int n = 2 * info.cw;
+            if (n % 4 != 0) {
+                LOGE("pixfmt_cvt_yuv_decode: chroma width %d not aligned for bit10!\n", n);
+                goto done;
+            }
+            for (int yy = 0; yy < info.ch; yy++) {
+                const uint8_t *row = pc + (size_t)yy * pc_stride;
+                for (int x = 0; x < n; x += 4) {
+                    uint32_t vals[4] = {0};
+                    pixfmt_cvt_yuv_unpack_bit10_4(row + (size_t)(x / 4) * 5, vals);
+                    for (int k = 0; k < 4; k++) {
+                        int   sx = (x + k) / 2;
+                        char  cc = (((x + k) % 2) == 0) ? c1 : c2;
+                        size_t idx = (size_t)yy * info.cw + sx;
+                        if (cc == 'U')
+                            u[idx] = (uint16_t)vals[k];
+                        else
+                            v[idx] = (uint16_t)vals[k];
+                    }
+                }
+            }
+        }
+        else {
+            int sb = (attr->depth > 8) ? 2 : 1;
+            for (int yy = 0; yy < info.ch; yy++) {
+                const uint8_t *row = pc + (size_t)yy * pc_stride;
+                for (int xx = 0; xx < info.cw; xx++) {
+                    const uint8_t *pair = row + (size_t)xx * 2 * sb;
+                    uint32_t       a    = pixfmt_cvt_yuv_read_scalar(pair, attr);
+                    uint32_t       b    = pixfmt_cvt_yuv_read_scalar(pair + sb, attr);
+                    size_t         idx  = (size_t)yy * info.cw + xx;
+                    if (c1 == 'U') {
+                        u[idx] = (uint16_t)a;
+                        v[idx] = (uint16_t)b;
+                    }
+                    else {
+                        v[idx] = (uint16_t)a;
+                        u[idx] = (uint16_t)b;
+                    }
+                }
+            }
+        }
+        ret = 0;
+    }
+    else if (desc->layout == PIXFMT_YUV_LAYOUT_INTERLEAVED) {
+        const uint8_t *p0     = (const uint8_t *)srcs[0];
+        int            stride = sstrides[0];
+
+        if (attr->fmt_id == PIXFMT_YUV420I_LEGACY) {
+            if (wid % 2 != 0 || hgt % 2 != 0) {
+                LOGE("pixfmt_cvt_yuv_decode: odd size %dx%d for YUV420I_LEGACY!\n", wid, hgt);
+                goto done;
+            }
+            int cw = wid / 2;
+            for (int yy = 0; yy < hgt; yy++) {
+                const uint8_t *row = p0 + (size_t)yy * stride;
+                for (int gx = 0; gx < cw; gx++) {
+                    const uint8_t *g = row + (size_t)gx * 3;
+                    y[(size_t)yy * wid + gx * 2 + 0] = g[1];
+                    y[(size_t)yy * wid + gx * 2 + 1] = g[2];
+                    if ((yy % 2) == 0)
+                        u[(size_t)(yy / 2) * cw + gx] = g[0];
+                    else
+                        v[(size_t)(yy / 2) * cw + gx] = g[0];
+                }
+            }
+            ret = 0;
+        }
+        else if (desc->sampling == PIXFMT_YUV_SAMPLING_044) {
+            int cw = wid;
+            for (int yy = 0; yy < hgt; yy++) {
+                const uint8_t *row = p0 + (size_t)yy * stride;
+                for (int xx = 0; xx < cw; xx++) {
+                    const uint8_t *p   = row + (size_t)xx * 2;
+                    uint8_t        a   = p[0];
+                    uint8_t        b   = p[1];
+                    size_t         idx = (size_t)yy * cw + xx;
+                    if (desc->order == PIXFMT_YUV_ORDER_YVU) {
+                        v[idx] = a;
+                        u[idx] = b;
+                    }
+                    else {
+                        u[idx] = a;
+                        v[idx] = b;
+                    }
+                }
+            }
+            ret = 0;
+        }
+        else if (desc->sampling == PIXFMT_YUV_SAMPLING_444) {
+            if (attr->bit_align == PIXFMT_PIXEL_PACKED) {
+                if (attr->depth != 10) {
+                    LOGE("pixfmt_cvt_yuv_decode: unsupported pixel packed depth %d!\n", attr->depth);
+                    goto done;
+                }
+                for (int yy = 0; yy < hgt; yy++) {
+                    const uint8_t *row = p0 + (size_t)yy * stride;
+                    for (int xx = 0; xx < wid; xx++) {
+                        uint32_t word = 0;
+                        memcpy(&word, row + (size_t)xx * 4, sizeof(word));
+                        for (int pos = 0; pos < 3; pos++) {
+                            char     c   = pixfmt_cvt_yuv_order_char(desc->order, pos);
+                            uint32_t val = (word >> (10 * pos)) & 0x3FFu;
+                            size_t   idx = (size_t)yy * wid + xx;
+                            if (c == 'Y')
+                                y[idx] = (uint16_t)val;
+                            else if (c == 'U')
+                                u[idx] = (uint16_t)val;
+                            else if (c == 'V')
+                                v[idx] = (uint16_t)val;
+                            else
+                                goto done;
+                        }
+                    }
+                }
+                ret = 0;
+            }
+            else if (attr->bit_align == PIXFMT_BIT_PACKED) {
+                if (attr->depth != 10) {
+                    LOGE("pixfmt_cvt_yuv_decode: unsupported bitpacked depth %d!\n", attr->depth);
+                    goto done;
+                }
+                int n = wid * 3;
+                if (n % 4 != 0) {
+                    LOGE("pixfmt_cvt_yuv_decode: width %d not aligned for 444 bit10!\n", wid);
+                    goto done;
+                }
+                uint32_t *row_vals = (uint32_t *)malloc((size_t)n * sizeof(uint32_t));
+                if (!row_vals)
+                    goto done;
+                for (int yy = 0; yy < hgt; yy++) {
+                    const uint8_t *row = p0 + (size_t)yy * stride;
+                    for (int g = 0; g < n / 4; g++) {
+                        uint32_t vals[4] = {0};
+                        pixfmt_cvt_yuv_unpack_bit10_4(row + (size_t)g * 5, vals);
+                        for (int k = 0; k < 4; k++)
+                            row_vals[g * 4 + k] = vals[k];
+                    }
+                    for (int xx = 0; xx < wid; xx++) {
+                        for (int pos = 0; pos < 3; pos++) {
+                            char     c   = pixfmt_cvt_yuv_order_char(desc->order, pos);
+                            uint32_t val = row_vals[xx * 3 + pos];
+                            size_t   idx = (size_t)yy * wid + xx;
+                            if (c == 'Y')
+                                y[idx] = (uint16_t)val;
+                            else if (c == 'U')
+                                u[idx] = (uint16_t)val;
+                            else if (c == 'V')
+                                v[idx] = (uint16_t)val;
+                            else {
+                                free(row_vals);
+                                goto done;
+                            }
+                        }
+                    }
+                }
+                free(row_vals);
+                ret = 0;
+            }
+            else {
+                int sb = (attr->depth > 8) ? 2 : 1;
+                for (int yy = 0; yy < hgt; yy++) {
+                    const uint8_t *row = p0 + (size_t)yy * stride;
+                    for (int xx = 0; xx < wid; xx++) {
+                        const uint8_t *pix = row + (size_t)xx * 3 * sb;
+                        for (int pos = 0; pos < 3; pos++) {
+                            char     c   = pixfmt_cvt_yuv_order_char(desc->order, pos);
+                            uint32_t val = pixfmt_cvt_yuv_read_scalar(pix + (size_t)pos * sb, attr);
+                            size_t   idx = (size_t)yy * wid + xx;
+                            if (c == 'Y')
+                                y[idx] = (uint16_t)val;
+                            else if (c == 'U')
+                                u[idx] = (uint16_t)val;
+                            else if (c == 'V')
+                                v[idx] = (uint16_t)val;
+                            else
+                                goto done;
+                        }
+                    }
+                }
+                ret = 0;
+            }
+        }
+        else if (desc->sampling == PIXFMT_YUV_SAMPLING_422) {
+            if (wid % 2 != 0) {
+                LOGE("pixfmt_cvt_yuv_decode: odd width %d for 422 interleaved!\n", wid);
+                goto done;
+            }
+            int y_pix[4] = {-1, -1, -1, -1};
+            int y_seen   = 0;
+            for (int pos = 0; pos < 4; pos++) {
+                char c = pixfmt_cvt_yuv_order_char(desc->order, pos);
+                if (c == 'Y')
+                    y_pix[pos] = y_seen++;
+                else if (c != 'U' && c != 'V') {
+                    LOGE("pixfmt_cvt_yuv_decode: bad 422 order %d!\n", desc->order);
+                    goto done;
+                }
+            }
+            if (y_seen != 2) {
+                LOGE("pixfmt_cvt_yuv_decode: bad 422 order %d!\n", desc->order);
+                goto done;
+            }
+            int sb        = (attr->depth > 8) ? 2 : 1;
+            int groups    = wid / 2;
+            for (int yy = 0; yy < hgt; yy++) {
+                const uint8_t *row = p0 + (size_t)yy * stride;
+                for (int gx = 0; gx < groups; gx++) {
+                    const uint8_t *grp = row + (size_t)gx * 4 * sb;
+                    for (int pos = 0; pos < 4; pos++) {
+                        char     c   = pixfmt_cvt_yuv_order_char(desc->order, pos);
+                        uint32_t val = pixfmt_cvt_yuv_read_scalar(grp + (size_t)pos * sb, attr);
+                        if (c == 'Y')
+                            y[(size_t)yy * wid + gx * 2 + y_pix[pos]] = (uint16_t)val;
+                        else if (c == 'U')
+                            u[(size_t)yy * info.cw + gx] = (uint16_t)val;
+                        else if (c == 'V')
+                            v[(size_t)yy * info.cw + gx] = (uint16_t)val;
+                        else
+                            goto done;
+                    }
+                }
+            }
+            ret = 0;
+        }
+        else {
+            LOGE("pixfmt_cvt_yuv_decode: unsupported sampling %d!\n", desc->sampling);
+            goto done;
+        }
+    }
+    else {
+        LOGE("pixfmt_cvt_yuv_decode: unsupported layout %d!\n", desc->layout);
+        goto done;
+    }
+
+done:
+    if (ret != 0) {
+        free(y);
+        free(u);
+        free(v);
+        return -1;
+    }
+    *ret_y = y;
+    *ret_u = u;
+    *ret_v = v;
+    return 0;
+
+fail:
+    free(y);
+    free(u);
+    free(v);
+    return -1;
+}
+
+/**
+ * @brief: Encode canonical Y/U/V uint16 planes into a YUV raster format
+ */
+static int pixfmt_cvt_yuv_encode(int             dfmt,
+                                 void           *dsts[3],
+                                 int             dstrides[3],
+                                 int             wid,
+                                 int             hgt,
+                                 const uint16_t *y,
+                                 const uint16_t *u,
+                                 const uint16_t *v)
+{
+    if (!dsts || !dstrides || !dsts[0] || dstrides[0] <= 0)
+        return -1;
+
+    pixfmt_cvt_yuv_info_t info;
+    if (pixfmt_cvt_yuv_info_init((pixfmt_e)dfmt, wid, hgt, &info) != 0)
+        return -1;
+    if (info.has_luma && !y)
+        return -1;
+    if (info.has_chroma && (!u || !v))
+        return -1;
+
+    const pixfmt_attr_t     *attr = info.attr;
+    const pixfmt_yuv_desc_t *desc = info.desc;
+
+    if (desc->layout == PIXFMT_YUV_LAYOUT_PLANAR) {
+        if (desc->sampling == PIXFMT_YUV_SAMPLING_400) {
+            return pixfmt_cvt_yuv_encode_luma(attr, (uint8_t *)dsts[0], dstrides[0], wid, hgt, y);
+        }
+
+        if (!dsts[1] || !dsts[2] || dstrides[1] <= 0 || dstrides[2] <= 0)
+            return -1;
+        uint8_t *py       = (uint8_t *)dsts[0];
+        uint8_t *pu       = NULL;
+        uint8_t *pv       = NULL;
+        int      pu_stride = 0;
+        int      pv_stride = 0;
+        char     c1       = pixfmt_cvt_yuv_order_char(desc->order, 1);
+        char     c2       = pixfmt_cvt_yuv_order_char(desc->order, 2);
+        if (c1 == 'U' && c2 == 'V') {
+            pu        = (uint8_t *)dsts[1];
+            pu_stride = dstrides[1];
+            pv        = (uint8_t *)dsts[2];
+            pv_stride = dstrides[2];
+        }
+        else if (c1 == 'V' && c2 == 'U') {
+            pv        = (uint8_t *)dsts[1];
+            pv_stride = dstrides[1];
+            pu        = (uint8_t *)dsts[2];
+            pu_stride = dstrides[2];
+        }
+        else {
+            LOGE("pixfmt_cvt_yuv_encode: bad planar order %d!\n", desc->order);
+            return -1;
+        }
+        if (pixfmt_cvt_yuv_encode_plane(attr, py, dstrides[0], wid, hgt, y) != 0 ||
+            pixfmt_cvt_yuv_encode_plane(attr, pu, pu_stride, info.cw, info.ch, u) != 0 ||
+            pixfmt_cvt_yuv_encode_plane(attr, pv, pv_stride, info.cw, info.ch, v) != 0)
+            return -1;
+        return 0;
+    }
+    else if (desc->layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR) {
+        if (!dsts[1] || dstrides[1] <= 0)
+            return -1;
+        uint8_t *py        = (uint8_t *)dsts[0];
+        uint8_t *pc        = (uint8_t *)dsts[1];
+        int      pc_stride = dstrides[1];
+        char     c1        = pixfmt_cvt_yuv_order_char(desc->order, 1);
+        char     c2        = pixfmt_cvt_yuv_order_char(desc->order, 2);
+        if (!((c1 == 'U' && c2 == 'V') || (c1 == 'V' && c2 == 'U'))) {
+            LOGE("pixfmt_cvt_yuv_encode: bad semiplanar order %d!\n", desc->order);
+            return -1;
+        }
+        if (pixfmt_cvt_yuv_encode_luma(attr, py, dstrides[0], wid, hgt, y) != 0)
+            return -1;
+
+        if (attr->bit_align == PIXFMT_BIT_PACKED && attr->depth == 10) {
+            int n = 2 * info.cw;
+            if (n % 4 != 0) {
+                LOGE("pixfmt_cvt_yuv_encode: chroma width %d not aligned for bit10!\n", n);
+                return -1;
+            }
+            uint32_t mask = pixfmt_cvt_yuv_depth_mask(attr->depth);
+            for (int yy = 0; yy < info.ch; yy++) {
+                uint8_t *row = pc + (size_t)yy * pc_stride;
+                for (int x = 0; x < n; x += 4) {
+                    uint32_t vals[4] = {0};
+                    for (int k = 0; k < 4; k++) {
+                        int    sx  = (x + k) / 2;
+                        char   cc  = (((x + k) % 2) == 0) ? c1 : c2;
+                        size_t idx = (size_t)yy * info.cw + sx;
+                        vals[k]    = ((cc == 'U') ? u[idx] : v[idx]) & mask;
+                    }
+                    pixfmt_cvt_yuv_pack_bit10_4(row + (size_t)(x / 4) * 5, vals);
+                }
+            }
+        }
+        else {
+            int sb = (attr->depth > 8) ? 2 : 1;
+            for (int yy = 0; yy < info.ch; yy++) {
+                uint8_t *row = pc + (size_t)yy * pc_stride;
+                for (int xx = 0; xx < info.cw; xx++) {
+                    uint8_t *pair = row + (size_t)xx * 2 * sb;
+                    size_t   idx  = (size_t)yy * info.cw + xx;
+                    uint32_t a    = (c1 == 'U') ? u[idx] : v[idx];
+                    uint32_t b    = (c1 == 'U') ? v[idx] : u[idx];
+                    pixfmt_cvt_yuv_write_scalar(pair, attr, a);
+                    pixfmt_cvt_yuv_write_scalar(pair + sb, attr, b);
+                }
+            }
+        }
+        return 0;
+    }
+    else if (desc->layout == PIXFMT_YUV_LAYOUT_INTERLEAVED) {
+        uint8_t *p0     = (uint8_t *)dsts[0];
+        int      stride = dstrides[0];
+
+        if (attr->fmt_id == PIXFMT_YUV420I_LEGACY) {
+            if (wid % 2 != 0 || hgt % 2 != 0) {
+                LOGE("pixfmt_cvt_yuv_encode: odd size %dx%d for YUV420I_LEGACY!\n", wid, hgt);
+                return -1;
+            }
+            int cw = wid / 2;
+            for (int yy = 0; yy < hgt; yy++) {
+                uint8_t       *row = p0 + (size_t)yy * stride;
+                const uint16_t *c   = ((yy % 2) == 0) ? u : v;
+                for (int gx = 0; gx < cw; gx++) {
+                    uint8_t *g = row + (size_t)gx * 3;
+                    g[0]       = (uint8_t)c[(size_t)(yy / 2) * cw + gx];
+                    g[1]       = (uint8_t)y[(size_t)yy * wid + gx * 2 + 0];
+                    g[2]       = (uint8_t)y[(size_t)yy * wid + gx * 2 + 1];
+                }
+            }
+            return 0;
+        }
+        else if (desc->sampling == PIXFMT_YUV_SAMPLING_044) {
+            int cw = wid;
+            for (int yy = 0; yy < hgt; yy++) {
+                uint8_t *row = p0 + (size_t)yy * stride;
+                for (int xx = 0; xx < cw; xx++) {
+                    uint8_t *p   = row + (size_t)xx * 2;
+                    size_t   idx = (size_t)yy * cw + xx;
+                    if (desc->order == PIXFMT_YUV_ORDER_YVU) {
+                        p[0] = (uint8_t)v[idx];
+                        p[1] = (uint8_t)u[idx];
+                    }
+                    else {
+                        p[0] = (uint8_t)u[idx];
+                        p[1] = (uint8_t)v[idx];
+                    }
+                }
+            }
+            return 0;
+        }
+        else if (desc->sampling == PIXFMT_YUV_SAMPLING_444) {
+            if (attr->bit_align == PIXFMT_PIXEL_PACKED) {
+                if (attr->depth != 10) {
+                    LOGE("pixfmt_cvt_yuv_encode: unsupported pixel packed depth %d!\n", attr->depth);
+                    return -1;
+                }
+                uint32_t mask = pixfmt_cvt_yuv_depth_mask(attr->depth);
+                for (int yy = 0; yy < hgt; yy++) {
+                    uint8_t *row = p0 + (size_t)yy * stride;
+                    for (int xx = 0; xx < wid; xx++) {
+                        uint32_t word = 0;
+                        size_t   idx  = (size_t)yy * wid + xx;
+                        for (int pos = 0; pos < 3; pos++) {
+                            char     c   = pixfmt_cvt_yuv_order_char(desc->order, pos);
+                            uint32_t val = 0;
+                            if (c == 'Y')
+                                val = y[idx];
+                            else if (c == 'U')
+                                val = u[idx];
+                            else if (c == 'V')
+                                val = v[idx];
+                            else
+                                return -1;
+                            word |= (val & mask) << (10 * pos);
+                        }
+                        memcpy(row + (size_t)xx * 4, &word, sizeof(word));
+                    }
+                }
+                return 0;
+            }
+            else if (attr->bit_align == PIXFMT_BIT_PACKED) {
+                if (attr->depth != 10) {
+                    LOGE("pixfmt_cvt_yuv_encode: unsupported bitpacked depth %d!\n", attr->depth);
+                    return -1;
+                }
+                int n = wid * 3;
+                if (n % 4 != 0) {
+                    LOGE("pixfmt_cvt_yuv_encode: width %d not aligned for 444 bit10!\n", wid);
+                    return -1;
+                }
+                uint32_t *row_vals = (uint32_t *)malloc((size_t)n * sizeof(uint32_t));
+                if (!row_vals)
+                    return -1;
+                uint32_t mask = pixfmt_cvt_yuv_depth_mask(attr->depth);
+                for (int yy = 0; yy < hgt; yy++) {
+                    uint8_t *row = p0 + (size_t)yy * stride;
+                    for (int xx = 0; xx < wid; xx++) {
+                        size_t idx = (size_t)yy * wid + xx;
+                        for (int pos = 0; pos < 3; pos++) {
+                            char     c = pixfmt_cvt_yuv_order_char(desc->order, pos);
+                            uint32_t val = 0;
+                            if (c == 'Y')
+                                val = y[idx];
+                            else if (c == 'U')
+                                val = u[idx];
+                            else if (c == 'V')
+                                val = v[idx];
+                            else {
+                                free(row_vals);
+                                return -1;
+                            }
+                            row_vals[xx * 3 + pos] = val & mask;
+                        }
+                    }
+                    for (int g = 0; g < n / 4; g++) {
+                        uint32_t vals[4] = {row_vals[g * 4 + 0], row_vals[g * 4 + 1],
+                                            row_vals[g * 4 + 2], row_vals[g * 4 + 3]};
+                        pixfmt_cvt_yuv_pack_bit10_4(row + (size_t)g * 5, vals);
+                    }
+                }
+                free(row_vals);
+                return 0;
+            }
+            else {
+                int sb = (attr->depth > 8) ? 2 : 1;
+                for (int yy = 0; yy < hgt; yy++) {
+                    uint8_t *row = p0 + (size_t)yy * stride;
+                    for (int xx = 0; xx < wid; xx++) {
+                        uint8_t *pix = row + (size_t)xx * 3 * sb;
+                        size_t   idx = (size_t)yy * wid + xx;
+                        for (int pos = 0; pos < 3; pos++) {
+                            char     c   = pixfmt_cvt_yuv_order_char(desc->order, pos);
+                            uint32_t val = 0;
+                            if (c == 'Y')
+                                val = y[idx];
+                            else if (c == 'U')
+                                val = u[idx];
+                            else if (c == 'V')
+                                val = v[idx];
+                            else
+                                return -1;
+                            pixfmt_cvt_yuv_write_scalar(pix + (size_t)pos * sb, attr, val);
+                        }
+                    }
+                }
+                return 0;
+            }
+        }
+        else if (desc->sampling == PIXFMT_YUV_SAMPLING_422) {
+            if (wid % 2 != 0) {
+                LOGE("pixfmt_cvt_yuv_encode: odd width %d for 422 interleaved!\n", wid);
+                return -1;
+            }
+            int y_pix[4] = {-1, -1, -1, -1};
+            int y_seen   = 0;
+            for (int pos = 0; pos < 4; pos++) {
+                char c = pixfmt_cvt_yuv_order_char(desc->order, pos);
+                if (c == 'Y')
+                    y_pix[pos] = y_seen++;
+                else if (c != 'U' && c != 'V') {
+                    LOGE("pixfmt_cvt_yuv_encode: bad 422 order %d!\n", desc->order);
+                    return -1;
+                }
+            }
+            if (y_seen != 2) {
+                LOGE("pixfmt_cvt_yuv_encode: bad 422 order %d!\n", desc->order);
+                return -1;
+            }
+            int sb     = (attr->depth > 8) ? 2 : 1;
+            int groups = wid / 2;
+            for (int yy = 0; yy < hgt; yy++) {
+                uint8_t *row = p0 + (size_t)yy * stride;
+                for (int gx = 0; gx < groups; gx++) {
+                    uint8_t *grp = row + (size_t)gx * 4 * sb;
+                    for (int pos = 0; pos < 4; pos++) {
+                        char     c   = pixfmt_cvt_yuv_order_char(desc->order, pos);
+                        uint32_t val = 0;
+                        if (c == 'Y')
+                            val = y[(size_t)yy * wid + gx * 2 + y_pix[pos]];
+                        else if (c == 'U')
+                            val = u[(size_t)yy * info.cw + gx];
+                        else if (c == 'V')
+                            val = v[(size_t)yy * info.cw + gx];
+                        else
+                            return -1;
+                        pixfmt_cvt_yuv_write_scalar(grp + (size_t)pos * sb, attr, val);
+                    }
+                }
+            }
+            return 0;
+        }
+        else {
+            LOGE("pixfmt_cvt_yuv_encode: unsupported sampling %d!\n", desc->sampling);
+            return -1;
+        }
+    }
+    else {
+        LOGE("pixfmt_cvt_yuv_encode: unsupported layout %d!\n", desc->layout);
+        return -1;
+    }
+}
+
+/**
+ * @brief: Scale one sample between bit depths with full-range mapping
+ */
+static uint32_t pixfmt_cvt_yuv_scale_sample(uint32_t val, int src_depth, int dst_depth)
+{
+    if (src_depth == dst_depth)
+        return val;
+    uint32_t src_max = pixfmt_cvt_yuv_depth_mask(src_depth);
+    uint32_t dst_max = pixfmt_cvt_yuv_depth_mask(dst_depth);
+    if (src_max == 0)
+        return 0;
+    return (uint32_t)(((uint64_t)val * dst_max + src_max / 2) / src_max);
+}
+
+/**
+ * @brief: Quantize a resampled floating sample to destination depth
+ */
+static uint16_t pixfmt_cvt_yuv_quantize_resampled(double val, int src_depth, int dst_depth)
+{
+    double src_max = (double)pixfmt_cvt_yuv_depth_mask(src_depth);
+    double dst_max = (double)pixfmt_cvt_yuv_depth_mask(dst_depth);
+    if (val < 0.0)
+        val = 0.0;
+    if (val > src_max)
+        val = src_max;
+
+    double out = (src_depth == dst_depth) ? (val + 0.5) : (val * (dst_max / src_max) + 0.5);
+    uint32_t iv = (uint32_t)out;
+    if (iv > (uint32_t)dst_max)
+        iv = (uint32_t)dst_max;
+    return (uint16_t)iv;
+}
+
+/**
+ * @brief: Resample a chroma plane between different sampling shapes
+ */
+static int pixfmt_cvt_yuv_resample_plane(const uint16_t *src,
+                                         int             sw,
+                                         int             sh,
+                                         uint16_t       *dst,
+                                         int             dw,
+                                         int             dh,
+                                         int             src_depth,
+                                         int             dst_depth,
+                                         int             sample)
+{
+    if (sw == dw && sh == dh) {
+        for (int i = 0; i < dw * dh; i++)
+            dst[i] = (uint16_t)pixfmt_cvt_yuv_scale_sample(src[i], src_depth, dst_depth);
+        return 0;
+    }
+
+    if (sample == PIXFMT_SAMPLE_NEAREST) {
+        for (int dy = 0; dy < dh; dy++) {
+            int sy = (int)(((double)dy + 0.5) * sh / dh);
+            if (sy >= sh)
+                sy = sh - 1;
+            for (int dx = 0; dx < dw; dx++) {
+                int sx = (int)(((double)dx + 0.5) * sw / dw);
+                if (sx >= sw)
+                    sx = sw - 1;
+                uint32_t val = src[(size_t)sy * sw + sx];
+                dst[(size_t)dy * dw + dx] =
+                    (uint16_t)pixfmt_cvt_yuv_scale_sample(val, src_depth, dst_depth);
+            }
+        }
+        return 0;
+    }
+
+    int    *x0 = (int *)malloc((size_t)dw * sizeof(int));
+    int    *x1 = (int *)malloc((size_t)dw * sizeof(int));
+    double *wx = (double *)malloc((size_t)dw * sizeof(double));
+    if (!x0 || !x1 || !wx) {
+        free(x0);
+        free(x1);
+        free(wx);
+        return -1;
+    }
+    for (int dx = 0; dx < dw; dx++) {
+        double sx = ((double)dx + 0.5) * sw / dw - 0.5;
+        if (sx < 0.0)
+            sx = 0.0;
+        if (sx > (double)(sw - 1))
+            sx = (double)(sw - 1);
+        int ix = (int)sx;
+        if (ix > sw - 1)
+            ix = sw - 1;
+        x0[dx] = ix;
+        x1[dx] = (ix + 1 < sw) ? (ix + 1) : (sw - 1);
+        wx[dx] = sx - ix;
+    }
+
+    for (int dy = 0; dy < dh; dy++) {
+        double sy = ((double)dy + 0.5) * sh / dh - 0.5;
+        if (sy < 0.0)
+            sy = 0.0;
+        if (sy > (double)(sh - 1))
+            sy = (double)(sh - 1);
+        int iy = (int)sy;
+        if (iy > sh - 1)
+            iy = sh - 1;
+        int iy1 = (iy + 1 < sh) ? (iy + 1) : (sh - 1);
+        double fy = sy - iy;
+
+        const uint16_t *row0 = src + (size_t)iy * sw;
+        const uint16_t *row1 = src + (size_t)iy1 * sw;
+        uint16_t       *drow = dst + (size_t)dy * dw;
+
+        for (int dx = 0; dx < dw; dx++) {
+            int    a0 = x0[dx];
+            int    a1 = x1[dx];
+            double fx = wx[dx];
+            double top = (double)row0[a0] * (1.0 - fx) + (double)row0[a1] * fx;
+            double bot = (double)row1[a0] * (1.0 - fx) + (double)row1[a1] * fx;
+            double val = top * (1.0 - fy) + bot * fy;
+            drow[dx]   = pixfmt_cvt_yuv_quantize_resampled(val, src_depth, dst_depth);
+        }
+    }
+
+    free(x0);
+    free(x1);
+    free(wx);
+    return 0;
+}
+
+/**
+ * @brief: Prepare destination canonical planes from source canonical planes
+ */
+static int pixfmt_cvt_yuv_prepare(const pixfmt_cvt_yuv_info_t *sinfo,
+                                  const uint16_t              *sy,
+                                  const uint16_t              *su,
+                                  const uint16_t              *sv,
+                                  const pixfmt_cvt_yuv_info_t *dinfo,
+                                  int                          sample,
+                                  uint16_t                   **ret_dy,
+                                  uint16_t                   **ret_du,
+                                  uint16_t                   **ret_dv)
+{
+    *ret_dy = *ret_du = *ret_dv = NULL;
+
+    uint16_t *dy = NULL;
+    uint16_t *du = NULL;
+    uint16_t *dv = NULL;
+
+    size_t y_count = dinfo->has_luma ? (size_t)dinfo->wid * dinfo->hgt : 0;
+    size_t c_count = dinfo->has_chroma ? (size_t)dinfo->cw * dinfo->ch : 0;
+
+    if (y_count) {
+        dy = (uint16_t *)malloc(y_count * sizeof(uint16_t));
+        if (!dy)
+            goto fail;
+    }
+    if (c_count) {
+        du = (uint16_t *)malloc(c_count * sizeof(uint16_t));
+        dv = (uint16_t *)malloc(c_count * sizeof(uint16_t));
+        if (!du || !dv)
+            goto fail;
+    }
+
+    if (y_count) {
+        if (!sinfo->has_luma || !sy) {
+            memset(dy, 0, y_count * sizeof(uint16_t));
+        }
+        else {
+            for (size_t i = 0; i < y_count; i++)
+                dy[i] = (uint16_t)pixfmt_cvt_yuv_scale_sample(sy[i], sinfo->depth, dinfo->depth);
+        }
+    }
+
+    if (c_count) {
+        if (!sinfo->has_chroma || !su || !sv) {
+            uint16_t neutral = (uint16_t)(1u << (dinfo->depth - 1));
+            for (size_t i = 0; i < c_count; i++) {
+                du[i] = neutral;
+                dv[i] = neutral;
+            }
+        }
+        else {
+            if (pixfmt_cvt_yuv_resample_plane(su, sinfo->cw, sinfo->ch, du, dinfo->cw, dinfo->ch,
+                                              sinfo->depth, dinfo->depth, sample) != 0 ||
+                pixfmt_cvt_yuv_resample_plane(sv, sinfo->cw, sinfo->ch, dv, dinfo->cw, dinfo->ch,
+                                              sinfo->depth, dinfo->depth, sample) != 0)
+                goto fail;
+        }
+    }
+
+    *ret_dy = dy;
+    *ret_du = du;
+    *ret_dv = dv;
+    return 0;
+
+fail:
+    free(dy);
+    free(du);
+    free(dv);
+    return -1;
+}
+
+/**
+ * @brief: Convert one YUV raster frame to another YUV raster format
+ */
+int pixfmt_cvt_yuv_raster(const void *srcs[3],
+                          int         sfmt,
+                          int         sstrides[3],
+                          void       *dsts[3],
+                          int         dfmt,
+                          int         dstrides[3],
+                          int         wid,
+                          int         hgt,
+                          int         sample)
+{
+    if (!srcs || !dsts || !sstrides || !dstrides || wid <= 0 || hgt <= 0) {
+        LOGE("pixfmt_cvt_yuv_raster: invalid arguments!\n");
+        return -1;
+    }
+    const pixfmt_attr_t *src_attr = pixfmt_get_attr((pixfmt_e)sfmt);
+    const pixfmt_attr_t *dst_attr = pixfmt_get_attr((pixfmt_e)dfmt);
+    if (!src_attr || src_attr->base_type != PIXFMT_TYPE_YUV || !dst_attr ||
+        dst_attr->base_type != PIXFMT_TYPE_YUV) {
+        LOGE("pixfmt_cvt_yuv_raster: not YUV formats src=%d dst=%d!\n", sfmt, dfmt);
+        return -1;
+    }
+
+    pixfmt_cvt_yuv_info_t sinfo, dinfo;
+    if (pixfmt_cvt_yuv_info_init((pixfmt_e)sfmt, wid, hgt, &sinfo) != 0 ||
+        pixfmt_cvt_yuv_info_init((pixfmt_e)dfmt, wid, hgt, &dinfo) != 0)
+        return -1;
+
+    uint16_t *sy = NULL, *su = NULL, *sv = NULL;
+    uint16_t *dy = NULL, *du = NULL, *dv = NULL;
+    int       ret = -1;
+
+    if (pixfmt_cvt_yuv_decode(srcs, sfmt, sstrides, wid, hgt, &sy, &su, &sv) != 0)
+        goto done;
+    if (pixfmt_cvt_yuv_prepare(&sinfo, sy, su, sv, &dinfo, sample, &dy, &du, &dv) != 0)
+        goto done;
+    ret = pixfmt_cvt_yuv_encode(dfmt, dsts, dstrides, wid, hgt, dy, du, dv);
+
+done:
+    free(sy);
+    free(su);
+    free(sv);
+    free(dy);
+    free(du);
+    free(dv);
+    return ret;
+}
+
 static int pixfmt_cvt_impl_y2y(const pixfmt_frame_t *frame0, pixfmt_frame_t *frame1)
 {
     // todo

@@ -40,8 +40,8 @@ message(STATUS "[SRC] PREBUILT_AVAILABLE: ${PREBUILT_AVAILABLE}")
 # message(STATUS "[SRC] set PREBUILT_LIBS: ${PREBUILT_LIBS}")
 
 ## add common utility libraries
-add_subdirectory(utils)
 add_subdirectory(pixfmt)
+add_subdirectory(utils)
 add_subdirectory(kernel)
 add_subdirectory(tests)
 message(STATUS "[SRC] built VERIFY_LIBS: ${VERIFY_LIBS}")
