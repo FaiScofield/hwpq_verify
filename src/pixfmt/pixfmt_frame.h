@@ -5,16 +5,29 @@
  * @create:    2026-04-18
  */
 
-#ifndef _PIXFMT_FRAME_H_
-#define _PIXFMT_FRAME_H_
+#ifndef PIXFMT_FRAME_H
+#define PIXFMT_FRAME_H
 
 #include "pixfmt.h"
-#include "pixfmt_csc.h"
 
 #include <stddef.h>
 
 #define PIXFMT_MAX_PLANES (4)
 #define PIXFMT_MAX_BOS    (2)
+
+typedef enum pixfmt_colorspcae {
+    PIXFMT_CLRSPC_UNKNOWN = -1,
+    PIXFMT_CLRSPC_BT709   = 0,
+    PIXFMT_CLRSPC_BT601   = 1,
+    PIXFMT_CLRSPC_BT2020  = 2,
+} pixfmt_colorspcae_e;
+const char *pixfmt_colorspace_str(pixfmt_colorspcae_e clrspc);
+
+typedef enum pixfmt_colorrange {
+    PIXFMT_CLRRNG_LIMIT = 0,
+    PIXFMT_CLRRNG_FULL  = 1,
+} pixfmt_colorrange_e;
+const char *pixfmt_colorrange_str(pixfmt_colorrange_e clrrng);
 
 /**
  * Frame memory layout type enumeration
@@ -30,22 +43,24 @@ typedef enum pixfmt_layout_type {
  * @brief: Describes one raster plane
  */
 typedef struct pixfmt_plane {
-    uint8_t plane_idx; /* plane index in frame */
-    uint8_t bo_idx;    /* index into frame->bos[] */
-    uint8_t reserved[2];
-    uint32_t width;      /* plane valid width, pixel */
-    uint32_t height;     /* plane valid height, pixel */
-    uint32_t row_pitch;  /* byte */
-    uint32_t vir_height; /* pixel */
-    size_t plane_offset; /* offset inside its bos, byte */
-    size_t plane_size;   /* byte */
+    uint8_t  plane_idx;    /* plane index in frame */
+    uint8_t  bo_idx;       /* index into frame->bos[] */
+    uint8_t  elements;     /* number of elements */
+    uint8_t  reserved0;    /* reserved */
+    uint32_t width;        /* plane valid width, pixel */
+    uint32_t height;       /* plane valid height, pixel */
+    uint32_t row_pitch;    /* byte */
+    uint32_t vir_height;   /* pixel */
+    size_t   plane_offset; /* offset inside its bos, byte */
+    size_t   plane_size;   /* byte */
+    uint8_t  reserved1[4];
 } pixfmt_plane_t;
 
 /**
  * @brief: Raster layout description
  */
 typedef struct pixfmt_layout_raster {
-    uint32_t nb_planes;                       /* [o] 1..PIXFMT_MAX_PLANES */
+    uint32_t       nb_planes;                 /* [o] 1..PIXFMT_MAX_PLANES */
     pixfmt_plane_t planes[PIXFMT_MAX_PLANES]; /* [o] */
 } pixfmt_layout_raster_t;
 
@@ -72,10 +87,10 @@ typedef struct pixfmt_layout_tile {
  * @brief: FBC version enumeration
  */
 typedef enum pixfmt_fbc_ver {
-    PIXFMT_FBC_NONE = 0,
+    PIXFMT_FBC_NONE    = 0,
     PIXFMT_FBC_AFBC_V1 = 1, /* ISP output: header first */
     PIXFMT_FBC_AFBC_V2 = 2, /* decoder output: payload offset = 0 */
-    PIXFMT_FBC_RKFBC = 3,   /* Rockchip FBC: payload offset = 0 */
+    PIXFMT_FBC_RKFBC   = 3, /* Rockchip FBC: payload offset = 0 */
 } pixfmt_fbc_ver_e;
 
 /**
@@ -83,10 +98,10 @@ typedef enum pixfmt_fbc_ver {
  */
 typedef struct pixfmt_layout_fbc {
     /* [i] */
-    uint8_t version; /* pixfmt_fbc_ver_e */
-    uint8_t block_w; /* 16/32/64, 0 = derive from version */
-    uint8_t block_h; /* 16/8/4, 0 = derive from version */
-    uint8_t reserved0;
+    uint8_t  version;             /* pixfmt_fbc_ver_e */
+    uint8_t  block_w;             /* 16/32/64, 0 = derive from version */
+    uint8_t  block_h;             /* 16/8/4, 0 = derive from version */
+    uint8_t  reserved0;
     uint32_t flags;               /* PIXFMT_FBC_FLAG_* */
     uint32_t header_align;        /* 0 = 64 */
     uint32_t payload_align;       /* 0 = 4096 */
@@ -97,7 +112,7 @@ typedef struct pixfmt_layout_fbc {
     uint32_t header_stride;
     uint32_t header_size;
     uint32_t payload_offset;
-    size_t payload_size;
+    size_t   payload_size;
     uint32_t reserved2[2];
 } pixfmt_layout_fbc_t;
 
@@ -105,10 +120,10 @@ typedef struct pixfmt_layout_fbc {
  * @brief: Buffer object description
  */
 typedef struct pixfmt_bufobj {
-    int fd;      /* [i] -1 when unused */
-    void *addr;  /* [i] NULL when unused */
-    size_t size; /* [i/o] computed when 0 */
-    size_t offset;
+    int      fd;   /* [i] -1 when unused */
+    void    *addr; /* [i] NULL when unused */
+    size_t   size; /* [i/o] computed when 0 */
+    size_t   offset;
     uint32_t handle;
 } pixfmt_bufobj_t;
 
@@ -117,55 +132,55 @@ typedef struct pixfmt_bufobj {
  * @note: the attributes marked as [i/o] can be filled by `pixfmt_frame_fill()`
  */
 typedef struct pixfmt_frame {
-    pixfmt_e fmt;               /* [i] base pixel format */
-    uint32_t flags;             /* [i] reserved, must be 0 */
-    pixfmt_colorspcae_e clrspc; /* [i/o] */
-    pixfmt_colorrange_e clrrng; /* [i/o] */
+    pixfmt_e            fmt;          /* [i] base pixel format */
+    uint32_t            flags;        /* [i] reserved, must be 0 */
+    pixfmt_colorspcae_e clrspc;       /* [i/o] */
+    pixfmt_colorrange_e clrrng;       /* [i/o] */
 
-    uint32_t wid; /* [i] pixel */
-    uint32_t hgt; /* [i] pixel */
+    uint32_t wid;                     /* [i] pixel */
+    uint32_t hgt;                     /* [i] pixel */
 
     pixfmt_layout_type_e layout_type; /* [i] raster(0 default) / tile / fbc */
     union {
         pixfmt_layout_raster_t raster;
-        pixfmt_layout_tile_t tile;
-        pixfmt_layout_fbc_t fbc;
+        pixfmt_layout_tile_t   tile;
+        pixfmt_layout_fbc_t    fbc;
     } u;
 
-    uint32_t nb_bos; /* [i/o] 0..PIXFMT_MAX_BOS */
+    uint32_t        nb_bos;     /* [i/o] 0..PIXFMT_MAX_BOS */
     pixfmt_bufobj_t bos[PIXFMT_MAX_BOS];
-    size_t frame_size; /* [o] sum of bos[].size */
-} pixfmt_frame_s;
+    size_t          frame_size; /* [o] sum of bos[].size */
+} pixfmt_frame_t;
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /// @brief: Fill all derived geometry fields when given fmt/wid/hgt
-extern bool pixfmt_frame_fill(pixfmt_frame_s *frame);
+extern bool pixfmt_frame_fill(pixfmt_frame_t *frame);
 
 /// @brief: Check if the frame attributes are valid
-extern bool pixfmt_frame_check(const pixfmt_frame_s *frame);
+extern bool pixfmt_frame_check(const pixfmt_frame_t *frame);
 
 /// @brief: Check whether two frames have the same color space and range
-extern bool pixfmt_frame_is_same_color(const pixfmt_frame_s *a, const pixfmt_frame_s *b);
+extern bool pixfmt_frame_is_same_color(const pixfmt_frame_t *a, const pixfmt_frame_t *b);
 
 /// @brief: Check whether a format supports the given frame layout type
 extern bool pixfmt_is_layout_supported(pixfmt_e fmt, pixfmt_layout_type_e type);
 
 /// @brief: Get the plane address/size from given plane index
-extern void *pixfmt_frame_get_addr(const pixfmt_frame_s *frame, int plane_idx, void **retPlaneAddrsx3);
-extern size_t pixfmt_frame_get_size(const pixfmt_frame_s *frame, int plane_idx, size_t *retPlaneSizesx3);
+extern void *pixfmt_frame_get_addr(const pixfmt_frame_t *frame, int plane_idx, void **retPlaneAddrsx3);
+extern size_t pixfmt_frame_get_size(const pixfmt_frame_t *frame, int plane_idx, size_t *retPlaneSizesx3);
 extern int pixfmt_frame_get_align_width(pixfmt_e fmt, int wid, int *retAlign);
 extern int pixfmt_frame_get_align_height(pixfmt_e fmt, int hgt, int *retAlign);
 extern int pixfmt_frame_get_min_pitches(pixfmt_e fmt, int wid, int *retPitchesx3);
 
 /// @brief: Dump the frame attributes
-extern void pixfmt_frame_dump_info(const pixfmt_frame_s *frame);
-extern void pixfmt_frame_dump_data(const pixfmt_frame_s *frame, const char *filename);
+extern void pixfmt_frame_dump_info(const pixfmt_frame_t *frame);
+extern void pixfmt_frame_dump_data(const pixfmt_frame_t *frame, const char *filename);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* _PIXFMT_FRAME_H_ */
+#endif /* PIXFMT_FRAME_H */

@@ -14,47 +14,52 @@
 extern "C" {
 #endif
 
+typedef enum pixfmt_dither_method {
+    PIXFMT_DITHER_NONE  = 0,
+    PIXFMT_DITHER_SCALE = 1,
+    PIXFMT_DITHER_SHIFT = 2,
+    PIXFMT_DITHER_FS    = 3, // dither down ONLY
+} pixfmt_dither_method_e;
+
+typedef enum pixfmt_sample_method {
+    PIXFMT_SAMPLE_NEAREST  = 0,
+    PIXFMT_SAMPLE_BILINEAR = 1,
+    PIXFMT_SAMPLE_BICUBIC  = 2,
+} pixfmt_sample_method_e;
+
 /**
  * Check if format conversion is supported
  */
-extern bool pixfmt_cvt_is_supported(pixfmt_e src_fmt, pixfmt_e dst_fmt, pixfmt_e *retSrcBaseFmt, pixfmt_e *retDstBaseFmt);
+bool pixfmt_cvt_is_supported(
+    pixfmt_e src_fmt, pixfmt_e dst_fmt, pixfmt_e *retSrcBaseFmt, pixfmt_e *retDstBaseFmt);
 
 /**
  * Format conversion initialization
  */
-extern bool pixfmt_cvt_check(const pixfmt_frame_s *frame0, const pixfmt_frame_s *frame1);
+bool pixfmt_cvt_check(const pixfmt_frame_t *frame0, const pixfmt_frame_t *frame1);
 
 /**
  * Format conversion execution
  */
-extern int pixfmt_cvt_exec(const pixfmt_frame_s *frame0, pixfmt_frame_s *frame1);
+int pixfmt_cvt_exec(const pixfmt_frame_t *frame0, pixfmt_frame_t *frame1);
 
-
-
+/////////////////////////////////////////////////////////////////////////////////////////////////////
 /**
  * RGB conversion functions
  */
+int pixfmt_cvt_rgb(
+    const void *src, int sfmt, int sstride, void *dst, int dfmt, int dstride, int wid, int hgt, int dither);
 
 
 /**
  * YUV conversion functions
  */
-extern int pixfmt_cvt_yuv420sp_to_yuv420p(const void *src, void *dst, int w, int h, int src_stride, int dst_stride);
-extern int pixfmt_cvt_yuv420p_to_yuv420sp(const void *src, void *dst, int w, int h, int src_stride, int dst_stride);
-extern int pixfmt_cvt_yuv420sp_to_yuv422sp(const void *src, void *dst, int w, int h, int src_stride, int dst_stride);
-extern int pixfmt_cvt_yuv420sp_to_yuv444sp(const void *src, void *dst, int w, int h, int src_stride, int dst_stride);
-extern int pixfmt_cvt_yuv422i_to_yuv422sp(const void *src, void *dst, int w, int h, int src_stride, int dst_stride);
-extern int pixfmt_cvt_yuv420sp_tile4x4_to_yuv420p(const void *src, void *dst, int w, int h, int src_stride, int dst_stride);
-
-/**
- * RGB/YUV cross-format conversion functions
- */
-extern int pixfmt_csc_exec(const pixfmt_frame_s *src, pixfmt_frame_s *dst);
-
-extern int pixfmt_cvt_rgb888_to_yuv420p(const uint8_t *src, uint8_t *dst, int w, int h, int src_stride, int dst_stride);
-extern int pixfmt_cvt_yuv420p_to_rgb888(const uint8_t *src, uint8_t *dst, int w, int h, int src_stride, int dst_stride);
-extern int pixfmt_cvt_rgb565_to_yuv420p(const uint8_t *src, uint8_t *dst, int w, int h, int src_stride, int dst_stride);
-extern int pixfmt_cvt_yuv420p_to_rgb565(const uint8_t *src, uint8_t *dst, int w, int h, int src_stride, int dst_stride);
+int pixfmt_cvt_yuv_raster(
+    const void *srcs[3], int sfmt, int sstrides[3], void *dsts[3], int dfmt, int dstrides[3], int wid, int hgt, int sample);
+int pixfmt_cvt_yuv_raster2tile(
+    const void *srcs[3], int sfmt, int sstrides[3], void *dst, int wid, int hgt, void *tile_info);
+int pixfmt_cvt_yuv_tile2raster(
+    const void *src, void *dsts[3], int dfmt, int dstrides[3], int wid, int hgt, void *tile_info);
 
 #ifdef __cplusplus
 }

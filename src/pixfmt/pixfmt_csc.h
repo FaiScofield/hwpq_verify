@@ -5,25 +5,15 @@
  * @create:    2026-05-16
  */
 
-#ifndef _PIXFMT_CSC_H_
-#define _PIXFMT_CSC_H_
+#ifndef PIXFMT_CSC_H
+#define PIXFMT_CSC_H
+
+#include "pixfmt_frame.h"
 
 #include <stdbool.h>
 
-typedef enum pixfmt_colorspcae {
-    PIXFMT_CLRSPC_UNKNOWN = -1,
-    PIXFMT_CLRSPC_BT709 = 0,
-    PIXFMT_CLRSPC_BT601 = 1,
-    PIXFMT_CLRSPC_BT2020 = 2,
-} pixfmt_colorspcae_e;
 
-typedef enum pixfmt_colorrange {
-    PIXFMT_CLRRNG_LIMIT = 0,
-    PIXFMT_CLRRNG_FULL = 1,
-} pixfmt_colorrange_e;
 
-extern const char *pixfmt_colorspcae_name(pixfmt_colorspcae_e clrspc);
-extern const char *pixfmt_colorrange_name(pixfmt_colorrange_e clrrng);
 
 /**
  * @brief: Check whether two color spaces are the same and known
@@ -41,4 +31,15 @@ static inline bool pixfmt_colorrange_is_full(pixfmt_colorrange_e r)
     return r == PIXFMT_CLRRNG_FULL;
 }
 
-#endif /* _PIXFMT_CSC_H_ */
+
+/**
+ * RGB/YUV cross-format conversion functions
+ */
+int pixfmt_csc_exec(const pixfmt_frame_t *src, pixfmt_frame_t *dst);
+
+int pixfmt_cvt_rgb888_to_yuv420p(const uint8_t *src, uint8_t *dst, int w, int h, int src_stride, int dst_stride);
+int pixfmt_cvt_yuv420p_to_rgb888(const uint8_t *src, uint8_t *dst, int w, int h, int src_stride, int dst_stride);
+int pixfmt_cvt_rgb565_to_yuv420p(const uint8_t *src, uint8_t *dst, int w, int h, int src_stride, int dst_stride);
+int pixfmt_cvt_yuv420p_to_rgb565(const uint8_t *src, uint8_t *dst, int w, int h, int src_stride, int dst_stride);
+
+#endif /* PIXFMT_CSC_H */

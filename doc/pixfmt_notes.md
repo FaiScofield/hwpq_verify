@@ -6,7 +6,7 @@
 
 ### 1.1 核心数据结构
 
-每个像素格式由 `pixfmt_attr_s` 结构体描述，包含以下关键信息：
+每个像素格式由 `pixfmt_attr_t` 结构体描述，包含以下关键信息：
 
 - **fmt_id**: 格式枚举 ID
 - **base_type**: 基础类型 (RGB/YUV)
@@ -182,7 +182,7 @@
 ### 4.1 查询格式信息
 
 ```c
-const pixfmt_attr_s *attr = pixfmt_get_attr(PIXFMT_RGB888);
+const pixfmt_attr_t *attr = pixfmt_get_attr(PIXFMT_RGB888);
 printf("Format: %s (%s)\n", attr->full_name, attr->short_name);
 printf("BPP: %d, Depth: %d, Components: %d\n", attr->bpp, attr->depth, attr->nb_comps);
 ```

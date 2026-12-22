@@ -11,12 +11,38 @@
 #include <assert.h>
 #include <string.h>
 
+
+/**
+ * @brief: Get the color space name string
+ */
+const char *pixfmt_colorspace_str(pixfmt_colorspcae_e clrspc)
+{
+    switch (clrspc) {
+    case PIXFMT_CLRSPC_BT709:  return "BT709";
+    case PIXFMT_CLRSPC_BT601:  return "BT601";
+    case PIXFMT_CLRSPC_BT2020: return "BT2020";
+    default:                   return "UnknownColorSpace";
+    }
+}
+
+/**
+ * @brief: Get the color range name string
+ */
+const char *pixfmt_colorrange_str(pixfmt_colorrange_e clrrng)
+{
+    switch (clrrng) {
+    case PIXFMT_CLRRNG_LIMIT: return "Limited";
+    case PIXFMT_CLRRNG_FULL:  return "Full";
+    default:                  return "UnknownColorRange";
+    }
+}
+
 /**
  * @brief: Check whether a format supports the given frame layout type
  */
 bool pixfmt_is_layout_supported(pixfmt_e fmt, pixfmt_layout_type_e type)
 {
-    const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
     if (!attr)
         return false;
 
@@ -24,8 +50,8 @@ bool pixfmt_is_layout_supported(pixfmt_e fmt, pixfmt_layout_type_e type)
     case PIXFMT_LAYOUT_TYPE_RASTER: return true;
     case PIXFMT_LAYOUT_TYPE_TILE:
         return attr->base_type == PIXFMT_TYPE_YUV && attr->desc.yuv->layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR;
-    case PIXFMT_LAYOUT_TYPE_FBC:    return attr->base_type == PIXFMT_TYPE_YUV;
-    default:                        return false;
+    case PIXFMT_LAYOUT_TYPE_FBC: return attr->base_type == PIXFMT_TYPE_YUV;
+    default:                     return false;
     }
 }
 
@@ -53,7 +79,7 @@ static size_t pixfmt_align_up_size(size_t val, size_t align)
 /**
  * @brief: Build raster layout geometry into frame->u.raster and bos
  */
-static bool pixfmt_frame_build_raster(pixfmt_frame_s *frame, const pixfmt_attr_s *attr)
+static bool pixfmt_frame_build_raster(pixfmt_frame_t *frame, const pixfmt_attr_t *attr)
 {
     uint32_t nb_bos = (frame->nb_bos == 0) ? 1 : frame->nb_bos;
     if (nb_bos > PIXFMT_MAX_BOS) {
@@ -82,7 +108,8 @@ static bool pixfmt_frame_build_raster(pixfmt_frame_s *frame, const pixfmt_attr_s
     int align_wid = pixfmt_frame_get_align_width(attr->fmt_id, (int)frame->wid, &align_wid_unit);
     int align_hgt = pixfmt_frame_get_align_height(attr->fmt_id, (int)frame->hgt, &align_hgt_unit);
     if (align_wid <= 0 || align_hgt <= 0) {
-        LOGE("pixfmt_frame_build_raster: invalid aligned size %dx%d for fmt %d!\n", align_wid, align_hgt, attr->fmt_id);
+        LOGE("pixfmt_frame_build_raster: invalid aligned size %dx%d for fmt %d!\n", align_wid,
+             align_hgt, attr->fmt_id);
         return false;
     }
 
@@ -93,33 +120,33 @@ static bool pixfmt_frame_build_raster(pixfmt_frame_s *frame, const pixfmt_attr_s
     size_t bo_sizes[PIXFMT_MAX_BOS] = {0};
     for (int i = 0; i < nb_planes; i++) {
         pixfmt_plane_t *p = &r->planes[i];
-        p->plane_idx = (uint8_t)i;
-        p->bo_idx = (nb_bos == 2 && i > 0) ? 1 : 0;
+        p->plane_idx      = (uint8_t)i;
+        p->bo_idx         = (nb_bos == 2 && i > 0) ? 1 : 0;
 
         if (attr->base_type == PIXFMT_TYPE_YUV) {
-            const pixfmt_yuv_desc_s *desc = attr->desc.yuv;
+            const pixfmt_yuv_desc_t *desc = attr->desc.yuv;
             uint32_t hor = desc->uv_sample_ratio_hor ? desc->uv_sample_ratio_hor : 1;
             uint32_t ver = desc->uv_sample_ratio_ver ? desc->uv_sample_ratio_ver : 1;
             if (i == 0 || desc->sampling == PIXFMT_YUV_SAMPLING_400) {
-                p->width = (uint32_t)align_wid;
-                p->height = frame->hgt;
+                p->width      = (uint32_t)align_wid;
+                p->height     = frame->hgt;
                 p->vir_height = (uint32_t)align_hgt;
             }
             else {
-                p->width = (uint32_t)align_wid / hor;
-                p->height = frame->hgt / ver;
+                p->width      = (uint32_t)align_wid / hor;
+                p->height     = frame->hgt / ver;
                 p->vir_height = (uint32_t)align_hgt / ver;
             }
         }
         else {
-            p->width = (uint32_t)align_wid;
-            p->height = frame->hgt;
+            p->width      = (uint32_t)align_wid;
+            p->height     = frame->hgt;
             p->vir_height = (uint32_t)align_hgt;
         }
 
-        p->row_pitch = (uint32_t)pitches[i];
-        p->plane_size = (size_t)p->row_pitch * p->vir_height;
-        p->plane_offset = bo_sizes[p->bo_idx];
+        p->row_pitch         = (uint32_t)pitches[i];
+        p->plane_size        = (size_t)p->row_pitch * p->vir_height;
+        p->plane_offset      = bo_sizes[p->bo_idx];
         bo_sizes[p->bo_idx] += p->plane_size;
     }
 
@@ -134,7 +161,7 @@ static bool pixfmt_frame_build_raster(pixfmt_frame_s *frame, const pixfmt_attr_s
 /**
  * @brief: Build tile layout geometry into frame->u.tile and bos
  */
-static bool pixfmt_frame_build_tile(pixfmt_frame_s *frame, const pixfmt_attr_s *attr)
+static bool pixfmt_frame_build_tile(pixfmt_frame_t *frame, const pixfmt_attr_t *attr)
 {
     uint32_t nb_bos = (frame->nb_bos == 0) ? 1 : frame->nb_bos;
     if (nb_bos > 1) {
@@ -148,50 +175,51 @@ static bool pixfmt_frame_build_tile(pixfmt_frame_s *frame, const pixfmt_attr_s *
         return false;
     }
 
-    uint32_t tile_w = t->tile_w ? t->tile_w : 4;
-    uint32_t tile_h = t->tile_h ? t->tile_h : 4;
+    uint32_t tile_w         = t->tile_w ? t->tile_w : 4;
+    uint32_t tile_h         = t->tile_h ? t->tile_h : 4;
     uint32_t exp_tile_bytes = tile_w * tile_h * attr->bpp / 8;
-    uint32_t exp_uv_offset = tile_w * tile_h * attr->depth / 8;
+    uint32_t exp_uv_offset  = tile_w * tile_h * attr->depth / 8;
     if (t->tile_bytes != 0 && t->tile_bytes != exp_tile_bytes) {
         LOGE("pixfmt_frame_build_tile: tile_bytes=%u mismatch expected=%u!\n", t->tile_bytes, exp_tile_bytes);
         return false;
     }
     if (t->tile_uv_offset != 0 && t->tile_uv_offset != exp_uv_offset) {
-        LOGE("pixfmt_frame_build_tile: tile_uv_offset=%u mismatch expected=%u!\n", t->tile_uv_offset, exp_uv_offset);
+        LOGE("pixfmt_frame_build_tile: tile_uv_offset=%u mismatch expected=%u!\n",
+             t->tile_uv_offset, exp_uv_offset);
         return false;
     }
 
-    uint32_t tile_bytes = t->tile_bytes ? t->tile_bytes : exp_tile_bytes;
+    uint32_t tile_bytes     = t->tile_bytes ? t->tile_bytes : exp_tile_bytes;
     uint32_t tile_uv_offset = t->tile_uv_offset ? t->tile_uv_offset : exp_uv_offset;
-    uint32_t row_align = t->tile_row_align ? t->tile_row_align : 1;
+    uint32_t row_align      = t->tile_row_align ? t->tile_row_align : 1;
 
-    uint32_t nb_tile_w = (frame->wid + tile_w - 1) / tile_w;
-    uint32_t nb_tile_h = (frame->hgt + tile_h - 1) / tile_h;
+    uint32_t nb_tile_w      = (frame->wid + tile_w - 1) / tile_w;
+    uint32_t nb_tile_h      = (frame->hgt + tile_h - 1) / tile_h;
     uint32_t tile_row_bytes = pixfmt_align_up_u32(nb_tile_w * tile_bytes, row_align);
-    uint32_t total_size = nb_tile_h * tile_row_bytes;
+    uint32_t total_size     = nb_tile_h * tile_row_bytes;
 
     /* write back resolved input parameters */
-    t->tile_w = tile_w;
-    t->tile_h = tile_h;
-    t->tile_bytes = tile_bytes;
+    t->tile_w         = tile_w;
+    t->tile_h         = tile_h;
+    t->tile_bytes     = tile_bytes;
     t->tile_uv_offset = tile_uv_offset;
     t->tile_row_align = row_align;
     /* write derived outputs */
-    t->nb_tile_w = nb_tile_w;
-    t->nb_tile_h = nb_tile_h;
+    t->nb_tile_w      = nb_tile_w;
+    t->nb_tile_h      = nb_tile_h;
     t->tile_row_bytes = tile_row_bytes;
-    t->total_size = total_size;
+    t->total_size     = total_size;
 
-    frame->nb_bos = 1;
+    frame->nb_bos      = 1;
     frame->bos[0].size = total_size;
-    frame->frame_size = total_size;
+    frame->frame_size  = total_size;
     return true;
 }
 
 /**
  * @brief: Build FBC layout geometry into frame->u.fbc and bos
  */
-static bool pixfmt_frame_build_fbc(pixfmt_frame_s *frame, const pixfmt_attr_s *attr)
+static bool pixfmt_frame_build_fbc(pixfmt_frame_t *frame, const pixfmt_attr_t *attr)
 {
     uint32_t nb_bos = (frame->nb_bos == 0) ? 1 : frame->nb_bos;
     if (nb_bos > 1) {
@@ -206,15 +234,16 @@ static bool pixfmt_frame_build_fbc(pixfmt_frame_s *frame, const pixfmt_attr_s *a
     }
 
     uint8_t version = f->version;
-    if (version != PIXFMT_FBC_AFBC_V1 && version != PIXFMT_FBC_AFBC_V2 && version != PIXFMT_FBC_RKFBC) {
+    if (version != PIXFMT_FBC_AFBC_V1 && version != PIXFMT_FBC_AFBC_V2 && version != PIXFMT_FBC_RKFBC)
+    {
         LOGE("pixfmt_frame_build_fbc: invalid fbc version=%u!\n", version);
         return false;
     }
 
     uint32_t def_block_w = (version == PIXFMT_FBC_RKFBC) ? 64 : 16;
     uint32_t def_block_h = (version == PIXFMT_FBC_RKFBC) ? 4 : 16;
-    uint32_t block_w = f->block_w ? f->block_w : def_block_w;
-    uint32_t block_h = f->block_h ? f->block_h : def_block_h;
+    uint32_t block_w     = f->block_w ? f->block_w : def_block_w;
+    uint32_t block_h     = f->block_h ? f->block_h : def_block_h;
     if (version == PIXFMT_FBC_RKFBC) {
         if (block_w != 64 || block_h != 4) {
             LOGE("pixfmt_frame_build_fbc: RKFBC requires 64x4 block, got %ux%u!\n", block_w, block_h);
@@ -228,20 +257,20 @@ static bool pixfmt_frame_build_fbc(pixfmt_frame_s *frame, const pixfmt_attr_s *a
         }
     }
 
-    uint32_t header_align = f->header_align ? f->header_align : 64;
-    uint32_t payload_align = f->payload_align ? f->payload_align : 4096;
+    uint32_t header_align        = f->header_align ? f->header_align : 64;
+    uint32_t payload_align       = f->payload_align ? f->payload_align : 4096;
     uint32_t header_stride_align = f->header_stride_align ? f->header_stride_align : 16;
-    uint32_t size_align = f->size_align ? f->size_align : 4096;
+    uint32_t size_align          = f->size_align ? f->size_align : 4096;
 
     /* write back resolved input parameters */
-    f->block_w = (uint8_t)block_w;
-    f->block_h = (uint8_t)block_h;
-    f->header_align = header_align;
-    f->payload_align = payload_align;
+    f->block_w             = (uint8_t)block_w;
+    f->block_h             = (uint8_t)block_h;
+    f->header_align        = header_align;
+    f->payload_align       = payload_align;
     f->header_stride_align = header_stride_align;
-    f->size_align = size_align;
-    f->reserved2[0] = 0;
-    f->reserved2[1] = 0;
+    f->size_align          = size_align;
+    f->reserved2[0]        = 0;
+    f->reserved2[1]        = 0;
 
     if (version == PIXFMT_FBC_RKFBC) {
         f->header_stride = pixfmt_align_up_u32(frame->wid, 64) / 64 * 16;
@@ -249,43 +278,44 @@ static bool pixfmt_frame_build_fbc(pixfmt_frame_s *frame, const pixfmt_attr_s *a
         return false;
     }
 
-    size_t aw = pixfmt_align_up_u32(frame->wid, block_w);
-    size_t ah = pixfmt_align_up_u32(frame->hgt, block_h);
+    size_t aw       = pixfmt_align_up_u32(frame->wid, block_w);
+    size_t ah       = pixfmt_align_up_u32(frame->hgt, block_h);
     size_t n_blocks = aw * ah / 256;
 
-    uint32_t header_stride = pixfmt_align_up_u32(frame->wid, header_stride_align);
-    size_t header_size = pixfmt_align_up_size(n_blocks * 16, header_align);
-    size_t block_bytes = pixfmt_align_up_size((size_t)attr->bpp * 256 / 8, 128);
-    size_t payload_size = n_blocks * block_bytes;
-    size_t payload_offset = 0;
+    uint32_t header_stride  = pixfmt_align_up_u32(frame->wid, header_stride_align);
+    size_t   header_size    = pixfmt_align_up_size(n_blocks * 16, header_align);
+    size_t   block_bytes    = pixfmt_align_up_size((size_t)attr->bpp * 256 / 8, 128);
+    size_t   payload_size   = n_blocks * block_bytes;
+    size_t   payload_offset = 0;
     if (version == PIXFMT_FBC_AFBC_V1) {
-        size_t base = (size_t)pixfmt_align_up_u32(frame->wid, 16) * pixfmt_align_up_u32(frame->hgt, 16) / 16;
+        size_t base = (size_t)pixfmt_align_up_u32(frame->wid, 16) *
+                      pixfmt_align_up_u32(frame->hgt, 16) / 16;
         payload_offset = pixfmt_align_up_size(base, payload_align);
     }
     size_t total_size = pixfmt_align_up_size(payload_offset + payload_size, size_align);
 
-    f->header_stride = header_stride;
-    f->header_size = (uint32_t)header_size;
+    f->header_stride  = header_stride;
+    f->header_size    = (uint32_t)header_size;
     f->payload_offset = (uint32_t)payload_offset;
-    f->payload_size = payload_size;
+    f->payload_size   = payload_size;
 
-    frame->nb_bos = 1;
+    frame->nb_bos      = 1;
     frame->bos[0].size = total_size;
-    frame->frame_size = total_size;
+    frame->frame_size  = total_size;
     return true;
 }
 
 /**
  * @brief: Validate frame input fields and build derived geometry
  */
-static bool pixfmt_frame_build(pixfmt_frame_s *frame)
+static bool pixfmt_frame_build(pixfmt_frame_t *frame)
 {
     if (!frame) {
         LOGE("pixfmt_frame_build: frame is NULL!\n");
         return false;
     }
 
-    const pixfmt_attr_s *attr = pixfmt_get_attr(frame->fmt);
+    const pixfmt_attr_t *attr = pixfmt_get_attr(frame->fmt);
     if (!attr) {
         LOGE("pixfmt_frame_build: invalid fmt %d!\n", frame->fmt);
         return false;
@@ -303,7 +333,7 @@ static bool pixfmt_frame_build(pixfmt_frame_s *frame)
         return false;
     }
 
-    pixfmt_e eff_fmt = frame->fmt;
+    pixfmt_e             eff_fmt    = frame->fmt;
     pixfmt_layout_type_e eff_layout = frame->layout_type;
 
     if (!pixfmt_is_layout_supported(eff_fmt, eff_layout)) {
@@ -328,7 +358,7 @@ static bool pixfmt_frame_build(pixfmt_frame_s *frame)
 /**
  * @brief: Fill frame geometry, buffer sizes and default color attributes
  */
-bool pixfmt_frame_fill(pixfmt_frame_s *frame)
+bool pixfmt_frame_fill(pixfmt_frame_t *frame)
 {
     if (!pixfmt_frame_build(frame))
         return false;
@@ -351,7 +381,7 @@ bool pixfmt_frame_fill(pixfmt_frame_s *frame)
 /**
  * @brief: Compare a frame against the recomputed geometry
  */
-static bool pixfmt_frame_compare(const pixfmt_frame_s *frame, const pixfmt_frame_s *ref)
+static bool pixfmt_frame_compare(const pixfmt_frame_t *frame, const pixfmt_frame_t *ref)
 {
     if (frame->nb_bos < 1 || frame->nb_bos > PIXFMT_MAX_BOS) {
         LOGW("invalid frame since nb_bos=%u out of range [1,%d]!\n", frame->nb_bos, PIXFMT_MAX_BOS);
@@ -372,9 +402,11 @@ static bool pixfmt_frame_compare(const pixfmt_frame_s *frame, const pixfmt_frame
         for (uint32_t i = 0; i < b->nb_planes; i++) {
             const pixfmt_plane_t *pa = &a->planes[i];
             const pixfmt_plane_t *pb = &b->planes[i];
-            if (pa->plane_idx != pb->plane_idx || pa->bo_idx != pb->bo_idx || pa->width != pb->width ||
-                pa->height != pb->height || pa->row_pitch != pb->row_pitch || pa->vir_height != pb->vir_height ||
-                pa->plane_offset != pb->plane_offset || pa->plane_size != pb->plane_size) {
+            if (pa->plane_idx != pb->plane_idx || pa->bo_idx != pb->bo_idx ||
+                pa->width != pb->width || pa->height != pb->height ||
+                pa->row_pitch != pb->row_pitch || pa->vir_height != pb->vir_height ||
+                pa->plane_offset != pb->plane_offset || pa->plane_size != pb->plane_size)
+            {
                 LOGW("invalid frame since plane %u geometry mismatch!\n", i);
                 return false;
             }
@@ -392,7 +424,8 @@ static bool pixfmt_frame_compare(const pixfmt_frame_s *frame, const pixfmt_frame
         const pixfmt_layout_tile_t *a = &frame->u.tile;
         const pixfmt_layout_tile_t *b = &ref->u.tile;
         if (a->nb_tile_w != b->nb_tile_w || a->nb_tile_h != b->nb_tile_h ||
-            a->tile_row_bytes != b->tile_row_bytes || a->total_size != b->total_size) {
+            a->tile_row_bytes != b->tile_row_bytes || a->total_size != b->total_size)
+        {
             LOGW("invalid frame since tile geometry mismatch!\n");
             return false;
         }
@@ -401,7 +434,8 @@ static bool pixfmt_frame_compare(const pixfmt_frame_s *frame, const pixfmt_frame
         const pixfmt_layout_fbc_t *a = &frame->u.fbc;
         const pixfmt_layout_fbc_t *b = &ref->u.fbc;
         if (a->header_stride != b->header_stride || a->header_size != b->header_size ||
-            a->payload_offset != b->payload_offset || a->payload_size != b->payload_size) {
+            a->payload_offset != b->payload_offset || a->payload_size != b->payload_size)
+        {
             LOGW("invalid frame since fbc geometry mismatch!\n");
             return false;
         }
@@ -415,7 +449,8 @@ static bool pixfmt_frame_compare(const pixfmt_frame_s *frame, const pixfmt_frame
     size_t sum = 0;
     for (uint32_t i = 0; i < frame->nb_bos; i++) {
         if (frame->bos[i].size < ref->bos[i].size) {
-            LOGW("invalid frame since bos[%u].size=%zu < required %zu!\n", i, frame->bos[i].size, ref->bos[i].size);
+            LOGW("invalid frame since bos[%u].size=%zu < required %zu!\n", i, frame->bos[i].size,
+                 ref->bos[i].size);
             return false;
         }
         if (frame->bos[i].addr == NULL && frame->bos[i].fd < 0) {
@@ -435,14 +470,14 @@ static bool pixfmt_frame_compare(const pixfmt_frame_s *frame, const pixfmt_frame
 /**
  * @brief: Check if the frame attributes are valid
  */
-bool pixfmt_frame_check(const pixfmt_frame_s *frame)
+bool pixfmt_frame_check(const pixfmt_frame_t *frame)
 {
     if (!frame) {
         LOGW("invalid frame: NULL!\n");
         return false;
     }
 
-    pixfmt_frame_s ref = *frame;
+    pixfmt_frame_t ref = *frame;
     if (!pixfmt_frame_build(&ref))
         return false;
 
@@ -452,7 +487,7 @@ bool pixfmt_frame_check(const pixfmt_frame_s *frame)
 /**
  * @brief: Check whether two frames have the same color space and range
  */
-bool pixfmt_frame_is_same_color(const pixfmt_frame_s *a, const pixfmt_frame_s *b)
+bool pixfmt_frame_is_same_color(const pixfmt_frame_t *a, const pixfmt_frame_t *b)
 {
     if (!a || !b)
         return false;
@@ -464,7 +499,7 @@ bool pixfmt_frame_is_same_color(const pixfmt_frame_s *a, const pixfmt_frame_s *b
 /**
  * @brief: Get the plane addresses, optionally returning up to 3 plane addresses
  */
-void *pixfmt_frame_get_addr(const pixfmt_frame_s *frame, int plane_idx, void **retPlaneAddrsx3)
+void *pixfmt_frame_get_addr(const pixfmt_frame_t *frame, int plane_idx, void **retPlaneAddrsx3)
 {
     if (!frame) {
         LOGE("frame is NULL!\n");
@@ -472,7 +507,7 @@ void *pixfmt_frame_get_addr(const pixfmt_frame_s *frame, int plane_idx, void **r
     }
 
     const bool is_raster = (frame->layout_type == PIXFMT_LAYOUT_TYPE_RASTER);
-    const int nb_planes = is_raster ? (int)frame->u.raster.nb_planes : 1;
+    const int  nb_planes = is_raster ? (int)frame->u.raster.nb_planes : 1;
     if ((plane_idx < 0 && !retPlaneAddrsx3) || plane_idx >= nb_planes) {
         LOGE("invalid plane_idx=%d, since nb_planes=%d!\n", plane_idx, nb_planes);
         return NULL;
@@ -486,7 +521,7 @@ void *pixfmt_frame_get_addr(const pixfmt_frame_s *frame, int plane_idx, void **r
             for (int i = 0; i < nb_planes && i < 3; i++) {
                 const pixfmt_plane_t *p = &frame->u.raster.planes[i];
                 if (p->bo_idx < frame->nb_bos) {
-                    void *base = frame->bos[p->bo_idx].addr;
+                    void *base         = frame->bos[p->bo_idx].addr;
                     retPlaneAddrsx3[i] = base ? (void *)((uint8_t *)base + p->plane_offset) : NULL;
                 }
             }
@@ -520,7 +555,7 @@ void *pixfmt_frame_get_addr(const pixfmt_frame_s *frame, int plane_idx, void **r
 /**
  * @brief: Get the plane or total frame size
  */
-size_t pixfmt_frame_get_size(const pixfmt_frame_s *frame, int plane_idx, size_t *retPlaneSizesx3)
+size_t pixfmt_frame_get_size(const pixfmt_frame_t *frame, int plane_idx, size_t *retPlaneSizesx3)
 {
     if (frame == NULL)
         return 0;
@@ -554,7 +589,7 @@ size_t pixfmt_frame_get_size(const pixfmt_frame_s *frame, int plane_idx, size_t 
  */
 int pixfmt_frame_get_align_width(pixfmt_e fmt, int wid, int *retAlign)
 {
-    const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
     if (!attr)
         return PIXFMT_INVALID;
 
@@ -571,7 +606,7 @@ int pixfmt_frame_get_align_width(pixfmt_e fmt, int wid, int *retAlign)
  */
 int pixfmt_frame_get_align_height(pixfmt_e fmt, int hgt, int *retAlign)
 {
-    const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
     if (!attr)
         return PIXFMT_INVALID;
 
@@ -591,12 +626,12 @@ int pixfmt_frame_get_align_height(pixfmt_e fmt, int hgt, int *retAlign)
  */
 int pixfmt_frame_get_min_pitches(pixfmt_e fmt, int wid, int *retPitchesx3)
 {
-    const pixfmt_attr_s *attr = pixfmt_get_attr(fmt);
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
     if (!attr)
         return PIXFMT_INVALID;
 
     if (attr->base_type == PIXFMT_TYPE_RGB)
-        return pixfmt_rgb_get_min_pitches(attr, wid, retPitchesx3);
+        return pixfmt_rgb_get_min_pitch(attr, wid, retPitchesx3);
     if (attr->base_type == PIXFMT_TYPE_YUV)
         return pixfmt_yuv_get_min_pitches(attr, wid, retPitchesx3);
 
@@ -606,34 +641,35 @@ int pixfmt_frame_get_min_pitches(pixfmt_e fmt, int wid, int *retPitchesx3)
 /**
  * @brief: Dump frame information for debugging
  */
-void pixfmt_frame_dump_info(const pixfmt_frame_s *frame)
+void pixfmt_frame_dump_info(const pixfmt_frame_t *frame)
 {
     LOGI(" - pixel format: %d (%s)\n", frame->fmt, pixfmt_full_name(frame->fmt));
-    LOGI(" - colorspace:   %d (%s), range: %d (%s)\n", frame->clrspc, pixfmt_colorspcae_name(frame->clrspc),
-        frame->clrrng, pixfmt_colorrange_name(frame->clrrng));
+    LOGI(" - colorspace:   %d (%s), range: %d (%s)\n", frame->clrspc,
+         pixfmt_colorspace_str(frame->clrspc), frame->clrrng, pixfmt_colorrange_str(frame->clrrng));
     LOGI(" - real size:    %ux%u [pixel]\n", frame->wid, frame->hgt);
-    LOGI(" - layout type:  %d, nb_bos: %u, frame size: %zu [byte]\n", frame->layout_type, frame->nb_bos,
-        frame->frame_size);
+    LOGI(" - layout type:  %d, nb_bos: %u, frame size: %zu [byte]\n", frame->layout_type,
+         frame->nb_bos, frame->frame_size);
     for (uint32_t i = 0; i < frame->nb_bos && i < PIXFMT_MAX_BOS; i++) {
-        LOGI(" - bos[%u]: addr=%p, fd=%d, offset=%zu, size=%zu\n", i, frame->bos[i].addr, frame->bos[i].fd,
-            frame->bos[i].offset, frame->bos[i].size);
+        LOGI(" - bos[%u]: addr=%p, fd=%d, offset=%zu, size=%zu\n", i, frame->bos[i].addr,
+             frame->bos[i].fd, frame->bos[i].offset, frame->bos[i].size);
     }
     if (frame->layout_type == PIXFMT_LAYOUT_TYPE_RASTER) {
         for (uint32_t i = 0; i < frame->u.raster.nb_planes && i < PIXFMT_MAX_PLANES; i++) {
             const pixfmt_plane_t *p = &frame->u.raster.planes[i];
-            LOGI(" - plane[%u]: bo=%u, %ux%u, pitch=%u, vir_h=%u, offset=%zu, size=%zu\n", i, p->bo_idx, p->width,
-                p->height, p->row_pitch, p->vir_height, p->plane_offset, p->plane_size);
+            LOGI(" - plane[%u]: bo=%u, %ux%u, pitch=%u, vir_h=%u, offset=%zu, size=%zu\n", i, p->bo_idx,
+                 p->width, p->height, p->row_pitch, p->vir_height, p->plane_offset, p->plane_size);
         }
     }
     else if (frame->layout_type == PIXFMT_LAYOUT_TYPE_TILE) {
         LOGI(" - tile: %ux%u, bytes=%u, uv_off=%u, align=%u, grid=%ux%u, row_bytes=%u, total=%u\n",
-            frame->u.tile.tile_w, frame->u.tile.tile_h, frame->u.tile.tile_bytes, frame->u.tile.tile_uv_offset,
-            frame->u.tile.tile_row_align, frame->u.tile.nb_tile_w, frame->u.tile.nb_tile_h,
-            frame->u.tile.tile_row_bytes, frame->u.tile.total_size);
+             frame->u.tile.tile_w, frame->u.tile.tile_h, frame->u.tile.tile_bytes,
+             frame->u.tile.tile_uv_offset, frame->u.tile.tile_row_align, frame->u.tile.nb_tile_w,
+             frame->u.tile.nb_tile_h, frame->u.tile.tile_row_bytes, frame->u.tile.total_size);
     }
     else if (frame->layout_type == PIXFMT_LAYOUT_TYPE_FBC) {
-        LOGI(" - fbc: ver=%u, block=%ux%u, hdr_stride=%u, hdr_size=%u, payload_off=%u, payload_size=%zu\n",
-            frame->u.fbc.version, frame->u.fbc.block_w, frame->u.fbc.block_h, frame->u.fbc.header_stride,
-            frame->u.fbc.header_size, frame->u.fbc.payload_offset, frame->u.fbc.payload_size);
+        LOGI(" - fbc: ver=%u, block=%ux%u, hdr_stride=%u, hdr_size=%u, payload_off=%u, "
+             "payload_size=%zu\n",
+             frame->u.fbc.version, frame->u.fbc.block_w, frame->u.fbc.block_h, frame->u.fbc.header_stride,
+             frame->u.fbc.header_size, frame->u.fbc.payload_offset, frame->u.fbc.payload_size);
     }
 }

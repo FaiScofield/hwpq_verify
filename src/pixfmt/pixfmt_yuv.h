@@ -61,10 +61,10 @@ typedef enum pixfmt_yuv_order {
  * YUV layout enumeration
  */
 typedef enum pixfmt_yuv_layout {
-    PIXFMT_YUV_LAYOUT_UNKNOWN = 0,
+    PIXFMT_YUV_LAYOUT_UNKNOWN     = 0,
     PIXFMT_YUV_LAYOUT_INTERLEAVED = 1,
-    PIXFMT_YUV_LAYOUT_SEMIPLANAR = 2,
-    PIXFMT_YUV_LAYOUT_PLANAR = 3,
+    PIXFMT_YUV_LAYOUT_SEMIPLANAR  = 2,
+    PIXFMT_YUV_LAYOUT_PLANAR      = 3,
 } pixfmt_yuv_layout_e;
 
 /**
@@ -72,44 +72,44 @@ typedef enum pixfmt_yuv_layout {
  */
 typedef struct pixfmt_yuv_desc {
     pixfmt_yuv_sampling_e sampling;
-    pixfmt_yuv_layout_e layout;
-    pixfmt_yuv_order_e order; // always form LSB to MSB
+    pixfmt_yuv_layout_e   layout;
+    pixfmt_yuv_order_e    order; // always form LSB to MSB
 
     uint8_t uv_sample_ratio_ver;
     uint8_t uv_sample_ratio_hor;
 
     bool is_line_variant; // true if the component packing varies per line
-} pixfmt_yuv_desc_s;
+} pixfmt_yuv_desc_t;
 
 /**
  * YUV predefined format descriptors
  */
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv444i;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv444p;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv444sp;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yvu444p;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yvu444sp;
-extern const pixfmt_yuv_desc_s g_yuv_desc_uyv444i;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuyv422i;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yvyu422i;
-extern const pixfmt_yuv_desc_s g_yuv_desc_uyvy422i;
-extern const pixfmt_yuv_desc_s g_yuv_desc_vyuy422i;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv422p;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv422sp;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yvu422p;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yvu422sp;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv420p;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv420sp;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv420i_legacy;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yvu420p;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yvu420sp;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv410p;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yvu410p;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv411p;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yvu411p;
-extern const pixfmt_yuv_desc_s g_yuv_desc_yuv400;
-extern const pixfmt_yuv_desc_s g_yuv_desc_uv044;
-extern const pixfmt_yuv_desc_s g_yuv_desc_vu044;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuv444i;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuv444p;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuv444sp;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yvu444p;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yvu444sp;
+extern const pixfmt_yuv_desc_t g_yuv_desc_uyv444i;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuyv422i;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yvyu422i;
+extern const pixfmt_yuv_desc_t g_yuv_desc_uyvy422i;
+extern const pixfmt_yuv_desc_t g_yuv_desc_vyuy422i;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuv422p;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuv422sp;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yvu422p;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yvu422sp;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuv420p;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuv420sp;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuv420i_legacy;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yvu420p;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yvu420sp;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuv410p;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yvu410p;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuv411p;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yvu411p;
+extern const pixfmt_yuv_desc_t g_yuv_desc_yuv400;
+extern const pixfmt_yuv_desc_t g_yuv_desc_uv044;
+extern const pixfmt_yuv_desc_t g_yuv_desc_vu044;
 
 /* forward declaration */
 struct pixfmt_attr;
@@ -124,26 +124,28 @@ extern const char *pixfmt_yuv_sampling_name(pixfmt_yuv_sampling_e sampling);
 extern const char *pixfmt_yuv_order_name(pixfmt_yuv_order_e order);
 
 /** YUV format information query functions */
-extern bool pixfmt_yuv_desc_is_valid(const pixfmt_yuv_desc_s *desc);
-extern bool pixfmt_yuv_desc_is_yuv_order(const pixfmt_yuv_desc_s *desc);
-extern bool pixfmt_yuv_desc_is_line_variant(const pixfmt_yuv_desc_s *desc);
+extern bool pixfmt_yuv_desc_is_valid(const pixfmt_yuv_desc_t *desc);
+extern bool pixfmt_yuv_desc_is_yuv_order(const pixfmt_yuv_desc_t *desc);
+extern bool pixfmt_yuv_desc_is_line_variant(const pixfmt_yuv_desc_t *desc);
 
-extern int pixfmt_yuv_desc_get_chroma_subsampling(const pixfmt_yuv_desc_s *desc, int *h_sub, int *v_sub);
+extern int pixfmt_yuv_desc_get_chroma_subsampling(const pixfmt_yuv_desc_t *desc, int *h_sub, int *v_sub);
 
 /** YUV format calculation helper functions */
 extern int pixfmt_yuv_get_min_align_width(const struct pixfmt_attr *attr, int wid, int *retAlign);
 extern int pixfmt_yuv_get_min_align_height(const struct pixfmt_attr *attr, int hgt, int *retAlign);
 extern int pixfmt_yuv_get_min_pitches(const struct pixfmt_attr *attr, int wid, int *retPitchesx3);
-extern size_t pixfmt_yuv_get_framesize(const struct pixfmt_attr *attr, int w, int h, int rowpitch, size_t *retPlaneSizesx3);
+extern size_t pixfmt_yuv_get_framesize(
+    const struct pixfmt_attr *attr, int w, int h, int rowpitch, size_t *retPlaneSizesx3);
 
-extern size_t pixfmt_yuv_desc_calc_framesize(const pixfmt_yuv_desc_s *desc, int w, int h, int stride);
-extern size_t pixfmt_yuv_desc_calc_planesize(const pixfmt_yuv_desc_s *desc, int plane_idx, int w, int h, int stride);
+extern size_t pixfmt_yuv_desc_calc_framesize(const pixfmt_yuv_desc_t *desc, int w, int h, int stride);
+extern size_t pixfmt_yuv_desc_calc_planesize(
+    const pixfmt_yuv_desc_t *desc, int plane_idx, int w, int h, int stride);
 
 /** YUV format comparison function */
-extern bool pixfmt_yuv_desc_equal(const pixfmt_yuv_desc_s *desc1, const pixfmt_yuv_desc_s *desc2);
+extern bool pixfmt_yuv_desc_equal(const pixfmt_yuv_desc_t *desc1, const pixfmt_yuv_desc_t *desc2);
 
 /** YUV format information print function (for debugging) */
-extern void pixfmt_yuv_dump_desc(const pixfmt_yuv_desc_s *desc);
+extern void pixfmt_yuv_dump_desc(const pixfmt_yuv_desc_t *desc);
 
 #ifdef __cplusplus
 }
