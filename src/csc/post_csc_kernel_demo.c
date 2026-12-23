@@ -30,7 +30,7 @@
 #endif
 
 
-const char *g_colorspace_str[] = {"YUV601", "YUV709", "YUV2020", "RGB"};
+const char *g_colorspace_str[] = {"601", "709", "2020", "RGB"};
 const char *g_range_str[] = {"L", "F"};
 
 struct cmd_config_t
@@ -243,15 +243,15 @@ int main(int argc, char *const argv[])
             ret = rockchip_calc_post_csc_coefs(p_bcsh_config, &csc_simple_coef, &mode);
         }
         if (0 == ret) {
-            fprintf(fp_out, "CSC mode: %s_%s -> %s_%s:\n",
+            fprintf(fp_out, "CSC mode: %s%s_TO_%s%s:\n",
                 mode.is_input_yuv ? g_colorspace_str[mode.intput_color_encoding] : "RGB",
                 g_range_str[mode.is_input_full_range], mode.is_output_yuv ? g_colorspace_str[mode.output_color_encoding] : "RGB",
                 g_range_str[mode.is_output_full_range]);
-            fprintf(fp_out, "\t- get CSC matrix: [%4d, %4d, %4d, %4d, %4d, %4d, %4d, %4d, %4d]\n",
+            fprintf(fp_out, "\t- matrix: [%4d, %4d, %4d, %4d, %4d, %4d, %4d, %4d, %4d]\n",
                 csc_simple_coef.csc_coef00, csc_simple_coef.csc_coef01, csc_simple_coef.csc_coef02,
                 csc_simple_coef.csc_coef10, csc_simple_coef.csc_coef11, csc_simple_coef.csc_coef12,
                 csc_simple_coef.csc_coef20, csc_simple_coef.csc_coef21, csc_simple_coef.csc_coef22);
-            fprintf(fp_out, "\t- get CSC offset: [%d, %d, %d]\n", csc_simple_coef.csc_dc0, csc_simple_coef.csc_dc1,
+            fprintf(fp_out, "\t- offset: [%4d, %4d, %4d]\n", csc_simple_coef.csc_dc0, csc_simple_coef.csc_dc1,
                 csc_simple_coef.csc_dc2);
         }
         else {

@@ -118,7 +118,7 @@ int main(int argc, char *const argv[])
         // int crc_src = common_verify_crc32(p_src, mid_fmt_size);
 
         // write planar src data
-        if (1) {
+        if (VERIFY_DBG_DUMP_ENABLED(config.dump_flag, VERIFY_DBG_DUMP_MED_IMG)) {
             char filename[1024];
             snprintf(filename, 1023, "%s_midFmt_%s.%s", config.output_file,
                 common_verify_imgfmt_display_name(mid_fmt, PIXFMT_LAYOUT_TYPE_RASTER),

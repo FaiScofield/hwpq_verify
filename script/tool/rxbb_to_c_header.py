@@ -46,7 +46,13 @@ def main(args):
     parser.add_argument(
         "-i", "--input_path", type=str, required=True, help="Input Excel register definition file (.xlsx)"
     )
-    parser.add_argument("-o", "--output_path", type=str, required=True, help="Output C header file path (.h)")
+    parser.add_argument(
+        "-o",
+        "--output_path",
+        type=str,
+        default=None,
+        help="Output C header file path (.h), default: same name as input with .h suffix",
+    )
     parser.add_argument(
         "-s",
         "--sheet",
@@ -60,6 +66,18 @@ def main(args):
     input_path = args.input_path
     output_path = args.output_path
     target_sheet = args.sheet
+
+    # Validate input and output file suffixes
+    if os.path.splitext(input_path)[1].lower() != ".xlsx":
+        print("Warning: input file must be a .xlsx file: %s" % input_path, file=sys.stderr)
+        sys.exit(1)
+
+    if output_path is None:
+        output_path = os.path.splitext(input_path)[0] + ".h"
+
+    if os.path.splitext(output_path)[1].lower() != ".h":
+        print("Warning: output file must be a .h file: %s" % output_path, file=sys.stderr)
+        sys.exit(1)
 
     with open(output_path, "w") as fp:
         # Get all sheets in the Excel file
