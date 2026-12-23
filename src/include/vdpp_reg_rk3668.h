@@ -220,115 +220,238 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } src_addr_cury;
-        union { // name: src_addr_nxty, offset: 0x64
+        union { // name: src_addr_cury_h, offset: 0x64
+            struct {
+                unsigned int sw_iep_src_addr_cury_h : 8;
+                unsigned int reserve_0              : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_cury_h;
+        union { // name: src_addr_nxty, offset: 0x68
             struct {
                 unsigned int sw_iep_src_addr_nxty : 32;
             } bits;
             unsigned int val;
         } src_addr_nxty;
-        union { // name: src_addr_prey, offset: 0x68
+        union { // name: src_addr_nxty_h, offset: 0x6c
+            struct {
+                unsigned int sw_iep_src_addr_nxty_h : 8;
+                unsigned int reserve_0              : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_nxty_h;
+        union { // name: src_addr_prey, offset: 0x70
             struct {
                 unsigned int sw_iep_src_addr_prey : 32;
             } bits;
             unsigned int val;
         } src_addr_prey;
-        union { // name: src_addr_curuv, offset: 0x6c
+        union { // name: src_addr_prey_h, offset: 0x74
+            struct {
+                unsigned int sw_iep_src_addr_prey_h : 8;
+                unsigned int reserve_0              : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_prey_h;
+        union { // name: src_addr_curuv, offset: 0x78
             struct {
                 unsigned int sw_iep_src_addr_curuv : 32;
             } bits;
             unsigned int val;
         } src_addr_curuv;
-        union { // name: src_addr_curv, offset: 0x70
+        union { // name: src_addr_curuv_h, offset: 0x7c
+            struct {
+                unsigned int sw_iep_src_addr_curuv_h : 8;
+                unsigned int reserve_0               : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_curuv_h;
+        union { // name: src_addr_curv, offset: 0x80
             struct {
                 unsigned int sw_iep_src_addr_curv : 32;
             } bits;
             unsigned int val;
         } src_addr_curv;
-        union { // name: src_addr_nxtuv, offset: 0x74
+        union { // name: src_addr_curv_h, offset: 0x84
+            struct {
+                unsigned int sw_iep_src_addr_curv_h : 8;
+                unsigned int reserve_0              : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_curv_h;
+        union { // name: src_addr_nxtuv, offset: 0x88
             struct {
                 unsigned int sw_iep_src_addr_nxtuv : 32;
             } bits;
             unsigned int val;
         } src_addr_nxtuv;
-        union { // name: src_addr_nxtv, offset: 0x78
+        union { // name: src_addr_nxtuv_h, offset: 0x8c
+            struct {
+                unsigned int sw_iep_src_addr_nxtuv_h : 8;
+                unsigned int reserve_0               : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_nxtuv_h;
+        union { // name: src_addr_nxtv, offset: 0x90
             struct {
                 unsigned int sw_iep_src_addr_nxtv : 32;
             } bits;
             unsigned int val;
         } src_addr_nxtv;
-        union { // name: src_addr_preuv, offset: 0x7c
+        union { // name: src_addr_nxtv_h, offset: 0x94
+            struct {
+                unsigned int sw_iep_src_addr_nxtv_h : 8;
+                unsigned int reserve_0              : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_nxtv_h;
+        union { // name: src_addr_preuv, offset: 0x98
             struct {
                 unsigned int sw_iep_src_addr_preuv : 32;
             } bits;
             unsigned int val;
         } src_addr_preuv;
-        union { // name: src_addr_prev, offset: 0x80
+        union { // name: src_addr_preuv_h, offset: 0x9c
+            struct {
+                unsigned int sw_iep_src_addr_preuv_h : 8;
+                unsigned int reserve_0               : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_preuv_h;
+        union { // name: src_addr_prev, offset: 0xa0
             struct {
                 unsigned int sw_iep_src_addr_prev : 32;
             } bits;
             unsigned int val;
         } src_addr_prev;
-        union { // name: src_addr_md, offset: 0x84
+        union { // name: src_addr_prev_h, offset: 0xa4
+            struct {
+                unsigned int sw_iep_src_addr_prev_h : 8;
+                unsigned int reserve_0              : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_prev_h;
+        union { // name: src_addr_md, offset: 0xa8
             struct {
                 unsigned int sw_iep_src_addr_md : 32;
             } bits;
             unsigned int val;
         } src_addr_md;
-        union { // name: src_addr_mv, offset: 0x88
+        union { // name: src_addr_md_h, offset: 0xac
+            struct {
+                unsigned int sw_iep_src_addr_md_h : 8;
+                unsigned int reserve_0            : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_md_h;
+        union { // name: src_addr_mv, offset: 0xb0
             struct {
                 unsigned int sw_iep_src_addr_mv : 32;
             } bits;
             unsigned int val;
         } src_addr_mv;
-        union { // name: roi_addr, offset: 0x8c
+        union { // name: src_addr_mv_h, offset: 0xb4
+            struct {
+                unsigned int sw_iep_src_addr_mv_h : 8;
+                unsigned int reserve_0            : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_mv_h;
+        union { // name: roi_addr, offset: 0xb8
             struct {
                 unsigned int sw_iep_addr_roi : 32;
             } bits;
             unsigned int val;
         } roi_addr;
-        struct {
-            unsigned int reserve_data[8];
-        } reserve_reg_144_176;
-        union { // name: dst_addr_topy, offset: 0xb0
+        union { // name: roi_addr_h, offset: 0xbc
+            struct {
+                unsigned int sw_iep_addr_roi_h : 8;
+                unsigned int reserve_0         : 24;
+            } bits;
+            unsigned int val;
+        } roi_addr_h;
+        union { // name: dst_addr_topy, offset: 0xc0
             struct {
                 unsigned int sw_iep_dst_addr_topy : 32;
             } bits;
             unsigned int val;
         } dst_addr_topy;
-        union { // name: dst_addr_boty, offset: 0xb4
+        union { // name: dst_addr_topy_h, offset: 0xc4
+            struct {
+                unsigned int sw_iep_dst_addr_topy_h : 8;
+                unsigned int reserve_0              : 24;
+            } bits;
+            unsigned int val;
+        } dst_addr_topy_h;
+        union { // name: dst_addr_boty, offset: 0xc8
             struct {
                 unsigned int sw_iep_dst_addr_boty : 32;
             } bits;
             unsigned int val;
         } dst_addr_boty;
-        union { // name: dst_addr_topc, offset: 0xb8
+        union { // name: dst_addr_boty_h, offset: 0xcc
+            struct {
+                unsigned int sw_iep_dst_addr_boty_h : 8;
+                unsigned int reserve_0              : 24;
+            } bits;
+            unsigned int val;
+        } dst_addr_boty_h;
+        union { // name: dst_addr_topc, offset: 0xd0
             struct {
                 unsigned int sw_iep_dst_addr_topc : 32;
             } bits;
             unsigned int val;
         } dst_addr_topc;
-        union { // name: dst_addr_botc, offset: 0xbc
+        union { // name: dst_addr_topc_h, offset: 0xd4
+            struct {
+                unsigned int sw_iep_dst_addr_topc_h : 8;
+                unsigned int reserve_0              : 24;
+            } bits;
+            unsigned int val;
+        } dst_addr_topc_h;
+        union { // name: dst_addr_botc, offset: 0xd8
             struct {
                 unsigned int sw_iep_dst_addr_botc : 32;
             } bits;
             unsigned int val;
         } dst_addr_botc;
-        union { // name: dst_addr_md, offset: 0xc0
+        union { // name: dst_addr_botc_h, offset: 0xdc
+            struct {
+                unsigned int sw_iep_dst_addr_botc_h : 8;
+                unsigned int reserve_0              : 24;
+            } bits;
+            unsigned int val;
+        } dst_addr_botc_h;
+        union { // name: dst_addr_md, offset: 0xe0
             struct {
                 unsigned int sw_iep_dst_addr_md : 32;
             } bits;
             unsigned int val;
         } dst_addr_md;
-        union { // name: dst_addr_mv, offset: 0xc4
+        union { // name: dst_addr_md_h, offset: 0xe4
+            struct {
+                unsigned int sw_iep_dst_addr_md_h : 8;
+                unsigned int reserve_0            : 24;
+            } bits;
+            unsigned int val;
+        } dst_addr_md_h;
+        union { // name: dst_addr_mv, offset: 0xe8
             struct {
                 unsigned int sw_iep_dst_addr_mv : 32;
             } bits;
             unsigned int val;
         } dst_addr_mv;
+        union { // name: dst_addr_mv_h, offset: 0xec
+            struct {
+                unsigned int sw_iep_dst_addr_mv_h : 8;
+                unsigned int reserve_0            : 24;
+            } bits;
+            unsigned int val;
+        } dst_addr_mv_h;
         struct {
-            unsigned int reserve_data[6];
-        } reserve_reg_200_224;
-        union { // name: md_config0, offset: 0xe0
+            unsigned int reserve_data[68];
+        } reserve_reg_240_512;
+        union { // name: md_config0, offset: 0x200
             struct {
                 unsigned int sw_md_lambda : 4;
                 unsigned int sw_md_r      : 4;
@@ -337,7 +460,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } md_config0;
-        union { // name: dect_config0, offset: 0xe4
+        union { // name: dect_config0, offset: 0x204
             struct {
                 unsigned int sw_dect_resi_thr : 8;
                 unsigned int sw_osd_area_num  : 4;
@@ -349,8 +472,8 @@ typedef union iep2_rk3668 {
         } dect_config0;
         struct {
             unsigned int reserve_data[2];
-        } reserve_reg_232_240;
-        union { // name: osd_limit_config, offset: 0xf0
+        } reserve_reg_520_528;
+        union { // name: osd_limit_config, offset: 0x210
             struct {
                 unsigned int sw_osd_pos_limit_en  : 1;
                 unsigned int reserve_0            : 3;
@@ -359,19 +482,19 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } osd_limit_config;
-        union { // name: osd_limit_area0, offset: 0xf4
+        union { // name: osd_limit_area0, offset: 0x214
             struct {
                 unsigned int sw_osd_limit_area0 : 32;
             } bits;
             unsigned int val;
         } osd_limit_area0;
-        union { // name: osd_limit_area1, offset: 0xf8
+        union { // name: osd_limit_area1, offset: 0x218
             struct {
                 unsigned int sw_osd_limit_area1 : 32;
             } bits;
             unsigned int val;
         } osd_limit_area1;
-        union { // name: osd_config0, offset: 0xfc
+        union { // name: osd_config0, offset: 0x21c
             struct {
                 unsigned int sw_osd_pec_thr  : 11;
                 unsigned int reserve_0       : 5;
@@ -380,7 +503,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } osd_config0;
-        union { // name: osd_area_conf0, offset: 0x100
+        union { // name: osd_area_conf0, offset: 0x220
             struct {
                 unsigned int sw_osd_x_sta0 : 7;
                 unsigned int sw_osd_x_end0 : 7;
@@ -389,7 +512,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } osd_area_conf0;
-        union { // name: osd_area_conf1, offset: 0x104
+        union { // name: osd_area_conf1, offset: 0x224
             struct {
                 unsigned int sw_osd_x_sta1 : 7;
                 unsigned int sw_osd_x_end1 : 7;
@@ -398,7 +521,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } osd_area_conf1;
-        union { // name: osd_area_conf2, offset: 0x108
+        union { // name: osd_area_conf2, offset: 0x228
             struct {
                 unsigned int sw_osd_x_sta2 : 7;
                 unsigned int sw_osd_x_end2 : 7;
@@ -407,7 +530,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } osd_area_conf2;
-        union { // name: osd_area_conf3, offset: 0x10c
+        union { // name: osd_area_conf3, offset: 0x22c
             struct {
                 unsigned int sw_osd_x_sta3 : 7;
                 unsigned int sw_osd_x_end3 : 7;
@@ -416,7 +539,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } osd_area_conf3;
-        union { // name: osd_area_conf4, offset: 0x110
+        union { // name: osd_area_conf4, offset: 0x230
             struct {
                 unsigned int sw_osd_x_sta4 : 7;
                 unsigned int sw_osd_x_end4 : 7;
@@ -425,7 +548,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } osd_area_conf4;
-        union { // name: osd_area_conf5, offset: 0x114
+        union { // name: osd_area_conf5, offset: 0x234
             struct {
                 unsigned int sw_osd_x_sta5 : 7;
                 unsigned int sw_osd_x_end5 : 7;
@@ -434,7 +557,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } osd_area_conf5;
-        union { // name: osd_area_conf6, offset: 0x118
+        union { // name: osd_area_conf6, offset: 0x238
             struct {
                 unsigned int sw_osd_x_sta6 : 7;
                 unsigned int sw_osd_x_end6 : 7;
@@ -443,7 +566,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } osd_area_conf6;
-        union { // name: osd_area_conf7, offset: 0x11c
+        union { // name: osd_area_conf7, offset: 0x23c
             struct {
                 unsigned int sw_osd_x_sta7 : 7;
                 unsigned int sw_osd_x_end7 : 7;
@@ -452,7 +575,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } osd_area_conf7;
-        union { // name: me_config0, offset: 0x120
+        union { // name: me_config0, offset: 0x240
             struct {
                 unsigned int sw_me_pena             : 4;
                 unsigned int sw_mv_bonus            : 4;
@@ -463,7 +586,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } me_config0;
-        union { // name: me_limit_config, offset: 0x124
+        union { // name: me_limit_config, offset: 0x244
             struct {
                 unsigned int sw_mv_left_limt  : 6;
                 unsigned int reserve_0        : 2;
@@ -472,7 +595,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } me_limit_config;
-        union { // name: mv_tru_list0, offset: 0x128
+        union { // name: mv_tru_list0, offset: 0x248
             struct {
                 unsigned int sw_mv_tru_list0_vld : 1;
                 unsigned int reserve_0           : 1;
@@ -489,7 +612,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } mv_tru_list0;
-        union { // name: mv_tru_list1, offset: 0x12c
+        union { // name: mv_tru_list1, offset: 0x24c
             struct {
                 unsigned int sw_mv_tru_list4_vld : 1;
                 unsigned int reserve_0           : 1;
@@ -506,21 +629,21 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } mv_tru_list1;
-        union { // name: eedi_config0, offset: 0x130
+        union { // name: eedi_config0, offset: 0x250
             struct {
                 unsigned int sw_eedi_thr0 : 5;
                 unsigned int reserve_0    : 27;
             } bits;
             unsigned int val;
         } eedi_config0;
-        union { // name: ble_config0, offset: 0x134
+        union { // name: ble_config0, offset: 0x254
             struct {
                 unsigned int sw_ble_backtoma_num : 3;
                 unsigned int reserve_0           : 29;
             } bits;
             unsigned int val;
         } ble_config0;
-        union { // name: comb_config0, offset: 0x138
+        union { // name: comb_config0, offset: 0x258
             struct {
                 unsigned int sw_comb_osd_vld     : 8;
                 unsigned int sw_comb_t_thr       : 8;
@@ -531,10 +654,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } comb_config0;
-        struct {
-            unsigned int reserve_data[1];
-        } reserve_reg_316_320;
-        union { // name: dil_mtn_tab0, offset: 0x140
+        union { // name: dil_mtn_tab0, offset: 0x25c
             struct {
                 unsigned int sw_mtn_sub_tab00 : 7;
                 unsigned int reserve_0        : 1;
@@ -547,7 +667,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab0;
-        union { // name: dil_mtn_tab1, offset: 0x144
+        union { // name: dil_mtn_tab1, offset: 0x260
             struct {
                 unsigned int sw_mtn_sub_tab04 : 7;
                 unsigned int reserve_0        : 1;
@@ -560,7 +680,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab1;
-        union { // name: dil_mtn_tab2, offset: 0x148
+        union { // name: dil_mtn_tab2, offset: 0x264
             struct {
                 unsigned int sw_mtn_sub_tab08 : 7;
                 unsigned int reserve_0        : 1;
@@ -573,7 +693,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab2;
-        union { // name: dil_mtn_tab3, offset: 0x14c
+        union { // name: dil_mtn_tab3, offset: 0x268
             struct {
                 unsigned int sw_mtn_sub_tab12 : 7;
                 unsigned int reserve_0        : 1;
@@ -586,7 +706,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab3;
-        union { // name: dil_mtn_tab4, offset: 0x150
+        union { // name: dil_mtn_tab4, offset: 0x26c
             struct {
                 unsigned int sw_mtn_sub_tab16 : 7;
                 unsigned int reserve_0        : 1;
@@ -599,7 +719,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab4;
-        union { // name: dil_mtn_tab5, offset: 0x154
+        union { // name: dil_mtn_tab5, offset: 0x270
             struct {
                 unsigned int sw_mtn_sub_tab20 : 7;
                 unsigned int reserve_0        : 1;
@@ -612,7 +732,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab5;
-        union { // name: dil_mtn_tab6, offset: 0x158
+        union { // name: dil_mtn_tab6, offset: 0x274
             struct {
                 unsigned int sw_mtn_sub_tab24 : 7;
                 unsigned int reserve_0        : 1;
@@ -625,7 +745,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab6;
-        union { // name: dil_mtn_tab7, offset: 0x15c
+        union { // name: dil_mtn_tab7, offset: 0x278
             struct {
                 unsigned int sw_mtn_sub_tab28 : 7;
                 unsigned int reserve_0        : 1;
@@ -638,7 +758,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab7;
-        union { // name: dil_mtn_tab8, offset: 0x160
+        union { // name: dil_mtn_tab8, offset: 0x27c
             struct {
                 unsigned int sw_mtn_sub_tab32 : 7;
                 unsigned int reserve_0        : 1;
@@ -651,7 +771,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab8;
-        union { // name: dil_mtn_tab9, offset: 0x164
+        union { // name: dil_mtn_tab9, offset: 0x280
             struct {
                 unsigned int sw_mtn_sub_tab36 : 7;
                 unsigned int reserve_0        : 1;
@@ -664,7 +784,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab9;
-        union { // name: dil_mtn_tab10, offset: 0x168
+        union { // name: dil_mtn_tab10, offset: 0x284
             struct {
                 unsigned int sw_mtn_sub_tab40 : 7;
                 unsigned int reserve_0        : 1;
@@ -677,7 +797,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab10;
-        union { // name: dil_mtn_tab11, offset: 0x16c
+        union { // name: dil_mtn_tab11, offset: 0x288
             struct {
                 unsigned int sw_mtn_sub_tab44 : 7;
                 unsigned int reserve_0        : 1;
@@ -690,7 +810,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab11;
-        union { // name: dil_mtn_tab12, offset: 0x170
+        union { // name: dil_mtn_tab12, offset: 0x28c
             struct {
                 unsigned int sw_mtn_sub_tab48 : 7;
                 unsigned int reserve_0        : 1;
@@ -703,7 +823,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab12;
-        union { // name: dil_mtn_tab13, offset: 0x174
+        union { // name: dil_mtn_tab13, offset: 0x290
             struct {
                 unsigned int sw_mtn_sub_tab52 : 7;
                 unsigned int reserve_0        : 1;
@@ -716,7 +836,7 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab13;
-        union { // name: dil_mtn_tab14, offset: 0x178
+        union { // name: dil_mtn_tab14, offset: 0x294
             struct {
                 unsigned int sw_mtn_sub_tab56 : 7;
                 unsigned int reserve_0        : 1;
@@ -729,7 +849,10 @@ typedef union iep2_rk3668 {
             } bits;
             unsigned int val;
         } dil_mtn_tab14;
-        union { // name: dil_mtn_tab15, offset: 0x17c
+        struct {
+            unsigned int reserve_data[1];
+        } reserve_reg_664_668;
+        union { // name: dil_mtn_tab15, offset: 0x29c
             struct {
                 unsigned int sw_mtn_sub_tab60 : 7;
                 unsigned int reserve_0        : 1;
@@ -743,8 +866,8 @@ typedef union iep2_rk3668 {
             unsigned int val;
         } dil_mtn_tab15;
         struct {
-            unsigned int reserve_data[160];
-        } reserve_reg_384_1024;
+            unsigned int reserve_data[88];
+        } reserve_reg_672_1024;
         union { // name: ro_pd_tcnt, offset: 0x400
             struct {
                 unsigned int ro_dect_pd_tcnt : 20;
@@ -1344,7 +1467,7 @@ typedef union iep2_rk3668 {
     unsigned int data[523];
 } iep2_rk3668_u;
 
-typedef union vep_rk3668 {
+typedef union vep_rk3668 { // 0x00001000
     struct {
         union { // name: frm_start, offset: 0x0
             struct {
@@ -1560,27 +1683,52 @@ typedef union vep_rk3668 {
             } bits;
             unsigned int val;
         } src_addr_y;
-        union { // name: src_addr_uv, offset: 0x64
+        union { // name: src_addr_y_h, offset: 0x64
+            struct {
+                unsigned int sw_vep_src_addr_y_h : 8;
+                unsigned int reserve_0           : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_y_h;
+        union { // name: src_addr_uv, offset: 0x68
             struct {
                 unsigned int sw_vep_src_addr_uv : 32;
             } bits;
             unsigned int val;
         } src_addr_uv;
-        union { // name: dst_addr_y, offset: 0x68
+        union { // name: src_addr_uv_h, offset: 0x6c
+            struct {
+                unsigned int sw_vep_src_addr_uv_h : 8;
+                unsigned int reserve_0            : 24;
+            } bits;
+            unsigned int val;
+        } src_addr_uv_h;
+        union { // name: dst_addr_y, offset: 0x70
             struct {
                 unsigned int sw_vep_dst_addr_y : 32;
             } bits;
             unsigned int val;
         } dst_addr_y;
-        union { // name: dst_addr_uv, offset: 0x6c
+        union { // name: dst_addr_y_h, offset: 0x74
+            struct {
+                unsigned int sw_vep_dst_addr_y_h : 8;
+                unsigned int reserve_0           : 24;
+            } bits;
+            unsigned int val;
+        } dst_addr_y_h;
+        union { // name: dst_addr_uv, offset: 0x78
             struct {
                 unsigned int sw_vep_dst_addr_uv : 32;
             } bits;
             unsigned int val;
         } dst_addr_uv;
-        struct {
-            unsigned int reserve_data[4];
-        } reserve_reg_112_128;
+        union { // name: dst_addr_uv_h, offset: 0x7c
+            struct {
+                unsigned int sw_vep_dst_addr_uv_h : 8;
+                unsigned int reserve_0            : 24;
+            } bits;
+            unsigned int val;
+        } dst_addr_uv_h;
         union { // name: dmsr_edge_thre0, offset: 0x80
             struct {
                 unsigned int sw_dmsr_edge_low_thre_0  : 16;
@@ -1759,7 +1907,14 @@ typedef union vep_rk3668 {
             } bits;
             unsigned int val;
         } dci_yrgb_addr;
-        union { // name: dci_yrgb_vir_stride, offset: 0xe4
+        union { // name: dci_yrgb_addr_h, offset: 0xe4
+            struct {
+                unsigned int sw_dci_yrgb_addr_h : 8;
+                unsigned int reserve_0          : 24;
+            } bits;
+            unsigned int val;
+        } dci_yrgb_addr_h;
+        union { // name: dci_yrgb_vir_stride, offset: 0xe8
             struct {
                 unsigned int sw_dci_yrgb_vir_stride : 16;
                 unsigned int sw_dci_yrgb_gather_num : 4;
@@ -1768,7 +1923,7 @@ typedef union vep_rk3668 {
             } bits;
             unsigned int val;
         } dci_yrgb_vir_stride;
-        union { // name: dci_img_size, offset: 0xe8
+        union { // name: dci_img_size, offset: 0xec
             struct {
                 unsigned int sw_vep_src_pic_width  : 12;
                 unsigned int reserve_0             : 4;
@@ -1777,7 +1932,7 @@ typedef union vep_rk3668 {
             } bits;
             unsigned int val;
         } dci_img_size;
-        union { // name: dci_ctrl, offset: 0xec
+        union { // name: dci_ctrl, offset: 0xf0
             struct {
                 unsigned int sw_dci_data_format : 3;
                 unsigned int sw_dci_csc_range   : 1;
@@ -1791,17 +1946,121 @@ typedef union vep_rk3668 {
             } bits;
             unsigned int val;
         } dci_ctrl;
-        union { // name: dci_hist_addr, offset: 0xf0
+        union { // name: dci_hist_addr, offset: 0xf4
             struct {
                 unsigned int sw_dci_hist_addr : 32;
             } bits;
             unsigned int val;
         } dci_hist_addr;
+        union { // name: dci_hist_addr_h, offset: 0xf8
+            struct {
+                unsigned int sw_dci_hist_addr_h : 8;
+                unsigned int reserve_0          : 24;
+            } bits;
+            unsigned int val;
+        } dci_hist_addr_h;
+        struct {
+            unsigned int reserve_data[257];
+        } reserve_reg_252_1280;
+        union { // name: pyramid_ctrl, offset: 0x500
+            struct {
+                unsigned int sw_pyramid_en : 1;
+                unsigned int reserve_0     : 31;
+            } bits;
+            unsigned int val;
+        } pyramid_ctrl;
+        union { // name: pyramid_layer1_dst_cfg, offset: 0x504
+            struct {
+                unsigned int sw_pyramid_layer1_dst_vir_wid : 16;
+                unsigned int reserve_0                     : 16;
+            } bits;
+            unsigned int val;
+        } pyramid_layer1_dst_cfg;
+        union { // name: pyramid_layer2_dst_cfg, offset: 0x508
+            struct {
+                unsigned int sw_pyramid_layer2_dst_vir_wid : 16;
+                unsigned int reserve_0                     : 16;
+            } bits;
+            unsigned int val;
+        } pyramid_layer2_dst_cfg;
+        union { // name: pyramid_layer3_dst_cfg, offset: 0x50c
+            struct {
+                unsigned int sw_pyramid_layer3_dst_vir_wid : 16;
+                unsigned int reserve_0                     : 16;
+            } bits;
+            unsigned int val;
+        } pyramid_layer3_dst_cfg;
+        union { // name: pyramid_layer1_dst_addr, offset: 0x510
+            struct {
+                unsigned int sw_pyramid_layer1_dst_addr : 32;
+            } bits;
+            unsigned int val;
+        } pyramid_layer1_dst_addr;
+        union { // name: pyramid_layer1_dst_addr_h, offset: 0x514
+            struct {
+                unsigned int sw_pyramid_layer1_dst_addr_h : 32;
+            } bits;
+            unsigned int val;
+        } pyramid_layer1_dst_addr_h;
+        union { // name: pyramid_layer2_dst_addr, offset: 0x518
+            struct {
+                unsigned int sw_pyramid_layer2_dst_addr : 32;
+            } bits;
+            unsigned int val;
+        } pyramid_layer2_dst_addr;
+        union { // name: pyramid_layer2_dst_addr_h, offset: 0x51c
+            struct {
+                unsigned int sw_pyramid_layer2_dst_addr_h : 32;
+            } bits;
+            unsigned int val;
+        } pyramid_layer2_dst_addr_h;
+        union { // name: pyramid_layer3_dst_addr, offset: 0x520
+            struct {
+                unsigned int sw_pyramid_layer3_dst_addr : 32;
+            } bits;
+            unsigned int val;
+        } pyramid_layer3_dst_addr;
+        union { // name: pyramid_layer3_dst_addr_h, offset: 0x524
+            struct {
+                unsigned int sw_pyramid_layer3_dst_addr_h : 32;
+            } bits;
+            unsigned int val;
+        } pyramid_layer3_dst_addr_h;
+        struct {
+            unsigned int reserve_data[22];
+        } reserve_reg_1320_1408;
+        union { // name: det_ctrl, offset: 0x580
+            struct {
+                unsigned int sw_det_en      : 1;
+                unsigned int reserve_0      : 3;
+                unsigned int sw_det_blckLmt : 8;
+                unsigned int reserve_1      : 20;
+            } bits;
+            unsigned int val;
+        } det_ctrl;
+        union { // name: det_bar_size_out0, offset: 0x584
+            struct {
+                unsigned int blckbar_size_top    : 12;
+                unsigned int reserve_0           : 4;
+                unsigned int blckbar_size_bottom : 12;
+                unsigned int reserve_1           : 4;
+            } bits;
+            unsigned int val;
+        } det_bar_size_out0;
+        union { // name: det_bar_size_out1, offset: 0x588
+            struct {
+                unsigned int blckbar_size_left  : 12;
+                unsigned int reserve_0          : 4;
+                unsigned int blckbar_size_right : 12;
+                unsigned int reserve_1          : 4;
+            } bits;
+            unsigned int val;
+        } det_bar_size_out1;
     } regs;
-    unsigned int data[61];
+    unsigned int data[355];
 } vep_rk3668_u;
 
-typedef union es_rk3668 {
+typedef union es_rk3668 { // 0x00001100
     struct {
         union { // name: en, offset: 0x0
             struct {
@@ -2006,24 +2265,24 @@ typedef union es_rk3668 {
     unsigned int data[32];
 } es_rk3668_u;
 
-typedef union sharp_rk3668 {
+typedef union sharp_rk3668 { // 0x00001200
     struct {
         union { // name: ctrl, offset: 0x0
             struct {
                 unsigned int sw_sharp_enable        : 1;
                 unsigned int sw_lti_enable          : 1;
-                unsigned int sw_cti_enable          : 1;
+                unsigned int reserve_0              : 1;
                 unsigned int sw_peaking_enable      : 1;
                 unsigned int sw_peaking_ctrl_enable : 1;
-                unsigned int reserve_0              : 1;
+                unsigned int reserve_1              : 1;
                 unsigned int sw_edge_proc_enable    : 1;
                 unsigned int sw_shoot_ctrl_enable   : 1;
                 unsigned int sw_gain_ctrl_enable    : 1;
-                unsigned int sw_color_adj_enable    : 1;
+                unsigned int reserve_2              : 1;
                 unsigned int sw_texture_adj_enable  : 1;
-                unsigned int sw_coloradj_bypass_en  : 1;
+                unsigned int reserve_3              : 1;
                 unsigned int sw_ink_enable          : 1;
-                unsigned int reserve_1              : 19;
+                unsigned int reserve_4              : 19;
             } bits;
             unsigned int val;
         } ctrl;
@@ -2031,16 +2290,16 @@ typedef union sharp_rk3668 {
             struct {
                 unsigned int sw_mem_gating_en          : 1;
                 unsigned int sw_lti_gating_en          : 1;
-                unsigned int sw_cti_gating_en          : 1;
+                unsigned int reserve_0                 : 1;
                 unsigned int sw_peaking_gating_en      : 1;
                 unsigned int sw_peaking_ctrl_gating_en : 1;
-                unsigned int reserve_0                 : 1;
+                unsigned int reserve_1                 : 1;
                 unsigned int sw_edge_proc_gating_en    : 1;
                 unsigned int sw_shoot_ctrl_gating_en   : 1;
                 unsigned int sw_gain_ctrl_gating_en    : 1;
-                unsigned int sw_color_adj_gating_en    : 1;
+                unsigned int reserve_2                 : 1;
                 unsigned int sw_texture_adj_gating_en  : 1;
-                unsigned int reserve_1                 : 21;
+                unsigned int reserve_3                 : 21;
             } bits;
             unsigned int val;
         } auto_gating_imd;
@@ -3063,186 +3322,9 @@ typedef union sharp_rk3668 {
             } bits;
             unsigned int val;
         } gain_ctrl15;
-        union { // name: coloradj_ctrl0, offset: 0x230
-            struct {
-                unsigned int sw_adj_point_x0      : 8;
-                unsigned int reserve_0            : 4;
-                unsigned int sw_adj_point_y0      : 8;
-                unsigned int reserve_1            : 4;
-                unsigned int sw_adj_scaling_coef0 : 3;
-                unsigned int reserve_2            : 5;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl0;
-        union { // name: coloradj_ctrl1, offset: 0x234
-            struct {
-                unsigned int sw_coloradj_tab0_0 : 5;
-                unsigned int sw_coloradj_tab0_1 : 5;
-                unsigned int sw_coloradj_tab0_2 : 5;
-                unsigned int sw_coloradj_tab0_3 : 5;
-                unsigned int sw_coloradj_tab0_4 : 5;
-                unsigned int sw_coloradj_tab0_5 : 5;
-                unsigned int reserve_0          : 2;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl1;
-        union { // name: coloradj_ctrl2, offset: 0x238
-            struct {
-                unsigned int sw_coloradj_tab0_6  : 5;
-                unsigned int sw_coloradj_tab0_7  : 5;
-                unsigned int sw_coloradj_tab0_8  : 5;
-                unsigned int sw_coloradj_tab0_9  : 5;
-                unsigned int sw_coloradj_tab0_10 : 5;
-                unsigned int sw_coloradj_tab0_11 : 5;
-                unsigned int reserve_0           : 2;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl2;
-        union { // name: coloradj_ctrl3, offset: 0x23c
-            struct {
-                unsigned int sw_coloradj_tab0_12 : 5;
-                unsigned int sw_coloradj_tab0_13 : 5;
-                unsigned int sw_coloradj_tab0_14 : 5;
-                unsigned int sw_coloradj_tab0_15 : 5;
-                unsigned int reserve_0           : 12;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl3;
-        union { // name: coloradj_ctrl4, offset: 0x240
-            struct {
-                unsigned int sw_adj_point_x1      : 8;
-                unsigned int reserve_0            : 4;
-                unsigned int sw_adj_point_y1      : 8;
-                unsigned int reserve_1            : 4;
-                unsigned int sw_adj_scaling_coef1 : 3;
-                unsigned int reserve_2            : 5;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl4;
-        union { // name: coloradj_ctrl5, offset: 0x244
-            struct {
-                unsigned int sw_coloradj_tab1_0 : 5;
-                unsigned int sw_coloradj_tab1_1 : 5;
-                unsigned int sw_coloradj_tab1_2 : 5;
-                unsigned int sw_coloradj_tab1_3 : 5;
-                unsigned int sw_coloradj_tab1_4 : 5;
-                unsigned int sw_coloradj_tab1_5 : 5;
-                unsigned int reserve_0          : 2;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl5;
-        union { // name: coloradj_ctrl6, offset: 0x248
-            struct {
-                unsigned int sw_coloradj_tab1_6  : 5;
-                unsigned int sw_coloradj_tab1_7  : 5;
-                unsigned int sw_coloradj_tab1_8  : 5;
-                unsigned int sw_coloradj_tab1_9  : 5;
-                unsigned int sw_coloradj_tab1_10 : 5;
-                unsigned int sw_coloradj_tab1_11 : 5;
-                unsigned int reserve_0           : 2;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl6;
-        union { // name: coloradj_ctrl7, offset: 0x24c
-            struct {
-                unsigned int sw_coloradj_tab1_12 : 5;
-                unsigned int sw_coloradj_tab1_13 : 5;
-                unsigned int sw_coloradj_tab1_14 : 5;
-                unsigned int sw_coloradj_tab1_15 : 5;
-                unsigned int reserve_0           : 12;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl7;
-        union { // name: coloradj_ctrl8, offset: 0x250
-            struct {
-                unsigned int sw_adj_point_x2      : 8;
-                unsigned int reserve_0            : 4;
-                unsigned int sw_adj_point_y2      : 8;
-                unsigned int reserve_1            : 4;
-                unsigned int sw_adj_scaling_coef2 : 3;
-                unsigned int reserve_2            : 5;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl8;
-        union { // name: coloradj_ctrl9, offset: 0x254
-            struct {
-                unsigned int sw_coloradj_tab2_0 : 5;
-                unsigned int sw_coloradj_tab2_1 : 5;
-                unsigned int sw_coloradj_tab2_2 : 5;
-                unsigned int sw_coloradj_tab2_3 : 5;
-                unsigned int sw_coloradj_tab2_4 : 5;
-                unsigned int sw_coloradj_tab2_5 : 5;
-                unsigned int reserve_0          : 2;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl9;
-        union { // name: coloradj_ctrl10, offset: 0x258
-            struct {
-                unsigned int sw_coloradj_tab2_6  : 5;
-                unsigned int sw_coloradj_tab2_7  : 5;
-                unsigned int sw_coloradj_tab2_8  : 5;
-                unsigned int sw_coloradj_tab2_9  : 5;
-                unsigned int sw_coloradj_tab2_10 : 5;
-                unsigned int sw_coloradj_tab2_11 : 5;
-                unsigned int reserve_0           : 2;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl10;
-        union { // name: coloradj_ctrl11, offset: 0x25c
-            struct {
-                unsigned int sw_coloradj_tab2_12 : 5;
-                unsigned int sw_coloradj_tab2_13 : 5;
-                unsigned int sw_coloradj_tab2_14 : 5;
-                unsigned int sw_coloradj_tab2_15 : 5;
-                unsigned int reserve_0           : 12;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl11;
-        union { // name: coloradj_ctrl12, offset: 0x260
-            struct {
-                unsigned int sw_adj_point_x3      : 8;
-                unsigned int reserve_0            : 4;
-                unsigned int sw_adj_point_y3      : 8;
-                unsigned int reserve_1            : 4;
-                unsigned int sw_adj_scaling_coef3 : 3;
-                unsigned int reserve_2            : 5;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl12;
-        union { // name: coloradj_ctrl13, offset: 0x264
-            struct {
-                unsigned int sw_coloradj_tab3_0 : 5;
-                unsigned int sw_coloradj_tab3_1 : 5;
-                unsigned int sw_coloradj_tab3_2 : 5;
-                unsigned int sw_coloradj_tab3_3 : 5;
-                unsigned int sw_coloradj_tab3_4 : 5;
-                unsigned int sw_coloradj_tab3_5 : 5;
-                unsigned int reserve_0          : 2;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl13;
-        union { // name: coloradj_ctrl14, offset: 0x268
-            struct {
-                unsigned int sw_coloradj_tab3_6  : 5;
-                unsigned int sw_coloradj_tab3_7  : 5;
-                unsigned int sw_coloradj_tab3_8  : 5;
-                unsigned int sw_coloradj_tab3_9  : 5;
-                unsigned int sw_coloradj_tab3_10 : 5;
-                unsigned int sw_coloradj_tab3_11 : 5;
-                unsigned int reserve_0           : 2;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl14;
-        union { // name: coloradj_ctrl15, offset: 0x26c
-            struct {
-                unsigned int sw_coloradj_tab3_12 : 5;
-                unsigned int sw_coloradj_tab3_13 : 5;
-                unsigned int sw_coloradj_tab3_14 : 5;
-                unsigned int sw_coloradj_tab3_15 : 5;
-                unsigned int reserve_0           : 12;
-            } bits;
-            unsigned int val;
-        } coloradj_ctrl15;
+        struct {
+            unsigned int reserve_data[16];
+        } reserve_reg_560_624;
         union { // name: texture_ctrl0, offset: 0x270
             struct {
                 unsigned int sw_idxmode_select : 1;
@@ -3348,31 +3430,9 @@ typedef union sharp_rk3668 {
             } bits;
             unsigned int val;
         } lti_ctrl3;
-        union { // name: cti_ctrl0, offset: 0x298
-            struct {
-                unsigned int sw_ctih_radius : 1;
-                unsigned int reserve_0      : 3;
-                unsigned int sw_ctih_slp1   : 9;
-                unsigned int reserve_1      : 3;
-                unsigned int sw_ctih_thr1   : 9;
-                unsigned int reserve_2      : 7;
-            } bits;
-            unsigned int val;
-        } cti_ctrl0;
-        union { // name: cti_ctrl1, offset: 0x29c
-            struct {
-                unsigned int sw_ctih_noisethrneg : 10;
-                unsigned int reserve_0           : 2;
-                unsigned int sw_ctih_noisethrpos : 10;
-                unsigned int reserve_1           : 2;
-                unsigned int sw_ctih_tigain      : 5;
-                unsigned int reserve_2           : 3;
-            } bits;
-            unsigned int val;
-        } cti_ctrl1;
         struct {
-            unsigned int reserve_data[2];
-        } reserve_reg_672_680;
+            unsigned int reserve_data[4];
+        } reserve_reg_664_680;
         union { // name: debug_ctrl0, offset: 0x2a8
             struct {
                 unsigned int sw_debug_mode : 4;
@@ -3384,2468 +3444,254 @@ typedef union sharp_rk3668 {
     unsigned int data[171];
 } sharp_rk3668_u;
 
-typedef union zme_rk3668 {
+typedef union dimming_rk3668 { // 0x00001600
     struct {
-        union { // name: yrgb_hor_coe0_10, offset: 0x0
+        union { // name: dim_ctrl, offset: 0x0
             struct {
-                unsigned int yrgb_hor_coe0_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe0_1 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int sw_dim_en       : 1;
+                unsigned int reserve_0       : 3;
+                unsigned int sw_dim_loop_num : 3;
+                unsigned int reserve_1       : 25;
             } bits;
             unsigned int val;
-        } yrgb_hor_coe0_10;
-        union { // name: yrgb_hor_coe0_32, offset: 0x4
+        } dim_ctrl;
+        union { // name: dim_vir_stride, offset: 0x4
             struct {
-                unsigned int yrgb_hor_coe0_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe0_3 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0         : 20;
+                unsigned int sw_dim_gather_en  : 1;
+                unsigned int sw_dim_vir_stride : 16;
+                unsigned int sw_dim_gather_num : 4;
             } bits;
             unsigned int val;
-        } yrgb_hor_coe0_32;
-        union { // name: yrgb_hor_coe0_54, offset: 0x8
+        } dim_vir_stride;
+        union { // name: dim_src_addr, offset: 0x8
             struct {
-                unsigned int yrgb_hor_coe0_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe0_5 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int sw_dim_src_addr : 32;
             } bits;
             unsigned int val;
-        } yrgb_hor_coe0_54;
-        union { // name: yrgb_hor_coe0_76, offset: 0xc
+        } dim_src_addr;
+        union { // name: dim_src_addr_h, offset: 0xc
             struct {
-                unsigned int yrgb_hor_coe0_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe0_7 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int sw_dim_src_addr_h : 8;
+                unsigned int reserve_0         : 24;
             } bits;
             unsigned int val;
-        } yrgb_hor_coe0_76;
-        union { // name: yrgb_hor_coe1_10, offset: 0x10
+        } dim_src_addr_h;
+        union { // name: dim_dst_addr, offset: 0x10
             struct {
-                unsigned int yrgb_hor_coe1_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe1_1 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int sw_dim_dst_addr : 32;
             } bits;
             unsigned int val;
-        } yrgb_hor_coe1_10;
-        union { // name: yrgb_hor_coe1_32, offset: 0x14
+        } dim_dst_addr;
+        union { // name: dim_dst_addr_h, offset: 0x14
             struct {
-                unsigned int yrgb_hor_coe1_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe1_3 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int sw_dim_dst_addr_h : 8;
+                unsigned int reserve_0         : 24;
             } bits;
             unsigned int val;
-        } yrgb_hor_coe1_32;
-        union { // name: yrgb_hor_coe1_54, offset: 0x18
+        } dim_dst_addr_h;
+        union { // name: dim_iter0_size, offset: 0x18
             struct {
-                unsigned int yrgb_hor_coe1_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe1_5 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0           : 16;
+                unsigned int sw_dim_iter0_height : 12;
+                unsigned int sw_dim_iter0_width  : 12;
             } bits;
             unsigned int val;
-        } yrgb_hor_coe1_54;
-        union { // name: yrgb_hor_coe1_76, offset: 0x1c
+        } dim_iter0_size;
+        union { // name: dim_iter1_size, offset: 0x1c
             struct {
-                unsigned int yrgb_hor_coe1_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe1_7 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0           : 16;
+                unsigned int sw_dim_iter1_height : 12;
+                unsigned int sw_dim_iter1_width  : 12;
             } bits;
             unsigned int val;
-        } yrgb_hor_coe1_76;
-        union { // name: yrgb_hor_coe2_10, offset: 0x20
+        } dim_iter1_size;
+        union { // name: dim_iter2_size, offset: 0x20
             struct {
-                unsigned int yrgb_hor_coe2_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe2_1 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0           : 16;
+                unsigned int sw_dim_iter2_height : 12;
+                unsigned int sw_dim_iter2_width  : 12;
             } bits;
             unsigned int val;
-        } yrgb_hor_coe2_10;
-        union { // name: yrgb_hor_coe2_32, offset: 0x24
+        } dim_iter2_size;
+        union { // name: dim_iter3_size, offset: 0x24
             struct {
-                unsigned int yrgb_hor_coe2_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe2_3 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0           : 16;
+                unsigned int sw_dim_iter3_height : 12;
+                unsigned int sw_dim_iter3_width  : 12;
             } bits;
             unsigned int val;
-        } yrgb_hor_coe2_32;
-        union { // name: yrgb_hor_coe2_54, offset: 0x28
+        } dim_iter3_size;
+        union { // name: dim_iter4_size, offset: 0x28
             struct {
-                unsigned int yrgb_hor_coe2_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe2_5 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0           : 16;
+                unsigned int sw_dim_iter4_height : 12;
+                unsigned int sw_dim_iter4_width  : 12;
             } bits;
             unsigned int val;
-        } yrgb_hor_coe2_54;
-        union { // name: yrgb_hor_coe2_76, offset: 0x2c
-            struct {
-                unsigned int yrgb_hor_coe2_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe2_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe2_76;
-        union { // name: yrgb_hor_coe3_10, offset: 0x30
-            struct {
-                unsigned int yrgb_hor_coe3_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe3_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe3_10;
-        union { // name: yrgb_hor_coe3_32, offset: 0x34
-            struct {
-                unsigned int yrgb_hor_coe3_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe3_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe3_32;
-        union { // name: yrgb_hor_coe3_54, offset: 0x38
-            struct {
-                unsigned int yrgb_hor_coe3_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe3_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe3_54;
-        union { // name: yrgb_hor_coe3_76, offset: 0x3c
-            struct {
-                unsigned int yrgb_hor_coe3_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe3_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe3_76;
-        union { // name: yrgb_hor_coe4_10, offset: 0x40
-            struct {
-                unsigned int yrgb_hor_coe4_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe4_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe4_10;
-        union { // name: yrgb_hor_coe4_32, offset: 0x44
-            struct {
-                unsigned int yrgb_hor_coe4_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe4_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe4_32;
-        union { // name: yrgb_hor_coe4_54, offset: 0x48
-            struct {
-                unsigned int yrgb_hor_coe4_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe4_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe4_54;
-        union { // name: yrgb_hor_coe4_76, offset: 0x4c
-            struct {
-                unsigned int yrgb_hor_coe4_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe4_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe4_76;
-        union { // name: yrgb_hor_coe5_10, offset: 0x50
-            struct {
-                unsigned int yrgb_hor_coe5_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe5_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe5_10;
-        union { // name: yrgb_hor_coe5_32, offset: 0x54
-            struct {
-                unsigned int yrgb_hor_coe5_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe5_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe5_32;
-        union { // name: yrgb_hor_coe5_54, offset: 0x58
-            struct {
-                unsigned int yrgb_hor_coe5_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe5_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe5_54;
-        union { // name: yrgb_hor_coe5_76, offset: 0x5c
-            struct {
-                unsigned int yrgb_hor_coe5_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe5_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe5_76;
-        union { // name: yrgb_hor_coe6_10, offset: 0x60
-            struct {
-                unsigned int yrgb_hor_coe6_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe6_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe6_10;
-        union { // name: yrgb_hor_coe6_32, offset: 0x64
-            struct {
-                unsigned int yrgb_hor_coe6_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe6_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe6_32;
-        union { // name: yrgb_hor_coe6_54, offset: 0x68
-            struct {
-                unsigned int yrgb_hor_coe6_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe6_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe6_54;
-        union { // name: yrgb_hor_coe6_76, offset: 0x6c
-            struct {
-                unsigned int yrgb_hor_coe6_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe6_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe6_76;
-        union { // name: yrgb_hor_coe7_10, offset: 0x70
-            struct {
-                unsigned int yrgb_hor_coe7_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe7_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe7_10;
-        union { // name: yrgb_hor_coe7_32, offset: 0x74
-            struct {
-                unsigned int yrgb_hor_coe7_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe7_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe7_32;
-        union { // name: yrgb_hor_coe7_54, offset: 0x78
-            struct {
-                unsigned int yrgb_hor_coe7_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe7_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe7_54;
-        union { // name: yrgb_hor_coe7_76, offset: 0x7c
-            struct {
-                unsigned int yrgb_hor_coe7_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe7_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe7_76;
-        union { // name: yrgb_hor_coe8_10, offset: 0x80
-            struct {
-                unsigned int yrgb_hor_coe8_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe8_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe8_10;
-        union { // name: yrgb_hor_coe8_32, offset: 0x84
-            struct {
-                unsigned int yrgb_hor_coe8_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe8_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe8_32;
-        union { // name: yrgb_hor_coe8_54, offset: 0x88
-            struct {
-                unsigned int yrgb_hor_coe8_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe8_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe8_54;
-        union { // name: yrgb_hor_coe8_76, offset: 0x8c
-            struct {
-                unsigned int yrgb_hor_coe8_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe8_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe8_76;
-        union { // name: yrgb_hor_coe9_10, offset: 0x90
-            struct {
-                unsigned int yrgb_hor_coe9_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe9_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe9_10;
-        union { // name: yrgb_hor_coe9_32, offset: 0x94
-            struct {
-                unsigned int yrgb_hor_coe9_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe9_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe9_32;
-        union { // name: yrgb_hor_coe9_54, offset: 0x98
-            struct {
-                unsigned int yrgb_hor_coe9_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe9_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe9_54;
-        union { // name: yrgb_hor_coe9_76, offset: 0x9c
-            struct {
-                unsigned int yrgb_hor_coe9_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_hor_coe9_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe9_76;
-        union { // name: yrgb_hor_coe10_10, offset: 0xa0
-            struct {
-                unsigned int yrgb_hor_coe10_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe10_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe10_10;
-        union { // name: yrgb_hor_coe10_32, offset: 0xa4
-            struct {
-                unsigned int yrgb_hor_coe10_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe10_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe10_32;
-        union { // name: yrgb_hor_coe10_54, offset: 0xa8
-            struct {
-                unsigned int yrgb_hor_coe10_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe10_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe10_54;
-        union { // name: yrgb_hor_coe10_76, offset: 0xac
-            struct {
-                unsigned int yrgb_hor_coe10_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe10_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe10_76;
-        union { // name: yrgb_hor_coe11_10, offset: 0xb0
-            struct {
-                unsigned int yrgb_hor_coe11_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe11_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe11_10;
-        union { // name: yrgb_hor_coe11_32, offset: 0xb4
-            struct {
-                unsigned int yrgb_hor_coe11_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe11_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe11_32;
-        union { // name: yrgb_hor_coe11_54, offset: 0xb8
-            struct {
-                unsigned int yrgb_hor_coe11_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe11_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe11_54;
-        union { // name: yrgb_hor_coe11_76, offset: 0xbc
-            struct {
-                unsigned int yrgb_hor_coe11_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe11_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe11_76;
-        union { // name: yrgb_hor_coe12_10, offset: 0xc0
-            struct {
-                unsigned int yrgb_hor_coe12_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe12_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe12_10;
-        union { // name: yrgb_hor_coe12_32, offset: 0xc4
-            struct {
-                unsigned int yrgb_hor_coe12_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe12_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe12_32;
-        union { // name: yrgb_hor_coe12_54, offset: 0xc8
-            struct {
-                unsigned int yrgb_hor_coe12_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe12_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe12_54;
-        union { // name: yrgb_hor_coe12_76, offset: 0xcc
-            struct {
-                unsigned int yrgb_hor_coe12_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe12_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe12_76;
-        union { // name: yrgb_hor_coe13_10, offset: 0xd0
-            struct {
-                unsigned int yrgb_hor_coe13_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe13_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe13_10;
-        union { // name: yrgb_hor_coe13_32, offset: 0xd4
-            struct {
-                unsigned int yrgb_hor_coe13_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe13_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe13_32;
-        union { // name: yrgb_hor_coe13_54, offset: 0xd8
-            struct {
-                unsigned int yrgb_hor_coe13_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe13_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe13_54;
-        union { // name: yrgb_hor_coe13_76, offset: 0xdc
-            struct {
-                unsigned int yrgb_hor_coe13_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe13_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe13_76;
-        union { // name: yrgb_hor_coe14_10, offset: 0xe0
-            struct {
-                unsigned int yrgb_hor_coe14_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe14_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe14_10;
-        union { // name: yrgb_hor_coe14_32, offset: 0xe4
-            struct {
-                unsigned int yrgb_hor_coe14_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe14_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe14_32;
-        union { // name: yrgb_hor_coe14_54, offset: 0xe8
-            struct {
-                unsigned int yrgb_hor_coe14_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe14_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe14_54;
-        union { // name: yrgb_hor_coe14_76, offset: 0xec
-            struct {
-                unsigned int yrgb_hor_coe14_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe14_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe14_76;
-        union { // name: yrgb_hor_coe15_10, offset: 0xf0
-            struct {
-                unsigned int yrgb_hor_coe15_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe15_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe15_10;
-        union { // name: yrgb_hor_coe15_32, offset: 0xf4
-            struct {
-                unsigned int yrgb_hor_coe15_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe15_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe15_32;
-        union { // name: yrgb_hor_coe15_54, offset: 0xf8
-            struct {
-                unsigned int yrgb_hor_coe15_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe15_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe15_54;
-        union { // name: yrgb_hor_coe15_76, offset: 0xfc
-            struct {
-                unsigned int yrgb_hor_coe15_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe15_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe15_76;
-        union { // name: yrgb_hor_coe16_10, offset: 0x100
-            struct {
-                unsigned int yrgb_hor_coe16_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe16_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe16_10;
-        union { // name: yrgb_hor_coe16_32, offset: 0x104
-            struct {
-                unsigned int yrgb_hor_coe16_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe16_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe16_32;
-        union { // name: yrgb_hor_coe16_54, offset: 0x108
-            struct {
-                unsigned int yrgb_hor_coe16_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe16_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe16_54;
-        union { // name: yrgb_hor_coe16_76, offset: 0x10c
-            struct {
-                unsigned int yrgb_hor_coe16_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_hor_coe16_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_hor_coe16_76;
+        } dim_iter4_size;
         struct {
-            unsigned int reserve_data[60];
-        } reserve_reg_272_512;
-        union { // name: yrgb_ver_coe0_10, offset: 0x200
+            unsigned int reserve_data[1];
+        } reserve_reg_44_48;
+        union { // name: dim_flt0_base_c0, offset: 0x30
             struct {
-                unsigned int yrgb_ver_coe0_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe0_1 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefbase1 : 10;
+                unsigned int sw_dim_flt_coefbase0 : 10;
             } bits;
             unsigned int val;
-        } yrgb_ver_coe0_10;
-        union { // name: yrgb_ver_coe0_32, offset: 0x204
+        } dim_flt0_base_c0;
+        union { // name: dim_flt0_base_c1, offset: 0x34
             struct {
-                unsigned int yrgb_ver_coe0_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe0_3 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefbase3 : 10;
+                unsigned int sw_dim_flt_coefbase2 : 10;
             } bits;
             unsigned int val;
-        } yrgb_ver_coe0_32;
-        union { // name: yrgb_ver_coe0_54, offset: 0x208
+        } dim_flt0_base_c1;
+        union { // name: dim_flt0_edge_c0, offset: 0x38
             struct {
-                unsigned int yrgb_ver_coe0_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe0_5 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefbase1 : 10;
+                unsigned int sw_dim_flt_coefedge0 : 10;
             } bits;
             unsigned int val;
-        } yrgb_ver_coe0_54;
-        union { // name: yrgb_ver_coe0_76, offset: 0x20c
+        } dim_flt0_edge_c0;
+        union { // name: dim_flt0_edge_c1, offset: 0x3c
             struct {
-                unsigned int yrgb_ver_coe0_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe0_7 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefedge3 : 10;
+                unsigned int sw_dim_flt_coefedge2 : 10;
             } bits;
             unsigned int val;
-        } yrgb_ver_coe0_76;
-        union { // name: yrgb_ver_coe1_10, offset: 0x210
+        } dim_flt0_edge_c1;
+        union { // name: dim_flt0_corner_c0, offset: 0x40
             struct {
-                unsigned int yrgb_ver_coe1_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe1_1 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0              : 16;
+                unsigned int sw_dim_flt_coefcorner1 : 10;
+                unsigned int sw_dim_flt_coefcorner0 : 10;
             } bits;
             unsigned int val;
-        } yrgb_ver_coe1_10;
-        union { // name: yrgb_ver_coe1_32, offset: 0x214
+        } dim_flt0_corner_c0;
+        union { // name: dim_flt0_corner_c1, offset: 0x44
             struct {
-                unsigned int yrgb_ver_coe1_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe1_3 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0              : 16;
+                unsigned int sw_dim_flt_coefcorner3 : 10;
+                unsigned int sw_dim_flt_coefcorner2 : 10;
             } bits;
             unsigned int val;
-        } yrgb_ver_coe1_32;
-        union { // name: yrgb_ver_coe1_54, offset: 0x218
-            struct {
-                unsigned int yrgb_ver_coe1_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe1_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe1_54;
-        union { // name: yrgb_ver_coe1_76, offset: 0x21c
-            struct {
-                unsigned int yrgb_ver_coe1_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe1_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe1_76;
-        union { // name: yrgb_ver_coe2_10, offset: 0x220
-            struct {
-                unsigned int yrgb_ver_coe2_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe2_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe2_10;
-        union { // name: yrgb_ver_coe2_32, offset: 0x224
-            struct {
-                unsigned int yrgb_ver_coe2_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe2_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe2_32;
-        union { // name: yrgb_ver_coe2_54, offset: 0x228
-            struct {
-                unsigned int yrgb_ver_coe2_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe2_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe2_54;
-        union { // name: yrgb_ver_coe2_76, offset: 0x22c
-            struct {
-                unsigned int yrgb_ver_coe2_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe2_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe2_76;
-        union { // name: yrgb_ver_coe3_10, offset: 0x230
-            struct {
-                unsigned int yrgb_ver_coe3_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe3_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe3_10;
-        union { // name: yrgb_ver_coe3_32, offset: 0x234
-            struct {
-                unsigned int yrgb_ver_coe3_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe3_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe3_32;
-        union { // name: yrgb_ver_coe3_54, offset: 0x238
-            struct {
-                unsigned int yrgb_ver_coe3_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe3_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe3_54;
-        union { // name: yrgb_ver_coe3_76, offset: 0x23c
-            struct {
-                unsigned int yrgb_ver_coe3_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe3_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe3_76;
-        union { // name: yrgb_ver_coe4_10, offset: 0x240
-            struct {
-                unsigned int yrgb_ver_coe4_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe4_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe4_10;
-        union { // name: yrgb_ver_coe4_32, offset: 0x244
-            struct {
-                unsigned int yrgb_ver_coe4_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe4_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe4_32;
-        union { // name: yrgb_ver_coe4_54, offset: 0x248
-            struct {
-                unsigned int yrgb_ver_coe4_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe4_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe4_54;
-        union { // name: yrgb_ver_coe4_76, offset: 0x24c
-            struct {
-                unsigned int yrgb_ver_coe4_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe4_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe4_76;
-        union { // name: yrgb_ver_coe5_10, offset: 0x250
-            struct {
-                unsigned int yrgb_ver_coe5_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe5_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe5_10;
-        union { // name: yrgb_ver_coe5_32, offset: 0x254
-            struct {
-                unsigned int yrgb_ver_coe5_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe5_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe5_32;
-        union { // name: yrgb_ver_coe5_54, offset: 0x258
-            struct {
-                unsigned int yrgb_ver_coe5_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe5_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe5_54;
-        union { // name: yrgb_ver_coe5_76, offset: 0x25c
-            struct {
-                unsigned int yrgb_ver_coe5_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe5_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe5_76;
-        union { // name: yrgb_ver_coe6_10, offset: 0x260
-            struct {
-                unsigned int yrgb_ver_coe6_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe6_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe6_10;
-        union { // name: yrgb_ver_coe6_32, offset: 0x264
-            struct {
-                unsigned int yrgb_ver_coe6_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe6_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe6_32;
-        union { // name: yrgb_ver_coe6_54, offset: 0x268
-            struct {
-                unsigned int yrgb_ver_coe6_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe6_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe6_54;
-        union { // name: yrgb_ver_coe6_76, offset: 0x26c
-            struct {
-                unsigned int yrgb_ver_coe6_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe6_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe6_76;
-        union { // name: yrgb_ver_coe7_10, offset: 0x270
-            struct {
-                unsigned int yrgb_ver_coe7_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe7_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe7_10;
-        union { // name: yrgb_ver_coe7_32, offset: 0x274
-            struct {
-                unsigned int yrgb_ver_coe7_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe7_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe7_32;
-        union { // name: yrgb_ver_coe7_54, offset: 0x278
-            struct {
-                unsigned int yrgb_ver_coe7_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe7_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe7_54;
-        union { // name: yrgb_ver_coe7_76, offset: 0x27c
-            struct {
-                unsigned int yrgb_ver_coe7_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe7_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe7_76;
-        union { // name: yrgb_ver_coe8_10, offset: 0x280
-            struct {
-                unsigned int yrgb_ver_coe8_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe8_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe8_10;
-        union { // name: yrgb_ver_coe8_32, offset: 0x284
-            struct {
-                unsigned int yrgb_ver_coe8_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe8_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe8_32;
-        union { // name: yrgb_ver_coe8_54, offset: 0x288
-            struct {
-                unsigned int yrgb_ver_coe8_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe8_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe8_54;
-        union { // name: yrgb_ver_coe8_76, offset: 0x28c
-            struct {
-                unsigned int yrgb_ver_coe8_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe8_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe8_76;
-        union { // name: yrgb_ver_coe9_10, offset: 0x290
-            struct {
-                unsigned int yrgb_ver_coe9_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe9_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe9_10;
-        union { // name: yrgb_ver_coe9_32, offset: 0x294
-            struct {
-                unsigned int yrgb_ver_coe9_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe9_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe9_32;
-        union { // name: yrgb_ver_coe9_54, offset: 0x298
-            struct {
-                unsigned int yrgb_ver_coe9_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe9_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe9_54;
-        union { // name: yrgb_ver_coe9_76, offset: 0x29c
-            struct {
-                unsigned int yrgb_ver_coe9_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int yrgb_ver_coe9_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe9_76;
-        union { // name: yrgb_ver_coe10_10, offset: 0x2a0
-            struct {
-                unsigned int yrgb_ver_coe10_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe10_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe10_10;
-        union { // name: yrgb_ver_coe10_32, offset: 0x2a4
-            struct {
-                unsigned int yrgb_ver_coe10_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe10_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe10_32;
-        union { // name: yrgb_ver_coe10_54, offset: 0x2a8
-            struct {
-                unsigned int yrgb_ver_coe10_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe10_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe10_54;
-        union { // name: yrgb_ver_coe10_76, offset: 0x2ac
-            struct {
-                unsigned int yrgb_ver_coe10_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe10_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe10_76;
-        union { // name: yrgb_ver_coe11_10, offset: 0x2b0
-            struct {
-                unsigned int yrgb_ver_coe11_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe11_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe11_10;
-        union { // name: yrgb_ver_coe11_32, offset: 0x2b4
-            struct {
-                unsigned int yrgb_ver_coe11_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe11_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe11_32;
-        union { // name: yrgb_ver_coe11_54, offset: 0x2b8
-            struct {
-                unsigned int yrgb_ver_coe11_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe11_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe11_54;
-        union { // name: yrgb_ver_coe11_76, offset: 0x2bc
-            struct {
-                unsigned int yrgb_ver_coe11_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe11_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe11_76;
-        union { // name: yrgb_ver_coe12_10, offset: 0x2c0
-            struct {
-                unsigned int yrgb_ver_coe12_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe12_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe12_10;
-        union { // name: yrgb_ver_coe12_32, offset: 0x2c4
-            struct {
-                unsigned int yrgb_ver_coe12_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe12_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe12_32;
-        union { // name: yrgb_ver_coe12_54, offset: 0x2c8
-            struct {
-                unsigned int yrgb_ver_coe12_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe12_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe12_54;
-        union { // name: yrgb_ver_coe12_76, offset: 0x2cc
-            struct {
-                unsigned int yrgb_ver_coe12_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe12_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe12_76;
-        union { // name: yrgb_ver_coe13_10, offset: 0x2d0
-            struct {
-                unsigned int yrgb_ver_coe13_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe13_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe13_10;
-        union { // name: yrgb_ver_coe13_32, offset: 0x2d4
-            struct {
-                unsigned int yrgb_ver_coe13_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe13_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe13_32;
-        union { // name: yrgb_ver_coe13_54, offset: 0x2d8
-            struct {
-                unsigned int yrgb_ver_coe13_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe13_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe13_54;
-        union { // name: yrgb_ver_coe13_76, offset: 0x2dc
-            struct {
-                unsigned int yrgb_ver_coe13_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe13_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe13_76;
-        union { // name: yrgb_ver_coe14_10, offset: 0x2e0
-            struct {
-                unsigned int yrgb_ver_coe14_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe14_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe14_10;
-        union { // name: yrgb_ver_coe14_32, offset: 0x2e4
-            struct {
-                unsigned int yrgb_ver_coe14_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe14_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe14_32;
-        union { // name: yrgb_ver_coe14_54, offset: 0x2e8
-            struct {
-                unsigned int yrgb_ver_coe14_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe14_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe14_54;
-        union { // name: yrgb_ver_coe14_76, offset: 0x2ec
-            struct {
-                unsigned int yrgb_ver_coe14_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe14_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe14_76;
-        union { // name: yrgb_ver_coe15_10, offset: 0x2f0
-            struct {
-                unsigned int yrgb_ver_coe15_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe15_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe15_10;
-        union { // name: yrgb_ver_coe15_32, offset: 0x2f4
-            struct {
-                unsigned int yrgb_ver_coe15_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe15_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe15_32;
-        union { // name: yrgb_ver_coe15_54, offset: 0x2f8
-            struct {
-                unsigned int yrgb_ver_coe15_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe15_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe15_54;
-        union { // name: yrgb_ver_coe15_76, offset: 0x2fc
-            struct {
-                unsigned int yrgb_ver_coe15_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe15_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe15_76;
-        union { // name: yrgb_ver_coe16_10, offset: 0x300
-            struct {
-                unsigned int yrgb_ver_coe16_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe16_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe16_10;
-        union { // name: yrgb_ver_coe16_32, offset: 0x304
-            struct {
-                unsigned int yrgb_ver_coe16_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe16_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe16_32;
-        union { // name: yrgb_ver_coe16_54, offset: 0x308
-            struct {
-                unsigned int yrgb_ver_coe16_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe16_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe16_54;
-        union { // name: yrgb_ver_coe16_76, offset: 0x30c
-            struct {
-                unsigned int yrgb_ver_coe16_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int yrgb_ver_coe16_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } yrgb_ver_coe16_76;
+        } dim_flt0_corner_c1;
         struct {
-            unsigned int reserve_data[60];
-        } reserve_reg_784_1024;
-        union { // name: cbcr_hor_coe0_10, offset: 0x400
+            unsigned int reserve_data[2];
+        } reserve_reg_72_80;
+        union { // name: dim_flt1_base_c0, offset: 0x50
             struct {
-                unsigned int cbcr_hor_coe0_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe0_1 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefbase1 : 10;
+                unsigned int sw_dim_flt_coefbase0 : 10;
             } bits;
             unsigned int val;
-        } cbcr_hor_coe0_10;
-        union { // name: cbcr_hor_coe0_32, offset: 0x404
+        } dim_flt1_base_c0;
+        union { // name: dim_flt1_base_c1, offset: 0x54
             struct {
-                unsigned int cbcr_hor_coe0_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe0_3 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefbase3 : 10;
+                unsigned int sw_dim_flt_coefbase2 : 10;
             } bits;
             unsigned int val;
-        } cbcr_hor_coe0_32;
-        union { // name: cbcr_hor_coe0_54, offset: 0x408
+        } dim_flt1_base_c1;
+        union { // name: dim_flt1_edge_c0, offset: 0x58
             struct {
-                unsigned int cbcr_hor_coe0_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe0_5 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefbase1 : 10;
+                unsigned int sw_dim_flt_coefedge0 : 10;
             } bits;
             unsigned int val;
-        } cbcr_hor_coe0_54;
-        union { // name: cbcr_hor_coe0_76, offset: 0x40c
+        } dim_flt1_edge_c0;
+        union { // name: dim_flt1_edge_c1, offset: 0x5c
             struct {
-                unsigned int cbcr_hor_coe0_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe0_7 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefedge3 : 10;
+                unsigned int sw_dim_flt_coefedge2 : 10;
             } bits;
             unsigned int val;
-        } cbcr_hor_coe0_76;
-        union { // name: cbcr_hor_coe1_10, offset: 0x410
+        } dim_flt1_edge_c1;
+        union { // name: dim_flt1_corner_c0, offset: 0x60
             struct {
-                unsigned int cbcr_hor_coe1_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe1_1 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0              : 16;
+                unsigned int sw_dim_flt_coefcorner1 : 10;
+                unsigned int sw_dim_flt_coefcorner0 : 10;
             } bits;
             unsigned int val;
-        } cbcr_hor_coe1_10;
-        union { // name: cbcr_hor_coe1_32, offset: 0x414
+        } dim_flt1_corner_c0;
+        union { // name: dim_flt1_corner_c1, offset: 0x64
             struct {
-                unsigned int cbcr_hor_coe1_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe1_3 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0              : 16;
+                unsigned int sw_dim_flt_coefcorner3 : 10;
+                unsigned int sw_dim_flt_coefcorner2 : 10;
             } bits;
             unsigned int val;
-        } cbcr_hor_coe1_32;
-        union { // name: cbcr_hor_coe1_54, offset: 0x418
-            struct {
-                unsigned int cbcr_hor_coe1_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe1_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe1_54;
-        union { // name: cbcr_hor_coe1_76, offset: 0x41c
-            struct {
-                unsigned int cbcr_hor_coe1_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe1_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe1_76;
-        union { // name: cbcr_hor_coe2_10, offset: 0x420
-            struct {
-                unsigned int cbcr_hor_coe2_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe2_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe2_10;
-        union { // name: cbcr_hor_coe2_32, offset: 0x424
-            struct {
-                unsigned int cbcr_hor_coe2_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe2_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe2_32;
-        union { // name: cbcr_hor_coe2_54, offset: 0x428
-            struct {
-                unsigned int cbcr_hor_coe2_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe2_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe2_54;
-        union { // name: cbcr_hor_coe2_76, offset: 0x42c
-            struct {
-                unsigned int cbcr_hor_coe2_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe2_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe2_76;
-        union { // name: cbcr_hor_coe3_10, offset: 0x430
-            struct {
-                unsigned int cbcr_hor_coe3_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe3_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe3_10;
-        union { // name: cbcr_hor_coe3_32, offset: 0x434
-            struct {
-                unsigned int cbcr_hor_coe3_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe3_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe3_32;
-        union { // name: cbcr_hor_coe3_54, offset: 0x438
-            struct {
-                unsigned int cbcr_hor_coe3_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe3_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe3_54;
-        union { // name: cbcr_hor_coe3_76, offset: 0x43c
-            struct {
-                unsigned int cbcr_hor_coe3_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe3_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe3_76;
-        union { // name: cbcr_hor_coe4_10, offset: 0x440
-            struct {
-                unsigned int cbcr_hor_coe4_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe4_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe4_10;
-        union { // name: cbcr_hor_coe4_32, offset: 0x444
-            struct {
-                unsigned int cbcr_hor_coe4_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe4_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe4_32;
-        union { // name: cbcr_hor_coe4_54, offset: 0x448
-            struct {
-                unsigned int cbcr_hor_coe4_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe4_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe4_54;
-        union { // name: cbcr_hor_coe4_76, offset: 0x44c
-            struct {
-                unsigned int cbcr_hor_coe4_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe4_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe4_76;
-        union { // name: cbcr_hor_coe5_10, offset: 0x450
-            struct {
-                unsigned int cbcr_hor_coe5_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe5_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe5_10;
-        union { // name: cbcr_hor_coe5_32, offset: 0x454
-            struct {
-                unsigned int cbcr_hor_coe5_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe5_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe5_32;
-        union { // name: cbcr_hor_coe5_54, offset: 0x458
-            struct {
-                unsigned int cbcr_hor_coe5_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe5_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe5_54;
-        union { // name: cbcr_hor_coe5_76, offset: 0x45c
-            struct {
-                unsigned int cbcr_hor_coe5_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe5_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe5_76;
-        union { // name: cbcr_hor_coe6_10, offset: 0x460
-            struct {
-                unsigned int cbcr_hor_coe6_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe6_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe6_10;
-        union { // name: cbcr_hor_coe6_32, offset: 0x464
-            struct {
-                unsigned int cbcr_hor_coe6_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe6_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe6_32;
-        union { // name: cbcr_hor_coe6_54, offset: 0x468
-            struct {
-                unsigned int cbcr_hor_coe6_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe6_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe6_54;
-        union { // name: cbcr_hor_coe6_76, offset: 0x46c
-            struct {
-                unsigned int cbcr_hor_coe6_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe6_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe6_76;
-        union { // name: cbcr_hor_coe7_10, offset: 0x470
-            struct {
-                unsigned int cbcr_hor_coe7_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe7_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe7_10;
-        union { // name: cbcr_hor_coe7_32, offset: 0x474
-            struct {
-                unsigned int cbcr_hor_coe7_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe7_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe7_32;
-        union { // name: cbcr_hor_coe7_54, offset: 0x478
-            struct {
-                unsigned int cbcr_hor_coe7_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe7_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe7_54;
-        union { // name: cbcr_hor_coe7_76, offset: 0x47c
-            struct {
-                unsigned int cbcr_hor_coe7_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe7_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe7_76;
-        union { // name: cbcr_hor_coe8_10, offset: 0x480
-            struct {
-                unsigned int cbcr_hor_coe8_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe8_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe8_10;
-        union { // name: cbcr_hor_coe8_32, offset: 0x484
-            struct {
-                unsigned int cbcr_hor_coe8_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe8_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe8_32;
-        union { // name: cbcr_hor_coe8_54, offset: 0x488
-            struct {
-                unsigned int cbcr_hor_coe8_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe8_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe8_54;
-        union { // name: cbcr_hor_coe8_76, offset: 0x48c
-            struct {
-                unsigned int cbcr_hor_coe8_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe8_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe8_76;
-        union { // name: cbcr_hor_coe9_10, offset: 0x490
-            struct {
-                unsigned int cbcr_hor_coe9_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe9_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe9_10;
-        union { // name: cbcr_hor_coe9_32, offset: 0x494
-            struct {
-                unsigned int cbcr_hor_coe9_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe9_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe9_32;
-        union { // name: cbcr_hor_coe9_54, offset: 0x498
-            struct {
-                unsigned int cbcr_hor_coe9_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe9_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe9_54;
-        union { // name: cbcr_hor_coe9_76, offset: 0x49c
-            struct {
-                unsigned int cbcr_hor_coe9_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_hor_coe9_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe9_76;
-        union { // name: cbcr_hor_coe10_10, offset: 0x4a0
-            struct {
-                unsigned int cbcr_hor_coe10_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe10_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe10_10;
-        union { // name: cbcr_hor_coe10_32, offset: 0x4a4
-            struct {
-                unsigned int cbcr_hor_coe10_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe10_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe10_32;
-        union { // name: cbcr_hor_coe10_54, offset: 0x4a8
-            struct {
-                unsigned int cbcr_hor_coe10_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe10_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe10_54;
-        union { // name: cbcr_hor_coe10_76, offset: 0x4ac
-            struct {
-                unsigned int cbcr_hor_coe10_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe10_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe10_76;
-        union { // name: cbcr_hor_coe11_10, offset: 0x4b0
-            struct {
-                unsigned int cbcr_hor_coe11_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe11_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe11_10;
-        union { // name: cbcr_hor_coe11_32, offset: 0x4b4
-            struct {
-                unsigned int cbcr_hor_coe11_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe11_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe11_32;
-        union { // name: cbcr_hor_coe11_54, offset: 0x4b8
-            struct {
-                unsigned int cbcr_hor_coe11_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe11_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe11_54;
-        union { // name: cbcr_hor_coe11_76, offset: 0x4bc
-            struct {
-                unsigned int cbcr_hor_coe11_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe11_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe11_76;
-        union { // name: cbcr_hor_coe12_10, offset: 0x4c0
-            struct {
-                unsigned int cbcr_hor_coe12_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe12_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe12_10;
-        union { // name: cbcr_hor_coe12_32, offset: 0x4c4
-            struct {
-                unsigned int cbcr_hor_coe12_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe12_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe12_32;
-        union { // name: cbcr_hor_coe12_54, offset: 0x4c8
-            struct {
-                unsigned int cbcr_hor_coe12_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe12_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe12_54;
-        union { // name: cbcr_hor_coe12_76, offset: 0x4cc
-            struct {
-                unsigned int cbcr_hor_coe12_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe12_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe12_76;
-        union { // name: cbcr_hor_coe13_10, offset: 0x4d0
-            struct {
-                unsigned int cbcr_hor_coe13_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe13_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe13_10;
-        union { // name: cbcr_hor_coe13_32, offset: 0x4d4
-            struct {
-                unsigned int cbcr_hor_coe13_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe13_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe13_32;
-        union { // name: cbcr_hor_coe13_54, offset: 0x4d8
-            struct {
-                unsigned int cbcr_hor_coe13_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe13_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe13_54;
-        union { // name: cbcr_hor_coe13_76, offset: 0x4dc
-            struct {
-                unsigned int cbcr_hor_coe13_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe13_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe13_76;
-        union { // name: cbcr_hor_coe14_10, offset: 0x4e0
-            struct {
-                unsigned int cbcr_hor_coe14_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe14_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe14_10;
-        union { // name: cbcr_hor_coe14_32, offset: 0x4e4
-            struct {
-                unsigned int cbcr_hor_coe14_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe14_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe14_32;
-        union { // name: cbcr_hor_coe14_54, offset: 0x4e8
-            struct {
-                unsigned int cbcr_hor_coe14_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe14_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe14_54;
-        union { // name: cbcr_hor_coe14_76, offset: 0x4ec
-            struct {
-                unsigned int cbcr_hor_coe14_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe14_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe14_76;
-        union { // name: cbcr_hor_coe15_10, offset: 0x4f0
-            struct {
-                unsigned int cbcr_hor_coe15_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe15_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe15_10;
-        union { // name: cbcr_hor_coe15_32, offset: 0x4f4
-            struct {
-                unsigned int cbcr_hor_coe15_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe15_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe15_32;
-        union { // name: cbcr_hor_coe15_54, offset: 0x4f8
-            struct {
-                unsigned int cbcr_hor_coe15_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe15_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe15_54;
-        union { // name: cbcr_hor_coe15_76, offset: 0x4fc
-            struct {
-                unsigned int cbcr_hor_coe15_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe15_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe15_76;
-        union { // name: cbcr_hor_coe16_10, offset: 0x500
-            struct {
-                unsigned int cbcr_hor_coe16_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe16_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe16_10;
-        union { // name: cbcr_hor_coe16_32, offset: 0x504
-            struct {
-                unsigned int cbcr_hor_coe16_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe16_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe16_32;
-        union { // name: cbcr_hor_coe16_54, offset: 0x508
-            struct {
-                unsigned int cbcr_hor_coe16_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe16_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe16_54;
-        union { // name: cbcr_hor_coe16_76, offset: 0x50c
-            struct {
-                unsigned int cbcr_hor_coe16_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_hor_coe16_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_hor_coe16_76;
+        } dim_flt1_corner_c1;
         struct {
-            unsigned int reserve_data[60];
-        } reserve_reg_1296_1536;
-        union { // name: cbcr_ver_coe0_10, offset: 0x600
+            unsigned int reserve_data[2];
+        } reserve_reg_104_112;
+        union { // name: dim_flt2_base_c0, offset: 0x70
             struct {
-                unsigned int cbcr_ver_coe0_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe0_1 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefbase1 : 10;
+                unsigned int sw_dim_flt_coefbase0 : 10;
             } bits;
             unsigned int val;
-        } cbcr_ver_coe0_10;
-        union { // name: cbcr_ver_coe0_32, offset: 0x604
+        } dim_flt2_base_c0;
+        union { // name: dim_flt2_base_c1, offset: 0x74
             struct {
-                unsigned int cbcr_ver_coe0_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe0_3 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefbase3 : 10;
+                unsigned int sw_dim_flt_coefbase2 : 10;
             } bits;
             unsigned int val;
-        } cbcr_ver_coe0_32;
-        union { // name: cbcr_ver_coe0_54, offset: 0x608
+        } dim_flt2_base_c1;
+        union { // name: dim_flt2_edge_c0, offset: 0x78
             struct {
-                unsigned int cbcr_ver_coe0_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe0_5 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefbase1 : 10;
+                unsigned int sw_dim_flt_coefedge0 : 10;
             } bits;
             unsigned int val;
-        } cbcr_ver_coe0_54;
-        union { // name: cbcr_ver_coe0_76, offset: 0x60c
+        } dim_flt2_edge_c0;
+        union { // name: dim_flt2_edge_c1, offset: 0x7c
             struct {
-                unsigned int cbcr_ver_coe0_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe0_7 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0            : 16;
+                unsigned int sw_dim_flt_coefedge3 : 10;
+                unsigned int sw_dim_flt_coefedge2 : 10;
             } bits;
             unsigned int val;
-        } cbcr_ver_coe0_76;
-        union { // name: cbcr_ver_coe1_10, offset: 0x610
+        } dim_flt2_edge_c1;
+        union { // name: dim_flt2_corner_c0, offset: 0x80
             struct {
-                unsigned int cbcr_ver_coe1_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe1_1 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0              : 16;
+                unsigned int sw_dim_flt_coefcorner1 : 10;
+                unsigned int sw_dim_flt_coefcorner0 : 10;
             } bits;
             unsigned int val;
-        } cbcr_ver_coe1_10;
-        union { // name: cbcr_ver_coe1_32, offset: 0x614
+        } dim_flt2_corner_c0;
+        union { // name: dim_flt2_corner_c1, offset: 0x84
             struct {
-                unsigned int cbcr_ver_coe1_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe1_3 : 10;
-                unsigned int reserve_1       : 6;
+                unsigned int reserve_0              : 16;
+                unsigned int sw_dim_flt_coefcorner3 : 10;
+                unsigned int sw_dim_flt_coefcorner2 : 10;
             } bits;
             unsigned int val;
-        } cbcr_ver_coe1_32;
-        union { // name: cbcr_ver_coe1_54, offset: 0x618
-            struct {
-                unsigned int cbcr_ver_coe1_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe1_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe1_54;
-        union { // name: cbcr_ver_coe1_76, offset: 0x61c
-            struct {
-                unsigned int cbcr_ver_coe1_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe1_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe1_76;
-        union { // name: cbcr_ver_coe2_10, offset: 0x620
-            struct {
-                unsigned int cbcr_ver_coe2_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe2_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe2_10;
-        union { // name: cbcr_ver_coe2_32, offset: 0x624
-            struct {
-                unsigned int cbcr_ver_coe2_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe2_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe2_32;
-        union { // name: cbcr_ver_coe2_54, offset: 0x628
-            struct {
-                unsigned int cbcr_ver_coe2_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe2_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe2_54;
-        union { // name: cbcr_ver_coe2_76, offset: 0x62c
-            struct {
-                unsigned int cbcr_ver_coe2_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe2_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe2_76;
-        union { // name: cbcr_ver_coe3_10, offset: 0x630
-            struct {
-                unsigned int cbcr_ver_coe3_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe3_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe3_10;
-        union { // name: cbcr_ver_coe3_32, offset: 0x634
-            struct {
-                unsigned int cbcr_ver_coe3_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe3_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe3_32;
-        union { // name: cbcr_ver_coe3_54, offset: 0x638
-            struct {
-                unsigned int cbcr_ver_coe3_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe3_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe3_54;
-        union { // name: cbcr_ver_coe3_76, offset: 0x63c
-            struct {
-                unsigned int cbcr_ver_coe3_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe3_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe3_76;
-        union { // name: cbcr_ver_coe4_10, offset: 0x640
-            struct {
-                unsigned int cbcr_ver_coe4_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe4_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe4_10;
-        union { // name: cbcr_ver_coe4_32, offset: 0x644
-            struct {
-                unsigned int cbcr_ver_coe4_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe4_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe4_32;
-        union { // name: cbcr_ver_coe4_54, offset: 0x648
-            struct {
-                unsigned int cbcr_ver_coe4_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe4_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe4_54;
-        union { // name: cbcr_ver_coe4_76, offset: 0x64c
-            struct {
-                unsigned int cbcr_ver_coe4_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe4_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe4_76;
-        union { // name: cbcr_ver_coe5_10, offset: 0x650
-            struct {
-                unsigned int cbcr_ver_coe5_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe5_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe5_10;
-        union { // name: cbcr_ver_coe5_32, offset: 0x654
-            struct {
-                unsigned int cbcr_ver_coe5_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe5_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe5_32;
-        union { // name: cbcr_ver_coe5_54, offset: 0x658
-            struct {
-                unsigned int cbcr_ver_coe5_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe5_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe5_54;
-        union { // name: cbcr_ver_coe5_76, offset: 0x65c
-            struct {
-                unsigned int cbcr_ver_coe5_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe5_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe5_76;
-        union { // name: cbcr_ver_coe6_10, offset: 0x660
-            struct {
-                unsigned int cbcr_ver_coe6_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe6_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe6_10;
-        union { // name: cbcr_ver_coe6_32, offset: 0x664
-            struct {
-                unsigned int cbcr_ver_coe6_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe6_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe6_32;
-        union { // name: cbcr_ver_coe6_54, offset: 0x668
-            struct {
-                unsigned int cbcr_ver_coe6_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe6_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe6_54;
-        union { // name: cbcr_ver_coe6_76, offset: 0x66c
-            struct {
-                unsigned int cbcr_ver_coe6_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe6_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe6_76;
-        union { // name: cbcr_ver_coe7_10, offset: 0x670
-            struct {
-                unsigned int cbcr_ver_coe7_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe7_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe7_10;
-        union { // name: cbcr_ver_coe7_32, offset: 0x674
-            struct {
-                unsigned int cbcr_ver_coe7_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe7_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe7_32;
-        union { // name: cbcr_ver_coe7_54, offset: 0x678
-            struct {
-                unsigned int cbcr_ver_coe7_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe7_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe7_54;
-        union { // name: cbcr_ver_coe7_76, offset: 0x67c
-            struct {
-                unsigned int cbcr_ver_coe7_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe7_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe7_76;
-        union { // name: cbcr_ver_coe8_10, offset: 0x680
-            struct {
-                unsigned int cbcr_ver_coe8_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe8_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe8_10;
-        union { // name: cbcr_ver_coe8_32, offset: 0x684
-            struct {
-                unsigned int cbcr_ver_coe8_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe8_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe8_32;
-        union { // name: cbcr_ver_coe8_54, offset: 0x688
-            struct {
-                unsigned int cbcr_ver_coe8_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe8_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe8_54;
-        union { // name: cbcr_ver_coe8_76, offset: 0x68c
-            struct {
-                unsigned int cbcr_ver_coe8_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe8_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe8_76;
-        union { // name: cbcr_ver_coe9_10, offset: 0x690
-            struct {
-                unsigned int cbcr_ver_coe9_0 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe9_1 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe9_10;
-        union { // name: cbcr_ver_coe9_32, offset: 0x694
-            struct {
-                unsigned int cbcr_ver_coe9_2 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe9_3 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe9_32;
-        union { // name: cbcr_ver_coe9_54, offset: 0x698
-            struct {
-                unsigned int cbcr_ver_coe9_4 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe9_5 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe9_54;
-        union { // name: cbcr_ver_coe9_76, offset: 0x69c
-            struct {
-                unsigned int cbcr_ver_coe9_6 : 10;
-                unsigned int reserve_0       : 6;
-                unsigned int cbcr_ver_coe9_7 : 10;
-                unsigned int reserve_1       : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe9_76;
-        union { // name: cbcr_ver_coe10_10, offset: 0x6a0
-            struct {
-                unsigned int cbcr_ver_coe10_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe10_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe10_10;
-        union { // name: cbcr_ver_coe10_32, offset: 0x6a4
-            struct {
-                unsigned int cbcr_ver_coe10_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe10_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe10_32;
-        union { // name: cbcr_ver_coe10_54, offset: 0x6a8
-            struct {
-                unsigned int cbcr_ver_coe10_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe10_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe10_54;
-        union { // name: cbcr_ver_coe10_76, offset: 0x6ac
-            struct {
-                unsigned int cbcr_ver_coe10_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe10_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe10_76;
-        union { // name: cbcr_ver_coe11_10, offset: 0x6b0
-            struct {
-                unsigned int cbcr_ver_coe11_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe11_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe11_10;
-        union { // name: cbcr_ver_coe11_32, offset: 0x6b4
-            struct {
-                unsigned int cbcr_ver_coe11_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe11_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe11_32;
-        union { // name: cbcr_ver_coe11_54, offset: 0x6b8
-            struct {
-                unsigned int cbcr_ver_coe11_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe11_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe11_54;
-        union { // name: cbcr_ver_coe11_76, offset: 0x6bc
-            struct {
-                unsigned int cbcr_ver_coe11_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe11_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe11_76;
-        union { // name: cbcr_ver_coe12_10, offset: 0x6c0
-            struct {
-                unsigned int cbcr_ver_coe12_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe12_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe12_10;
-        union { // name: cbcr_ver_coe12_32, offset: 0x6c4
-            struct {
-                unsigned int cbcr_ver_coe12_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe12_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe12_32;
-        union { // name: cbcr_ver_coe12_54, offset: 0x6c8
-            struct {
-                unsigned int cbcr_ver_coe12_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe12_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe12_54;
-        union { // name: cbcr_ver_coe12_76, offset: 0x6cc
-            struct {
-                unsigned int cbcr_ver_coe12_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe12_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe12_76;
-        union { // name: cbcr_ver_coe13_10, offset: 0x6d0
-            struct {
-                unsigned int cbcr_ver_coe13_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe13_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe13_10;
-        union { // name: cbcr_ver_coe13_32, offset: 0x6d4
-            struct {
-                unsigned int cbcr_ver_coe13_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe13_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe13_32;
-        union { // name: cbcr_ver_coe13_54, offset: 0x6d8
-            struct {
-                unsigned int cbcr_ver_coe13_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe13_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe13_54;
-        union { // name: cbcr_ver_coe13_76, offset: 0x6dc
-            struct {
-                unsigned int cbcr_ver_coe13_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe13_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe13_76;
-        union { // name: cbcr_ver_coe14_10, offset: 0x6e0
-            struct {
-                unsigned int cbcr_ver_coe14_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe14_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe14_10;
-        union { // name: cbcr_ver_coe14_32, offset: 0x6e4
-            struct {
-                unsigned int cbcr_ver_coe14_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe14_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe14_32;
-        union { // name: cbcr_ver_coe14_54, offset: 0x6e8
-            struct {
-                unsigned int cbcr_ver_coe14_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe14_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe14_54;
-        union { // name: cbcr_ver_coe14_76, offset: 0x6ec
-            struct {
-                unsigned int cbcr_ver_coe14_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe14_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe14_76;
-        union { // name: cbcr_ver_coe15_10, offset: 0x6f0
-            struct {
-                unsigned int cbcr_ver_coe15_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe15_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe15_10;
-        union { // name: cbcr_ver_coe15_32, offset: 0x6f4
-            struct {
-                unsigned int cbcr_ver_coe15_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe15_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe15_32;
-        union { // name: cbcr_ver_coe15_54, offset: 0x6f8
-            struct {
-                unsigned int cbcr_ver_coe15_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe15_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe15_54;
-        union { // name: cbcr_ver_coe15_76, offset: 0x6fc
-            struct {
-                unsigned int cbcr_ver_coe15_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe15_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe15_76;
-        union { // name: cbcr_ver_coe16_10, offset: 0x700
-            struct {
-                unsigned int cbcr_ver_coe16_0 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe16_1 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe16_10;
-        union { // name: cbcr_ver_coe16_32, offset: 0x704
-            struct {
-                unsigned int cbcr_ver_coe16_2 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe16_3 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe16_32;
-        union { // name: cbcr_ver_coe16_54, offset: 0x708
-            struct {
-                unsigned int cbcr_ver_coe16_4 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe16_5 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe16_54;
-        union { // name: cbcr_ver_coe16_76, offset: 0x70c
-            struct {
-                unsigned int cbcr_ver_coe16_6 : 10;
-                unsigned int reserve_0        : 6;
-                unsigned int cbcr_ver_coe16_7 : 10;
-                unsigned int reserve_1        : 6;
-            } bits;
-            unsigned int val;
-        } cbcr_ver_coe16_76;
+        } dim_flt2_corner_c1;
+    } regs;
+    unsigned int data[34];
+} dimming_rk3668_u;
+
+typedef union zme_rk3668 { // 0x00002000
+    struct {
         struct {
-            unsigned int reserve_data[60];
-        } reserve_reg_1808_2048;
+            unsigned int reserve_data[512];
+        } reserve_reg_0_2048;
         union { // name: zme_ctrl, offset: 0x800
             struct {
                 unsigned int bypass_en      : 1;
@@ -5863,20 +3709,23 @@ typedef union zme_rk3668 {
         } reserve_reg_2052_2064;
         union { // name: yrgb_scl_ctrl, offset: 0x810
             struct {
-                unsigned int yrgb_xsd_en     : 1;
-                unsigned int yrgb_xsu_en     : 1;
-                unsigned int yrgb_xscl_mode  : 2;
-                unsigned int yrgb_ysd_en     : 1;
-                unsigned int yrgb_ysu_en     : 1;
-                unsigned int yrgb_yscl_mode  : 2;
-                unsigned int yrgb_dering_en  : 1;
-                unsigned int yrgb_gt_en      : 1;
-                unsigned int yrgb_gt_mode    : 2;
-                unsigned int reserve_0       : 4;
-                unsigned int yrgb_xsd_bypass : 1;
-                unsigned int yrgb_ys_bypass  : 1;
-                unsigned int yrgb_xsu_bypass : 1;
-                unsigned int reserve_1       : 13;
+                unsigned int yrgb_xsd_en       : 1;
+                unsigned int yrgb_xsu_en       : 1;
+                unsigned int yrgb_xscl_mode    : 2;
+                unsigned int yrgb_ysd_en       : 1;
+                unsigned int yrgb_ysu_en       : 1;
+                unsigned int yrgb_yscl_mode    : 2;
+                unsigned int yrgb_dering_en    : 1;
+                unsigned int yrgb_gt_en        : 1;
+                unsigned int yrgb_gt_mode      : 2;
+                unsigned int reserve_0         : 4;
+                unsigned int yrgb_xsd_bypass   : 1;
+                unsigned int yrgb_ys_bypass    : 1;
+                unsigned int yrgb_xsu_bypass   : 1;
+                unsigned int reserve_1         : 1;
+                unsigned int yrgb_xscl_coe_sel : 4;
+                unsigned int yrgb_yscl_coe_sel : 4;
+                unsigned int reserve_2         : 4;
             } bits;
             unsigned int val;
         } yrgb_scl_ctrl;
@@ -5915,20 +3764,23 @@ typedef union zme_rk3668 {
         } reserve_reg_2088_2096;
         union { // name: cbcr_scl_ctrl, offset: 0x830
             struct {
-                unsigned int cbcr_xsd_en     : 1;
-                unsigned int cbcr_xsu_en     : 1;
-                unsigned int cbcr_xscl_mode  : 2;
-                unsigned int cbcr_ysd_en     : 1;
-                unsigned int cbcr_ysu_en     : 1;
-                unsigned int cbcr_yscl_mode  : 2;
-                unsigned int cbcr_dering_en  : 1;
-                unsigned int cbcr_gt_en      : 1;
-                unsigned int cbcr_gt_mode    : 2;
-                unsigned int reserve_0       : 4;
-                unsigned int cbcr_xsd_bypass : 1;
-                unsigned int cbcr_ys_bypass  : 1;
-                unsigned int cbcr_xsu_bypass : 1;
-                unsigned int reserve_1       : 13;
+                unsigned int cbcr_xsd_en       : 1;
+                unsigned int cbcr_xsu_en       : 1;
+                unsigned int cbcr_xscl_mode    : 2;
+                unsigned int cbcr_ysd_en       : 1;
+                unsigned int cbcr_ysu_en       : 1;
+                unsigned int cbcr_yscl_mode    : 2;
+                unsigned int cbcr_dering_en    : 1;
+                unsigned int cbcr_gt_en        : 1;
+                unsigned int cbcr_gt_mode      : 2;
+                unsigned int reserve_0         : 4;
+                unsigned int cbcr_xsd_bypass   : 1;
+                unsigned int cbcr_ys_bypass    : 1;
+                unsigned int cbcr_xsu_bypass   : 1;
+                unsigned int reserve_1         : 1;
+                unsigned int cbcr_xscl_coe_sel : 4;
+                unsigned int cbcr_yscl_coe_sel : 4;
+                unsigned int reserve_2         : 4;
             } bits;
             unsigned int val;
         } cbcr_scl_ctrl;
@@ -5962,8 +3814,123 @@ typedef union zme_rk3668 {
             } bits;
             unsigned int val;
         } cbcr_yscl_factor;
+        struct {
+            unsigned int reserve_data[2];
+        } reserve_reg_2120_2128;
+        union { // name: dim_iter0_scl_ctrl, offset: 0x850
+            struct {
+                unsigned int yrgb_xsd_en : 1;
+                unsigned int reserve_0   : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter0_scl_ctrl;
+        union { // name: dim_iter0_dering_para, offset: 0x854
+            struct {
+                unsigned int yrgb_dering_sen0 : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter0_dering_para;
+        union { // name: dim_iter0_xscl_factor, offset: 0x858
+            struct {
+                unsigned int yrgb_xscl_factor : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter0_xscl_factor;
+        union { // name: dim_iter0_yscl_factor, offset: 0x85c
+            struct {
+                unsigned int yrgb_yscl_factor : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter0_yscl_factor;
+        union { // name: dim_iter1_scl_ctrl, offset: 0x860
+            struct {
+                unsigned int yrgb_xsd_en : 1;
+                unsigned int reserve_0   : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter1_scl_ctrl;
+        union { // name: dim_iter1_dering_para, offset: 0x864
+            struct {
+                unsigned int yrgb_dering_sen0 : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter1_dering_para;
+        union { // name: dim_iter1_xscl_factor, offset: 0x868
+            struct {
+                unsigned int yrgb_xscl_factor : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter1_xscl_factor;
+        union { // name: dim_iter1_yscl_factor, offset: 0x86c
+            struct {
+                unsigned int yrgb_yscl_factor : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter1_yscl_factor;
+        union { // name: dim_iter2_scl_ctrl, offset: 0x870
+            struct {
+                unsigned int yrgb_xsd_en : 1;
+                unsigned int reserve_0   : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter2_scl_ctrl;
+        union { // name: dim_iter2_dering_para, offset: 0x874
+            struct {
+                unsigned int yrgb_dering_sen0 : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter2_dering_para;
+        union { // name: dim_iter2_xscl_factor, offset: 0x878
+            struct {
+                unsigned int yrgb_xscl_factor : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter2_xscl_factor;
+        union { // name: dim_iter2_yscl_factor, offset: 0x87c
+            struct {
+                unsigned int yrgb_yscl_factor : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter2_yscl_factor;
+        union { // name: dim_iter3_scl_ctrl, offset: 0x880
+            struct {
+                unsigned int yrgb_xsd_en : 1;
+                unsigned int reserve_0   : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter3_scl_ctrl;
+        union { // name: dim_iter3_dering_para, offset: 0x884
+            struct {
+                unsigned int yrgb_dering_sen0 : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter3_dering_para;
+        union { // name: dim_iter3_xscl_factor, offset: 0x888
+            struct {
+                unsigned int yrgb_xscl_factor : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter3_xscl_factor;
+        union { // name: dim_iter3_yscl_factor, offset: 0x88c
+            struct {
+                unsigned int yrgb_yscl_factor : 1;
+                unsigned int reserve_0        : 31;
+            } bits;
+            unsigned int val;
+        } dim_iter3_yscl_factor;
     } regs;
-    unsigned int data[530];
+    unsigned int data[548];
 } zme_rk3668_u;
 
 #endif /* VDPP_REG_RK3668_H */
