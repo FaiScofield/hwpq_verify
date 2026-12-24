@@ -10,6 +10,8 @@
 #include "verify_cmd_parser.h"
 #include "verify_com.h"
 #include "verify_img_fmt.h"
+#include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,6 +42,7 @@ const struct option g_common_verify_arg_supported_options[] = {
     {"crc",      ARG_REQ,  NULL, 'C'}, // crc file ('.txt/.dat'), set to 'NULL' if not specified
     {"platform", ARG_REQ,  NULL, 'p'}, // RK3572, RK3576, RK3538..., set to 'RK3572' if not specified
     {"mode",     ARG_REQ,  NULL, 'm'}, // test mode, customized by each model, set to '-1' if not specified
+    {"array",    ARG_REQ,  NULL, 'a'}, // array values, customized using by each model, set to '0' if not specified
     {0,          0,        0,    0  }  // end of option list
 };
 
@@ -68,6 +71,8 @@ void common_verify_arg_print_usage(const char *program)
     printf("  -p  --platform  [platform_name] | platform like: RK3572(default)/RK3576/RK3538...\n");
     printf("  -m  --mode           [mode_num] | test mode, customized by each model, default: -1\n");
     printf("  -s  --seed        [random_seed] | random seed, customized using by each model, default: -1\n");
+    printf("  -a  --array      [array_values] | array values, format: \"a b c ...\". customized using by each model, "
+           "default: 0\n");
     printf("      --swvir    [src_wid_stride] | src width  stride\n");
     printf("      --shvir    [src_hgt_stride] | src height stride\n");
     printf("      --dwvir    [dst_wid_stride] | dst width  stride\n");
@@ -81,8 +86,10 @@ void common_verify_arg_print_usage(const char *program)
     printf("\n");
 }
 
-int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common_verify_cmd_config *pConfigRet)
+int common_verify_arg_get_cmd_config(
+    int argc, char *const argv[], struct common_verify_cmd_config *pConfigRet, bool bSetDefault)
 {
+    (void)bSetDefault;
     if (!argv || !pConfigRet) {
         return -1;
     }
@@ -91,11 +98,12 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
     struct common_verify_cmd_config config = {0};
     memset(&config.src_wid, 0xFF,
         sizeof(struct common_verify_cmd_config) - offsetof(struct common_verify_cmd_config, src_wid)); // set to -1
+    memset(config.reserved, 0, sizeof(config.reserved)); // reserved array default to 0
 
     /* parse cmd args */
     int opt = -1;
     int idx = -1;
-    const char *short_option_str = "-hi:w:g:f:r:o:W:G:F:R:n:c:C:p:m:s:"; // -1 for keep unknow option index unchanged
+    const char *short_option_str = "-hi:w:g:f:r:o:W:G:F:R:n:c:C:p:m:s:a:"; // -1 for keep unknow option index unchanged
     while ((opt = getopt_long_only(argc, argv, short_option_str, g_common_verify_arg_supported_options, &idx)) != -1) {
         switch (opt) {
         case 0: {
@@ -128,6 +136,39 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
         case 'n': config.nb_frame = strtol(optarg, NULL, 0); break;
         case 'm': config.mode = strtol(optarg, NULL, 0); break;
         case 's': config.seed = strtol(optarg, NULL, 0); break;
+        case 'a': {
+            int   cnt = 0;
+            char *str = (char *)malloc(strlen(optarg) + 1);
+            if (!str)
+                return -2;
+            strcpy(str, optarg);
+            char *token = strtok(str, " \t");
+            while (token && cnt < 16) { // the max count is 16
+                // skip blank token
+                if (*token == '\0') {
+                    token = strtok(NULL, " \t"); // pass NULL to get next token
+                    continue;
+                }
+
+                // token to integer
+                char *endptr;
+                errno      = 0;
+                long val   = strtol(token, &endptr, 10);
+
+                // check the token is valid integer
+                if (errno != 0 || *endptr != '\0' || val < INT_MIN || val > INT_MAX) {
+                    LOGE("Invalid integer in --array: '%s'\n", token);
+                    free(str);
+                    return -2;
+                }
+
+                // store integer and get next token
+                config.reserved[++cnt] = (int)val;
+                token                  = strtok(NULL, " \t");
+            }
+            config.reserved[0] = cnt;
+            free(str);
+        } break;
         default:  break;
         }
     }
@@ -216,6 +257,12 @@ int common_verify_arg_dump_config(struct common_verify_cmd_config *config)
     LOGI(" - random seed: %d\n", config->seed);
     LOGI(" - dither up/down: %d / %d\n", config->dither_up, config->dither_dn);
     LOGI(" - dump_flag: %#X\n", config->dump_flag);
+    if (config->reserved[0] > 0) {
+        LOGI(" - reserved array num: %d\n", config->reserved[0]);
+        for (int i = 1; i <= config->reserved[0]; i++) {
+            LOGI(" - reserved array[%2d]: %d\n", i, config->reserved[i]);
+        }
+    }
     LOGI("----------------------------------------\n");
     return 0;
 }

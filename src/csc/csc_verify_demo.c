@@ -730,6 +730,8 @@ int main(int argc, char *const argv[])
     FILE *fp_src = NULL, *fp_dst = NULL, *fp_crc = NULL;
     int crc_val = -1;
     int mid_fmt = YUV444P;
+    int mid_fmt_bpp = 24;
+    int mid_fmt_size = 0;
     int mid_stride = 0;
     int ret = 0;
 
@@ -737,7 +739,7 @@ int main(int argc, char *const argv[])
     opterr = 0; // disable getopt error message
     struct common_verify_cmd_config config = {0};
     struct cmd_config_addition_csc cmd_config2 = {0};
-    ret = common_verify_arg_get_cmd_config(argc, argv, &config);
+    ret = common_verify_arg_get_cmd_config(argc, argv, &config, true);
     if (ret < 0) {
         print_usage_addition();
         return ret;
@@ -848,6 +850,23 @@ int main(int argc, char *const argv[])
             return ret;
     }
 
+    // Replace CSC coefficients with custom values from '-a/--array' when valid
+    if (config.reserved[0] >= 12) {
+        LOGI(" - use custom CSC coefs from --array (count=%d)!\n", config.reserved[0]);
+        csc_coefs.csc_coef00 = config.reserved[1];
+        csc_coefs.csc_coef01 = config.reserved[2];
+        csc_coefs.csc_coef02 = config.reserved[3];
+        csc_coefs.csc_coef10 = config.reserved[4];
+        csc_coefs.csc_coef11 = config.reserved[5];
+        csc_coefs.csc_coef12 = config.reserved[6];
+        csc_coefs.csc_coef20 = config.reserved[7];
+        csc_coefs.csc_coef21 = config.reserved[8];
+        csc_coefs.csc_coef22 = config.reserved[9];
+        csc_coefs.csc_dc0    = config.reserved[10];
+        csc_coefs.csc_dc1    = config.reserved[11];
+        csc_coefs.csc_dc2    = config.reserved[12];
+    }
+
     if (0 == csc_mode.coef_precision) {
         LOGI(" - get csc_coef_fp matrix: [%.4f, %.4f, %.4f; %.4f, %.4f, %.4f; %.4f, %.4f, %.4f]\n", csc_coefs_fp.mat[0],
             csc_coefs_fp.mat[1], csc_coefs_fp.mat[2], csc_coefs_fp.mat[3], csc_coefs_fp.mat[4], csc_coefs_fp.mat[5],
@@ -931,7 +950,10 @@ int main(int argc, char *const argv[])
     ret = 0;
     crc_val = -1;
     mid_fmt = common_verify_imgfmt_get_def_planar(config.src_fmt, pixel_depth);
-    LOGI("mid_fmt: %#x (%s)\n", mid_fmt, common_verify_imgfmt_name(mid_fmt));
+    mid_fmt_bpp = common_verify_imgfmt_bpp(mid_fmt);
+    mid_fmt_size = (config.src_wid * config.src_hgt * mid_fmt_bpp + 7) / 8;
+    frame_size_max = config.src_wid_vir * config.src_hgt_vir * 4 * sizeof(uint16_t);
+    LOGI("mid_fmt: %#x(%s), bpp: %d, frame_size: %d\n", mid_fmt, common_verify_imgfmt_name(mid_fmt), mid_fmt_bpp, mid_fmt_size);
 
     for (int k = 0; k < config.nb_frame; k++) {
         if (is_src_stb_img) {
@@ -958,6 +980,16 @@ int main(int argc, char *const argv[])
         if (ret) {
             LOGE("Failed to read frame #%d from input file '%s'! %s\n", k, config.input_file, strerror(errno));
             break;
+        }
+
+        // write planar src data
+        if (VERIFY_DBG_DUMP_ENABLED(config.dump_flag, VERIFY_DBG_DUMP_MED_IMG)) {
+            char filename[1024];
+            snprintf(filename, 1023, "%s_midFmt_%s.%s", config.output_file, common_verify_imgfmt_name(mid_fmt),
+                common_verify_imgfmt_exten_str(mid_fmt));
+            FILE *fp = fopen(filename, "wb");
+            fwrite(p_src, 1, mid_fmt_size, fp);
+            fclose(fp);
         }
 
         if (pixel_depth == 10) {

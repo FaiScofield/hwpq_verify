@@ -19,7 +19,7 @@ int main(int argc, char *const argv[])
 
     /* parse cmd parameters */
     struct common_verify_cmd_config config = {0};
-    ret = common_verify_arg_get_cmd_config(argc, argv, &config);
+    ret = common_verify_arg_get_cmd_config(argc, argv, &config, true);
     if (ret < 0)
         return ret;
     common_verify_arg_dump_config(&config);

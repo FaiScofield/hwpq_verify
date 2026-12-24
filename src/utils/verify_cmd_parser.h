@@ -70,10 +70,11 @@ struct common_verify_cmd_config {
     int mode;      // default: -1, further parsed for some modules needed
     int seed;      // random seed, default: -1
     int dump_flag; // debug dump flag, default: 0x0
+    int reserved[17];       // reserved array, default: 0. {array_num, elemen0, elemen1,..., elemen7}
 };
 
 void common_verify_arg_print_usage(const char *program);
-int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common_verify_cmd_config *config);
+int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common_verify_cmd_config *config, bool bSetDefault);
 int common_verify_arg_dump_config(struct common_verify_cmd_config *config);
 
 extern const struct option g_common_verify_arg_supported_options[];
