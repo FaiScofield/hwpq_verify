@@ -399,6 +399,77 @@ bool pixfmt_frame_fill(pixfmt_frame_t *frame)
 }
 
 /**
+ * @brief: Initialize a frame descriptor and fill its geometry
+ */
+int pixfmt_frame_init(
+    pixfmt_frame_t *frame, pixfmt_e fmt, int wid, int hgt, pixfmt_layout_type_e layout)
+{
+    if (!frame || fmt == PIXFMT_INVALID || wid <= 0 || hgt <= 0)
+        return -1;
+
+    memset(frame, 0, sizeof(*frame));
+    frame->fmt         = fmt;
+    frame->wid         = (uint32_t)wid;
+    frame->hgt         = (uint32_t)hgt;
+    frame->layout_type = layout;
+    frame->clrspc      = PIXFMT_CLRSPC_UNKNOWN;
+    frame->clrrng      = PIXFMT_CLRRNG_AUTO;
+
+    if (!pixfmt_frame_fill(frame)) {
+        LOGE("pixfmt_frame_init: failed to fill frame geometry, fmt=%d, %dx%d, layout=%d!\n", fmt,
+             wid, hgt, (int)layout);
+        return -1;
+    }
+    return 0;
+}
+
+/**
+ * @brief: Allocate zero-filled bos buffers whose addr is NULL
+ */
+int pixfmt_frame_alloc(pixfmt_frame_t *frame)
+{
+    if (!frame) {
+        LOGE("pixfmt_frame_alloc: frame is NULL!\n");
+        return -1;
+    }
+
+    bool allocated[PIXFMT_MAX_BOS] = {false};
+    for (uint32_t i = 0; i < frame->nb_bos && i < PIXFMT_MAX_BOS; i++) {
+        if (frame->bos[i].size == 0 || frame->bos[i].addr)
+            continue;
+        frame->bos[i].addr = calloc(frame->bos[i].size, 1);
+        if (!frame->bos[i].addr) {
+            LOGE("pixfmt_frame_alloc: failed to allocate bos[%u] size %zu!\n", i,
+                 frame->bos[i].size);
+            for (uint32_t j = 0; j < PIXFMT_MAX_BOS; j++) {
+                if (allocated[j] && frame->bos[j].addr) {
+                    free(frame->bos[j].addr);
+                    frame->bos[j].addr = NULL;
+                }
+            }
+            return -1;
+        }
+        allocated[i] = true;
+    }
+    return 0;
+}
+
+/**
+ * @brief: Free bos buffers whose addr is non-NULL
+ */
+void pixfmt_frame_free(pixfmt_frame_t *frame)
+{
+    if (!frame)
+        return;
+    for (uint32_t i = 0; i < frame->nb_bos && i < PIXFMT_MAX_BOS; i++) {
+        if (frame->bos[i].addr) {
+            free(frame->bos[i].addr);
+            frame->bos[i].addr = NULL;
+        }
+    }
+}
+
+/**
  * @brief: Compare a frame against the recomputed geometry
  */
 static bool pixfmt_frame_compare(const pixfmt_frame_t *frame, const pixfmt_frame_t *ref)

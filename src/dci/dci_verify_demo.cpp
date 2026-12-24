@@ -191,9 +191,11 @@ static int init_rgb_output_csc(struct post_csc_convert_mode *mode, struct post_c
 /**
  * @brief Run a 10-bit planar CSC conversion for RGB/YUV444 buffers.
  */
-static void run_csc_with_coef_13bit(const void *p_src, void *p_dst, int img_w, int img_h,
+static void run_csc_with_coef_13bit(const pixfmt_frame_t *src_frame, pixfmt_frame_t *dst_frame,
     const struct post_csc_coef *csc_coefs, const struct post_csc_convert_mode *mode)
 {
+    const int img_w = (int)src_frame->wid;
+    const int img_h = (int)src_frame->hgt;
     const int csc_min_vl_1 = mode->is_output_full_range ? 0 : (16 << (mode->pixel_depth - 8));
     const int csc_max_vl_1 = mode->is_output_full_range ? ((1 << mode->pixel_depth) - 1) : (235 << (mode->pixel_depth - 8));
     const int csc_min_vl_2 = csc_min_vl_1;
@@ -205,12 +207,12 @@ static void run_csc_with_coef_13bit(const void *p_src, void *p_dst, int img_w, i
 
     int src_color[3] = {0};
     int dst_color[3] = {0};
-    ushort *p_src_y = (ushort *)p_src;
-    ushort *p_src_u = (ushort *)p_src + img_w * img_h;
-    ushort *p_src_v = (ushort *)p_src + img_w * img_h * 2;
-    ushort *p_dst_y = (ushort *)p_dst;
-    ushort *p_dst_u = (ushort *)p_dst + img_w * img_h;
-    ushort *p_dst_v = (ushort *)p_dst + img_w * img_h * 2;
+    ushort *p_src_y = (ushort *)pixfmt_frame_get_addr(src_frame, 0, NULL);
+    ushort *p_src_u = (ushort *)pixfmt_frame_get_addr(src_frame, 1, NULL);
+    ushort *p_src_v = (ushort *)pixfmt_frame_get_addr(src_frame, 2, NULL);
+    ushort *p_dst_y = (ushort *)pixfmt_frame_get_addr(dst_frame, 0, NULL);
+    ushort *p_dst_u = (ushort *)pixfmt_frame_get_addr(dst_frame, 1, NULL);
+    ushort *p_dst_v = (ushort *)pixfmt_frame_get_addr(dst_frame, 2, NULL);
 
     for (int i = 0; i < img_h; i++) {
         for (int j = 0; j < img_w; j++) {
@@ -280,12 +282,14 @@ static void fill_img_info_10bit_planar(img_info_t *info, uint8_t *buf, int width
 }
 
 /**
- * @brief Fill image plane metadata for the DCI prebuilt interface.
+ * @brief Fill image plane metadata for the DCI prebuilt interface from a raster frame.
  */
-static void fill_img_info(
-    img_info_t *info, int width, int height, pixfmt_e fmt, void *plane_y, void *plane_u, void *plane_v)
+static void fill_img_info(img_info_t *info, const pixfmt_frame_t *frame)
 {
     memset(info, 0, sizeof(*info));
+    const pixfmt_e fmt = frame->fmt;
+    const int width = (int)frame->wid;
+    const int height = (int)frame->hgt;
     info->img_bits = 10;
     info->is_yuv = pixfmt_is_yuv(fmt);
     info->is_rgb = pixfmt_is_rgb(fmt);
@@ -294,7 +298,7 @@ static void fill_img_info(
     info->img_h[0] = height;
     info->img_ws[0] = (fmt == PIXFMT_RGB_10L) ? width * 3 : width;
     info->img_hs[0] = height;
-    info->plane_info[0].ptr = plane_y;
+    info->plane_info[0].ptr = pixfmt_frame_get_addr(frame, 0, NULL);
     info->plane_info[0].pix_strd = 1;
 
     if (fmt == PIXFMT_RGB_10L) {
@@ -304,55 +308,51 @@ static void fill_img_info(
 
     info->plane_num = 3;
 
-    int chroma_w = width;
-    int chroma_h = height;
-    int h_sub = 1, v_sub = 1;
-    if (pixfmt_get_chroma_subsampling(fmt, &h_sub, &v_sub) == 0) {
-        if (h_sub > 1)
-            chroma_w = width / h_sub;
-        if (v_sub > 1)
-            chroma_h = height / v_sub;
+    const uint32_t nb_planes = frame->u.raster.nb_planes;
+    for (int p = 1; p < 3; p++) {
+        int plane_w = width;
+        int plane_h = height;
+        void *plane_ptr = NULL;
+        if ((uint32_t)p < nb_planes) {
+            plane_w = (int)frame->u.raster.planes[p].width;
+            plane_h = (int)frame->u.raster.planes[p].height;
+            plane_ptr = pixfmt_frame_get_addr(frame, p, NULL);
+        }
+        info->img_w[p] = plane_w;
+        info->img_h[p] = plane_h;
+        info->img_ws[p] = plane_w;
+        info->img_hs[p] = plane_h;
+        info->plane_info[p].ptr = plane_ptr;
+        info->plane_info[p].pix_strd = 1;
     }
-
-    info->img_w[1] = chroma_w;
-    info->img_h[1] = chroma_h;
-    info->img_ws[1] = chroma_w;
-    info->img_hs[1] = chroma_h;
-    info->plane_info[1].ptr = plane_u;
-    info->plane_info[1].pix_strd = 1;
-
-    info->img_w[2] = chroma_w;
-    info->img_h[2] = chroma_h;
-    info->img_ws[2] = chroma_w;
-    info->img_hs[2] = chroma_h;
-    info->plane_info[2].ptr = plane_v;
-    info->plane_info[2].pix_strd = 1;
-}
-
-/**
- * @brief Return the U/V plane offsets of a planar 10-bit frame.
- */
-static void get_plane_pointers(
-    void *buffer, int width, int height, pixfmt_e fmt, void **plane_y, void **plane_u, void **plane_v)
-{
-    const size_t luma_pixels = (size_t)width * height;
-    size_t chroma_pixels = luma_pixels;
-    int h_sub = 1, v_sub = 1;
-    if (pixfmt_get_chroma_subsampling(fmt, &h_sub, &v_sub) == 0) {
-        if (h_sub > 1)
-            chroma_pixels /= (size_t)h_sub;
-        if (v_sub > 1)
-            chroma_pixels /= (size_t)v_sub;
-    }
-
-    *plane_y = buffer;
-    *plane_u = (void *)((ushort *)buffer + luma_pixels);
-    *plane_v = (void *)((ushort *)buffer + luma_pixels + chroma_pixels);
 }
 
 /* ------------------------------------------------------------------ */
 /* Library struct translation                                         */
 /* ------------------------------------------------------------------ */
+
+/**
+ * @brief Allocate frame bos buffers with extra padding for the prebuilt PQ libraries.
+ * @note The prebuilt DCI HW model may access a few samples past the active frame tail.
+ */
+static int dci_frame_alloc_padded(pixfmt_frame_t *frame)
+{
+    for (uint32_t i = 0; i < frame->nb_bos && i < PIXFMT_MAX_BOS; i++) {
+        if (frame->bos[i].size == 0 || frame->bos[i].addr)
+            continue;
+        const size_t pad = (size_t)frame->wid * frame->hgt * 2; // one extra 16-bit plane
+        const size_t legacy_size = (size_t)frame->wid * frame->hgt * 4 * 2;
+        size_t alloc_size = frame->bos[i].size + pad;
+        if (alloc_size < legacy_size)
+            alloc_size = legacy_size;
+        frame->bos[i].addr = calloc(alloc_size, 1);
+        if (!frame->bos[i].addr) {
+            LOGE("failed to allocate bos[%u] with size %zu!\n", i, alloc_size);
+            return -1;
+        }
+    }
+    return 0;
+}
 
 /**
  * @brief Build a file path for dumping intermediate image data.
@@ -365,26 +365,28 @@ static void build_dump_path(char *path, size_t path_size, const char *output_dir
 }
 
 /**
- * @brief Dump a raw image buffer into a standalone file.
+ * @brief Dump a planar raster frame into a standalone file.
  */
-static int dump_image_file(const char *output_dir, const char *tag, int frame_idx, const void *buffer, int width,
-    int height, int width_stride, int height_stride, pixfmt_e fmt, int depth, int dither)
+static int dump_image_file(const char *output_dir, const char *tag, int frame_idx,
+    const pixfmt_frame_t *frame, int dither)
 {
     char dump_path[1024] = {0};
-    build_dump_path(dump_path, sizeof(dump_path), output_dir, tag, frame_idx, fmt, width, height);
+    build_dump_path(dump_path, sizeof(dump_path), output_dir, tag, frame_idx, frame->fmt,
+        (int)frame->wid, (int)frame->hgt);
     FILE *fp = fopen(dump_path, "wb");
     if (!fp) {
         LOGE("failed to create dump file '%s'! %s\n", dump_path, strerror(errno));
         return -1;
     }
 
-    int ret = 0;
-    if (depth == 10) {
-        ret = image_write_from_10bit_plannar(fp, (void *)buffer, 0, width, height, width_stride, height_stride, fmt, dither);
-    }
-    else {
-        ret = image_write_from_plannar(fp, (void *)buffer, 0, width, height, width_stride, height_stride, fmt, depth, dither);
-    }
+    pixfmt_frame_t tmp = {};
+    int ret = pixfmt_frame_init(&tmp, frame->fmt, (int)frame->wid, (int)frame->hgt,
+        PIXFMT_LAYOUT_TYPE_RASTER);
+    if (ret == 0)
+        ret = pixfmt_frame_alloc(&tmp);
+    if (ret == 0)
+        ret = image_write_from_planar_frame(fp, frame, &tmp, 0, dither);
+    pixfmt_frame_free(&tmp);
     fclose(fp);
     if (ret == 0) {
         LOGI("dump intermediate image to: %s\n", dump_path);
@@ -393,19 +395,21 @@ static int dump_image_file(const char *output_dir, const char *tag, int frame_id
 }
 
 /**
- * @brief Dump an interleaved 8-bit RGB buffer to a raw file.
+ * @brief Dump an 8-bit RGB frame to a raw file.
  */
-static int dump_rgb888_buffer(const char *output_dir, const char *tag, int frame_idx, const void *buffer, int width, int height)
+static int dump_rgb888_frame(
+    const char *output_dir, const char *tag, int frame_idx, const pixfmt_frame_t *frame)
 {
     char dump_path[1024] = {0};
-    build_dump_path(dump_path, sizeof(dump_path), output_dir, tag, frame_idx, PIXFMT_RGB888, width, height);
+    build_dump_path(dump_path, sizeof(dump_path), output_dir, tag, frame_idx, frame->fmt,
+        (int)frame->wid, (int)frame->hgt);
     FILE *fp = fopen(dump_path, "wb");
     if (!fp) {
         LOGE("failed to create dump file '%s'! %s\n", dump_path, strerror(errno));
         return -1;
     }
 
-    int ret = image_write(fp, (void *)buffer, 0, width, height, PIXFMT_RGB888);
+    int ret = image_write_frame(fp, frame, 0);
     fclose(fp);
     if (ret == 0) {
         LOGI("dump intermediate RGB data to: %s\n", dump_path);
@@ -417,53 +421,52 @@ static int dump_rgb888_buffer(const char *output_dir, const char *tag, int frame
 /**
  * @brief Dump a planar 10-bit RGB frame into an stb image file.
  */
-static int write_rgb10bit_stb_image(const char *filename, const void *buffer, int width, int height, int dither,
-    const char *output_dir, int dump_flag, int frame_idx)
+static int write_rgb10bit_stb_image(const char *filename, const pixfmt_frame_t *rgb10_frame,
+    int dither, const char *output_dir, int dump_flag, int frame_idx)
 {
-    const int rgb_stride = width * 3;
-    uint8_t *rgb_data = (uint8_t *)malloc((size_t)rgb_stride * height);
-    if (!rgb_data) {
+    pixfmt_frame_t rgb_frame = {};
+    if (pixfmt_frame_init(&rgb_frame, PIXFMT_RGB888, (int)rgb10_frame->wid,
+            (int)rgb10_frame->hgt, PIXFMT_LAYOUT_TYPE_RASTER) != 0)
+        return -1;
+    if (pixfmt_frame_alloc(&rgb_frame) != 0) {
+        pixfmt_frame_free(&rgb_frame);
         return -1;
     }
 
-    int ret = imgcvt_from_planar_10bit_pixfmt((uint16_t const *)buffer, rgb_data, width, height, width * 2, height,
-        rgb_stride, height, PIXFMT_RGB888, false, dither);
+    int ret = imgcvt_from_planar_frame(rgb10_frame, &rgb_frame, dither);
     if (ret == 0) {
         if (VERIFY_DBG_DUMP_ENABLED(dump_flag, VERIFY_DBG_DUMP_MED_IMG)) {
-            ret = dump_rgb888_buffer(output_dir, "dci_dbg_input_stb", frame_idx, rgb_data, width, height);
+            ret = dump_rgb888_frame(output_dir, "dci_dbg_input_stb", frame_idx, &rgb_frame);
         }
     }
     if (ret == 0) {
-        ret = write_stb_image_auto(filename, width, height, 3, rgb_data, rgb_stride);
+        const int width = (int)rgb_frame.wid;
+        const int height = (int)rgb_frame.hgt;
+        const int pitch = (int)rgb_frame.u.raster.planes[0].row_pitch;
+        ret = write_stb_image_auto(filename, width, height, 3, rgb_frame.bos[0].addr, pitch);
     }
-    free(rgb_data);
+    pixfmt_frame_free(&rgb_frame);
     return ret;
 }
 
 int main(int argc, char *const argv[])
 {
-    void *p_src = NULL;
-    void *p_src_dci = NULL;
-    void *p_dst = NULL;
-    void *p_shp = NULL;
-    void *p_rgb = NULL;
     void *p_src_stb = NULL;
-    void *p_src_y = NULL;
-    void *p_src_u = NULL;
-    void *p_src_v = NULL;
-    void *p_dst_y = NULL;
-    void *p_dst_u = NULL;
-    void *p_dst_v = NULL;
-    void *p_shp_y = NULL;
-    void *p_shp_u = NULL;
-    void *p_shp_v = NULL;
+    pixfmt_frame_t src_raw_frame = {};
+    pixfmt_frame_t src_stb_frame = {};
+    pixfmt_frame_t src_frame = {};
+    pixfmt_frame_t src_dci_frame = {};
+    pixfmt_frame_t dst_frame = {};
+    pixfmt_frame_t dst_raw_frame = {};
+    pixfmt_frame_t shp_frame = {};
+    pixfmt_frame_t rgb_frame = {};
+    pixfmt_frame_t *p_final_frame = NULL;
     FILE *fp_src = NULL;
     FILE *fp_dst = NULL;
     FILE *fp_crc = NULL;
     dci_handle_t handle = NULL;
     sharp_full_handle_t sharp_full_handle = NULL;
     sharp_lite_handle_t sharp_lite_handle = NULL;
-    size_t frame_size_max = 0;
     bool bIsInputYuv = true;
     bool bIsOutputYuv = true;
     int crc_val = 0;
@@ -481,7 +484,6 @@ int main(int argc, char *const argv[])
     int crc_v_sub = 1;
     pixfmt_e dci_dst_fmt = PIXFMT_YUV444P_10L;
     pixfmt_e dci_src_dump_fmt = PIXFMT_YUV444P_10L;
-    void *p_final_out = NULL;
     dci_proc_param_t dci_proc_param = {0};
     dci_init_param_t dci_init_param = {0};
     sharp_full_proc_param_t shpfull_proc_param = {0};
@@ -554,8 +556,12 @@ int main(int argc, char *const argv[])
             config.src_hgt_vir = config.src_hgt;
             bIsInputYuv = false;
             LOGW("stb image read success, src size: %dx%d, fmt: RGB888\n", config.src_wid, config.src_hgt);
+            if (pixfmt_frame_init(&src_stb_frame, PIXFMT_RGB888, config.src_wid, config.src_hgt,
+                    PIXFMT_LAYOUT_TYPE_RASTER) != 0)
+                goto EXIT;
+            src_stb_frame.bos[0].addr = p_src_stb;
             if (enable_dump_med_img) {
-                dump_rgb888_buffer(config.output_dir, "dci_dbg1_intput_stb", 0, p_src_stb, config.src_wid, config.src_hgt);
+                dump_rgb888_frame(config.output_dir, "dci_dbg1_intput_stb", 0, &src_stb_frame);
             }
             if (config.dst_hgt != config.src_hgt || config.dst_wid != config.src_wid) {
                 config.dst_hgt = config.src_hgt;
@@ -597,19 +603,51 @@ int main(int argc, char *const argv[])
         }
     }
 
-    frame_size_max = (size_t)config.src_wid * config.src_hgt * 4 * 2; // 4 channels x 16bpp
-    p_src = calloc(frame_size_max, 1);
-    p_dst = calloc(frame_size_max, 1);
-    if (need_rgb_input_pack)
-        p_src_dci = calloc(frame_size_max, 1);
-    if (shp_type > 0)
-        p_shp = calloc(frame_size_max, 1);
-    if (is_dst_stb_img)
-        p_rgb = calloc(frame_size_max, 1);
-    if (!p_src || (need_rgb_input_pack && !p_src_dci) || !p_dst || (shp_type > 0 && !p_shp) || (is_dst_stb_img && !p_rgb))
+    dci_src_dump_fmt = pixfmt_get_def_planar((pixfmt_e)config.src_fmt, 10);
+    if (common_verify_arg_get_frame(&config, false, &src_raw_frame) != 0 ||
+        common_verify_arg_get_frame(&config, true, &dst_raw_frame) != 0)
     {
         ret = -1;
         goto EXIT;
+    }
+    if (pixfmt_frame_init(&src_frame, dci_src_dump_fmt, config.src_wid, config.src_hgt,
+            PIXFMT_LAYOUT_TYPE_RASTER) != 0 ||
+        pixfmt_frame_init(&dst_frame, dci_dst_fmt, config.dst_wid, config.dst_hgt,
+            PIXFMT_LAYOUT_TYPE_RASTER) != 0)
+    {
+        ret = -1;
+        goto EXIT;
+    }
+    if (dci_frame_alloc_padded(&src_frame) != 0 || dci_frame_alloc_padded(&dst_frame) != 0) {
+        ret = -1;
+        goto EXIT;
+    }
+    if (need_rgb_input_pack) {
+        if (pixfmt_frame_init(&src_dci_frame, PIXFMT_RGB_10L, config.src_wid, config.src_hgt,
+                PIXFMT_LAYOUT_TYPE_RASTER) != 0 ||
+            dci_frame_alloc_padded(&src_dci_frame) != 0)
+        {
+            ret = -1;
+            goto EXIT;
+        }
+    }
+    if (shp_type > 0) {
+        if (pixfmt_frame_init(&shp_frame, dci_dst_fmt, config.dst_wid, config.dst_hgt,
+                PIXFMT_LAYOUT_TYPE_RASTER) != 0 ||
+            dci_frame_alloc_padded(&shp_frame) != 0)
+        {
+            ret = -1;
+            goto EXIT;
+        }
+    }
+    if (is_dst_stb_img) {
+        if (pixfmt_frame_init(&rgb_frame, PIXFMT_RGB_10LP, config.dst_wid, config.dst_hgt,
+                PIXFMT_LAYOUT_TYPE_RASTER) != 0 ||
+            dci_frame_alloc_padded(&rgb_frame) != 0)
+        {
+            ret = -1;
+            goto EXIT;
+        }
     }
 
     /* create handler */
@@ -626,7 +664,6 @@ int main(int argc, char *const argv[])
     // dci_proc_param.cf.gain_high = config2.cf_gain_high;
     // dci_proc_param.cf_he_ratio = config2.cf_he_ratio;
 
-    dci_src_dump_fmt = pixfmt_get_def_planar((pixfmt_e)config.src_fmt, 10);
     dci_init_param.platform = get_platform_id(config.platform_name);
     dci_init_param.debug_dump_mask = (unsigned int)config.dump_flag;
     snprintf(dci_init_param.debug_path, sizeof(dci_init_param.debug_path), "%s", config.output_dir);
@@ -721,50 +758,37 @@ int main(int argc, char *const argv[])
         if (is_src_stb_img) {
             // DCI library expects 10-bit planar YUV or RGB?
             // Currently DCI process expects planar layout, let's use 10bit planar
-            ret = imgcvt_to_planar_10bit_pixfmt((uint8_t *)p_src_stb, (uint16_t *)p_src, config.src_wid, config.src_hgt,
-                config.src_wid_vir, config.src_hgt_vir, config.src_wid * 2, config.src_hgt, (pixfmt_e)config.src_fmt, false, 0);
+            ret = imgcvt_to_planar_frame(&src_stb_frame, &src_frame, 0);
         }
         else {
-            ret = image_read_to_10bit_planar(fp_src, p_src, k, config.src_wid, config.src_hgt, config.src_wid_vir,
-                config.src_hgt_vir, config.src_fmt, config.dither_up);
+            ret = image_read_to_planar_frame(
+                fp_src, &src_raw_frame, &src_frame, k, config.dither_up);
         }
         if (ret) {
             LOGE("Failed to read frame #%d from input file '%s'! %s\n", k, config.input_file, strerror(errno));
             break;
         }
         if (enable_dump_med_img) {
-            ret = dump_image_file(config.output_dir, "dci_dbg2_input_10bit", k, p_src, config.src_wid, config.src_hgt,
-                config.src_wid * 2, config.src_hgt, dci_src_dump_fmt, 10, config.dither_up);
+            ret = dump_image_file(
+                config.output_dir, "dci_dbg2_input_10bit", k, &src_frame, config.dither_up);
         }
 
         if (can_calc_crc) {
-            crc_val = calc_crc32_rtl_10bit_planar(p_src, config.src_wid, config.src_hgt, config.src_wid * 2, bIsInputYuv);
+            crc_val = calc_crc32_rtl_10bit_planar(src_frame.bos[0].addr, config.src_wid,
+                config.src_hgt, config.src_wid * 2, bIsInputYuv);
             printf("src CRC (%s MSB order) of frame #%04d: 0x%08X\n", bIsInputYuv ? "VYU" : "RGB", k, crc_val);
         }
 
         if (need_rgb_input_pack) {
-            ret = imgcvt_from_planar_10bit_pixfmt((uint16_t const *)p_src, (uint8_t *)p_src_dci, config.src_wid,
-                config.src_hgt, config.src_wid * 2, config.src_hgt, config.src_wid * 3 * 2, config.src_hgt,
-                PIXFMT_RGB_10L, false, config.dither_up);
+            ret = imgcvt_from_planar_frame(&src_frame, &src_dci_frame, config.dither_up);
             if (ret) {
                 LOGE("failed to convert frame #%d from RGB_PLANAR10LSB to RGB_101010LSB\n", k);
                 break;
             }
-            p_src_y = p_src_dci;
-            p_src_u = NULL;
-            p_src_v = NULL;
-        }
-        else {
-            get_plane_pointers(p_src, config.src_wid, config.src_hgt, (pixfmt_e)config.src_fmt, &p_src_y, &p_src_u, &p_src_v);
-        }
-        get_plane_pointers(p_dst, config.dst_wid, config.dst_hgt, dci_dst_fmt, &p_dst_y, &p_dst_u, &p_dst_v);
-        if (shp_type > 0) {
-            get_plane_pointers(p_shp, config.dst_wid, config.dst_hgt, dci_dst_fmt, &p_shp_y, &p_shp_u, &p_shp_v);
         }
 
-        fill_img_info(&dci_proc_param.src_info, config.src_wid, config.src_hgt,
-            need_rgb_input_pack ? PIXFMT_RGB_10L : (pixfmt_e)config.src_fmt, p_src_y, p_src_u, p_src_v);
-        fill_img_info(&dci_proc_param.dst_info, config.dst_wid, config.dst_hgt, dci_dst_fmt, p_dst_y, p_dst_u, p_dst_v);
+        fill_img_info(&dci_proc_param.src_info, need_rgb_input_pack ? &src_dci_frame : &src_frame);
+        fill_img_info(&dci_proc_param.dst_info, &dst_frame);
         dci_proc_param.frame_idx = k;
         dci_proc_param.frame_num = config.nb_frame;
 
@@ -774,17 +798,15 @@ int main(int argc, char *const argv[])
             break;
         }
         if (enable_dump_med_img) {
-            ret = dump_image_file(config.output_dir, "dci_dbg3_output_dci_10bit", k, p_dst, config.dst_wid, config.dst_hgt,
-                config.dst_wid * 2, config.dst_hgt, PIXFMT_YUV444P_10L, 10, config.dither_dn);
+            ret = dump_image_file(
+                config.output_dir, "dci_dbg3_output_dci_10bit", k, &dst_frame, config.dither_dn);
         }
 
-        p_final_out = p_dst;
+        p_final_frame = &dst_frame;
         if (shp_type > 0) {
             if (shp_type == 1) {
-                fill_img_info(&shpfull_proc_param.src_info, config.dst_wid, config.dst_hgt, dci_dst_fmt, p_dst_y,
-                    p_dst_u, p_dst_v);
-                fill_img_info(&shpfull_proc_param.dst_info, config.dst_wid, config.dst_hgt, dci_dst_fmt, p_shp_y,
-                    p_shp_u, p_shp_v);
+                fill_img_info(&shpfull_proc_param.src_info, &dst_frame);
+                fill_img_info(&shpfull_proc_param.dst_info, &shp_frame);
                 shpfull_proc_param.frame_idx = k;
                 shpfull_proc_param.frame_num = config.nb_frame;
                 ret = sharpFullVerifyProc(sharp_full_handle, &shpfull_proc_param);
@@ -794,10 +816,8 @@ int main(int argc, char *const argv[])
                 }
             }
             else if (shp_type == 2) {
-                fill_img_info(&shplite_proc_param.src_info, config.dst_wid, config.dst_hgt, dci_dst_fmt, p_dst_y,
-                    p_dst_u, p_dst_v);
-                fill_img_info(&shplite_proc_param.dst_info, config.dst_wid, config.dst_hgt, dci_dst_fmt, p_shp_y,
-                    p_shp_u, p_shp_v);
+                fill_img_info(&shplite_proc_param.src_info, &dst_frame);
+                fill_img_info(&shplite_proc_param.dst_info, &shp_frame);
                 shplite_proc_param.frame_idx = k;
                 ret = sharpLiteVerifyProc(sharp_lite_handle, &shplite_proc_param);
                 if (ret) {
@@ -805,44 +825,44 @@ int main(int argc, char *const argv[])
                     break;
                 }
             }
-            p_final_out = p_shp;
+            p_final_frame = &shp_frame;
             if (enable_dump_med_img) {
-                ret = dump_image_file(config.output_dir, "dci_dbg4_output_shp", k, p_shp, config.dst_wid,
-                    config.dst_hgt, config.dst_wid * 2, config.dst_hgt, PIXFMT_YUV444P_10L, 10, config.dither_dn);
+                ret = dump_image_file(
+                    config.output_dir, "dci_dbg4_output_shp", k, &shp_frame, config.dither_dn);
             }
         }
 
         if (is_dst_stb_img) {
-            run_csc_with_coef_13bit(p_final_out, p_rgb, config.dst_wid, config.dst_hgt, &rgb_output_csc_coef,
-                &rgb_output_csc_mode);
+            run_csc_with_coef_13bit(
+                p_final_frame, &rgb_frame, &rgb_output_csc_coef, &rgb_output_csc_mode);
             if (enable_dump_med_img) {
-                ret = dump_image_file(config.output_dir, "dci_dbg5_output_y2r", k, p_rgb, config.dst_wid,
-                    config.dst_hgt, config.dst_wid * 2, config.dst_hgt, PIXFMT_RGB_10LP, 10, config.dither_dn);
+                ret = dump_image_file(
+                    config.output_dir, "dci_dbg5_output_y2r", k, &rgb_frame, config.dither_dn);
             }
-            p_final_out = p_rgb;
+            p_final_frame = &rgb_frame;
 
             /* Convert 10bit RGB planar to 8bit interleaved RGB before stb output. */
-            ret = write_rgb10bit_stb_image(config.output_file, p_final_out, config.dst_wid, config.dst_hgt,
-                config.dither_dn, config.output_dir, config.dump_flag, k);
+            ret = write_rgb10bit_stb_image(config.output_file, &rgb_frame, config.dither_dn,
+                config.output_dir, config.dump_flag, k);
             if (ret)
                 break;
         }
         else {
-            /* image_write_from_10bit_plannar() handles 10bit RGB planar -> 8bit RGB(A) raw output when dst_fmt is RGB888/RGBA8888. */
-            ret = image_write_from_10bit_plannar(fp_dst, p_final_out, k, config.dst_wid, config.dst_hgt,
-                config.dst_wid_vir, config.dst_hgt_vir, config.dst_fmt, config.dither_dn);
+            ret = image_write_from_planar_frame(
+                fp_dst, p_final_frame, &dst_raw_frame, k, config.dither_dn);
             if (ret) {
                 LOGE("failed to write frame #%d to output file '%s'\n", k, config.output_file);
                 break;
             }
             if (config.nb_frame == 1) {
-                image_write_from_10bit_plannar(fp_dst, p_src, 0, config.src_wid, config.src_hgt, config.src_wid_vir,
-                    config.src_hgt_vir, config.src_fmt, config.dither_dn);
+                image_write_from_planar_frame(
+                    fp_dst, &src_frame, &src_raw_frame, 0, config.dither_dn);
             }
         }
 
         if (can_calc_crc) {
-            dst_crc = calc_crc32_rtl_10bit_planar(p_final_out, config.dst_wid, config.dst_hgt, config.dst_wid * 2, bIsOutputYuv);
+            dst_crc = calc_crc32_rtl_10bit_planar(p_final_frame->bos[0].addr, config.dst_wid,
+                config.dst_hgt, config.dst_wid * 2, bIsOutputYuv);
             LOGI("dst CRC (%s MSB order) of frame #%04d: 0x%08X\n", bIsOutputYuv ? "VYU" : "RGB", k, dst_crc);
             if (fp_crc) {
                 fprintf(fp_crc, "input: %s, config: %s, crc of frame #%04d: 0x%08X\n", get_basename(config.input_file),
@@ -864,16 +884,11 @@ EXIT:
         fclose(fp_dst);
     if (fp_crc)
         fclose(fp_crc);
-    if (p_src)
-        free(p_src);
-    if (p_src_dci)
-        free(p_src_dci);
-    if (p_dst)
-        free(p_dst);
-    if (p_shp)
-        free(p_shp);
-    if (p_rgb)
-        free(p_rgb);
+    pixfmt_frame_free(&src_frame);
+    pixfmt_frame_free(&src_dci_frame);
+    pixfmt_frame_free(&dst_frame);
+    pixfmt_frame_free(&shp_frame);
+    pixfmt_frame_free(&rgb_frame);
     if (p_src_stb)
         free_stb_image_auto((uint8_t *)p_src_stb);
 

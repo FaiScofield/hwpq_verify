@@ -266,9 +266,16 @@ int parse_csc_config(const char *cfg_path, struct post_csc_coef *coef, struct po
     return ret;
 }
 
-void run_csc_with_coef(const void *p_src, void *p_dst, int img_w, int img_h, pixfmt_e planar_fmt,
+void run_csc_with_coef(const pixfmt_frame_t *src_frame, pixfmt_frame_t *dst_frame,
     const struct post_csc_coef *csc_coefs, const struct post_csc_convert_mode *mode)
 {
+    const int img_w = (int)src_frame->wid;
+    const int img_h = (int)src_frame->hgt;
+    const pixfmt_e planar_fmt = src_frame->fmt;
+    void *src_planes[3] = {NULL, NULL, NULL};
+    void *dst_planes[3] = {NULL, NULL, NULL};
+    pixfmt_frame_get_addr(src_frame, 0, src_planes);
+    pixfmt_frame_get_addr(dst_frame, 0, dst_planes);
     const int csc_min_vl_1 = mode->is_output_full_range ? 0 : (16 << (mode->pixel_depth - 8));
     const int csc_max_vl_1 = mode->is_output_full_range ? ((1 << mode->pixel_depth) - 1) : (235 << (mode->pixel_depth - 8));
     const int csc_min_vl_2 = csc_min_vl_1;
@@ -284,12 +291,12 @@ void run_csc_with_coef(const void *p_src, void *p_dst, int img_w, int img_h, pix
 
     if (planar_fmt == PIXFMT_RGB_10LP || planar_fmt == PIXFMT_YUV444P_10L) {
         // 10bit YUV444P or RGB planar
-        ushort *p_src_y = (ushort *)p_src;
-        ushort *p_src_u = (ushort *)p_src + img_w * img_h;
-        ushort *p_src_v = (ushort *)p_src + img_w * img_h * 2;
-        ushort *p_dst_y = (ushort *)p_dst;
-        ushort *p_dst_u = (ushort *)p_dst + img_w * img_h;
-        ushort *p_dst_v = (ushort *)p_dst + img_w * img_h * 2;
+        ushort *p_src_y = (ushort *)src_planes[0];
+        ushort *p_src_u = (ushort *)src_planes[1];
+        ushort *p_src_v = (ushort *)src_planes[2];
+        ushort *p_dst_y = (ushort *)dst_planes[0];
+        ushort *p_dst_u = (ushort *)dst_planes[1];
+        ushort *p_dst_v = (ushort *)dst_planes[2];
         for (int i = 0; i < img_h; i++) {
             for (int j = 0; j < img_w; j++) {
                 src_color[0] = *p_src_y++;
@@ -331,12 +338,12 @@ void run_csc_with_coef(const void *p_src, void *p_dst, int img_w, int img_h, pix
     }
     else if (planar_fmt == PIXFMT_RGB888_P || planar_fmt == PIXFMT_YUV444P_YU24) {
         // 8bit YUV444P or RGB planar
-        uchar *p_src_y = (uchar *)p_src;
-        uchar *p_src_u = (uchar *)p_src + img_w * img_h;
-        uchar *p_src_v = (uchar *)p_src + img_w * img_h * 2;
-        uchar *p_dst_y = (uchar *)p_dst;
-        uchar *p_dst_u = (uchar *)p_dst + img_w * img_h;
-        uchar *p_dst_v = (uchar *)p_dst + img_w * img_h * 2;
+        uchar *p_src_y = (uchar *)src_planes[0];
+        uchar *p_src_u = (uchar *)src_planes[1];
+        uchar *p_src_v = (uchar *)src_planes[2];
+        uchar *p_dst_y = (uchar *)dst_planes[0];
+        uchar *p_dst_u = (uchar *)dst_planes[1];
+        uchar *p_dst_v = (uchar *)dst_planes[2];
         for (int i = 0; i < img_h; i++) {
             for (int j = 0; j < img_w; j++) {
                 src_color[0] = *p_src_y++;
@@ -378,12 +385,12 @@ void run_csc_with_coef(const void *p_src, void *p_dst, int img_w, int img_h, pix
     }
     else if (mode->is_input_yuv && mode->is_output_yuv && planar_fmt == PIXFMT_YUV422P_YU16) {
         // Y2Y for 8bit YUV422P
-        uchar *p_src_y = (uchar *)p_src;
-        uchar *p_src_u = (uchar *)p_src + img_w * img_h;
-        uchar *p_src_v = (uchar *)p_src + img_w * img_h * 3 / 2;
-        uchar *p_dst_y = (uchar *)p_dst;
-        uchar *p_dst_u = (uchar *)p_dst + img_w * img_h;
-        uchar *p_dst_v = (uchar *)p_dst + img_w * img_h * 3 / 2;
+        uchar *p_src_y = (uchar *)src_planes[0];
+        uchar *p_src_u = (uchar *)src_planes[1];
+        uchar *p_src_v = (uchar *)src_planes[2];
+        uchar *p_dst_y = (uchar *)dst_planes[0];
+        uchar *p_dst_u = (uchar *)dst_planes[1];
+        uchar *p_dst_v = (uchar *)dst_planes[2];
 
         int src_luma[2] = {0};
         for (int i = 0; i < img_h; i++) {
@@ -427,12 +434,12 @@ void run_csc_with_coef(const void *p_src, void *p_dst, int img_w, int img_h, pix
     }
     else if (mode->is_input_yuv && mode->is_output_yuv && planar_fmt == PIXFMT_YUV420P_YU12) {
         // Y2Y for 8bit YUV420P
-        uchar *p_src_y = (uchar *)p_src;
-        uchar *p_src_u = (uchar *)p_src + img_w * img_h;
-        uchar *p_src_v = (uchar *)p_src + img_w * img_h * 5 / 4;
-        uchar *p_dst_y = (uchar *)p_dst;
-        uchar *p_dst_u = (uchar *)p_dst + img_w * img_h;
-        uchar *p_dst_v = (uchar *)p_dst + img_w * img_h * 5 / 4;
+        uchar *p_src_y = (uchar *)src_planes[0];
+        uchar *p_src_u = (uchar *)src_planes[1];
+        uchar *p_src_v = (uchar *)src_planes[2];
+        uchar *p_dst_y = (uchar *)dst_planes[0];
+        uchar *p_dst_u = (uchar *)dst_planes[1];
+        uchar *p_dst_v = (uchar *)dst_planes[2];
 
         int src_luma[4] = {0};
         for (int i = 0; i < img_h / 2; i++) {
@@ -492,9 +499,16 @@ void run_csc_with_coef(const void *p_src, void *p_dst, int img_w, int img_h, pix
     }
 }
 
-void run_csc_with_coef_float(const void *p_src, void *p_dst, int img_w, int img_h, pixfmt_e planar_fmt,
+void run_csc_with_coef_float(const pixfmt_frame_t *src_frame, pixfmt_frame_t *dst_frame,
     const struct csc_coef_float *csc_coefs_fp, const struct post_csc_convert_mode *mode)
 {
+    const int img_w = (int)src_frame->wid;
+    const int img_h = (int)src_frame->hgt;
+    const pixfmt_e planar_fmt = src_frame->fmt;
+    void *src_planes[3] = {NULL, NULL, NULL};
+    void *dst_planes[3] = {NULL, NULL, NULL};
+    pixfmt_frame_get_addr(src_frame, 0, src_planes);
+    pixfmt_frame_get_addr(dst_frame, 0, dst_planes);
     const int csc_min_vl_1 = mode->is_output_full_range ? 0 : (16 << (mode->pixel_depth - 8));
     const int csc_max_vl_1 = mode->is_output_full_range ? ((1 << mode->pixel_depth) - 1) : (235 << (mode->pixel_depth - 8));
     const int csc_min_vl_2 = csc_min_vl_1;
@@ -508,12 +522,12 @@ void run_csc_with_coef_float(const void *p_src, void *p_dst, int img_w, int img_
     int dst_color[3] = {0};
 
     if (planar_fmt == PIXFMT_RGB_10LP || planar_fmt == PIXFMT_YUV444P_10L) {
-        ushort *p_src_y = (ushort *)p_src;
-        ushort *p_src_u = (ushort *)p_src + img_w * img_h;
-        ushort *p_src_v = (ushort *)p_src + img_w * img_h * 2;
-        ushort *p_dst_y = (ushort *)p_dst;
-        ushort *p_dst_u = (ushort *)p_dst + img_w * img_h;
-        ushort *p_dst_v = (ushort *)p_dst + img_w * img_h * 2;
+        ushort *p_src_y = (ushort *)src_planes[0];
+        ushort *p_src_u = (ushort *)src_planes[1];
+        ushort *p_src_v = (ushort *)src_planes[2];
+        ushort *p_dst_y = (ushort *)dst_planes[0];
+        ushort *p_dst_u = (ushort *)dst_planes[1];
+        ushort *p_dst_v = (ushort *)dst_planes[2];
         for (int i = 0; i < img_h; i++) {
             for (int j = 0; j < img_w; j++) {
                 src_color[0] = *p_src_y++;
@@ -545,12 +559,12 @@ void run_csc_with_coef_float(const void *p_src, void *p_dst, int img_w, int img_
         }
     }
     else if (planar_fmt == PIXFMT_RGB888_P || planar_fmt == PIXFMT_YUV444P_YU24) {
-        uchar *p_src_y = (uchar *)p_src;
-        uchar *p_src_u = (uchar *)p_src + img_w * img_h;
-        uchar *p_src_v = (uchar *)p_src + img_w * img_h * 2;
-        uchar *p_dst_y = (uchar *)p_dst;
-        uchar *p_dst_u = (uchar *)p_dst + img_w * img_h;
-        uchar *p_dst_v = (uchar *)p_dst + img_w * img_h * 2;
+        uchar *p_src_y = (uchar *)src_planes[0];
+        uchar *p_src_u = (uchar *)src_planes[1];
+        uchar *p_src_v = (uchar *)src_planes[2];
+        uchar *p_dst_y = (uchar *)dst_planes[0];
+        uchar *p_dst_u = (uchar *)dst_planes[1];
+        uchar *p_dst_v = (uchar *)dst_planes[2];
         for (int i = 0; i < img_h; i++) {
             for (int j = 0; j < img_w; j++) {
                 src_color[0] = *p_src_y++;
@@ -582,12 +596,12 @@ void run_csc_with_coef_float(const void *p_src, void *p_dst, int img_w, int img_
         }
     }
     else if (mode->is_input_yuv && mode->is_input_yuv && planar_fmt == PIXFMT_YUV422P_YU16) {
-        uchar *p_src_y = (uchar *)p_src;
-        uchar *p_src_u = (uchar *)p_src + img_w * img_h;
-        uchar *p_src_v = (uchar *)p_src + img_w * img_h * 3 / 2;
-        uchar *p_dst_y = (uchar *)p_dst;
-        uchar *p_dst_u = (uchar *)p_dst + img_w * img_h;
-        uchar *p_dst_v = (uchar *)p_dst + img_w * img_h * 3 / 2;
+        uchar *p_src_y = (uchar *)src_planes[0];
+        uchar *p_src_u = (uchar *)src_planes[1];
+        uchar *p_src_v = (uchar *)src_planes[2];
+        uchar *p_dst_y = (uchar *)dst_planes[0];
+        uchar *p_dst_u = (uchar *)dst_planes[1];
+        uchar *p_dst_v = (uchar *)dst_planes[2];
 
         int src_luma[2] = {0};
         for (int i = 0; i < img_h; i++) {
@@ -620,12 +634,12 @@ void run_csc_with_coef_float(const void *p_src, void *p_dst, int img_w, int img_
         }
     }
     else if (mode->is_input_yuv && mode->is_input_yuv && planar_fmt == PIXFMT_YUV420P_YU12) {
-        uchar *p_src_y = (uchar *)p_src;
-        uchar *p_src_u = (uchar *)p_src + img_w * img_h;
-        uchar *p_src_v = (uchar *)p_src + img_w * img_h * 5 / 4;
-        uchar *p_dst_y = (uchar *)p_dst;
-        uchar *p_dst_u = (uchar *)p_dst + img_w * img_h;
-        uchar *p_dst_v = (uchar *)p_dst + img_w * img_h * 5 / 4;
+        uchar *p_src_y = (uchar *)src_planes[0];
+        uchar *p_src_u = (uchar *)src_planes[1];
+        uchar *p_src_v = (uchar *)src_planes[2];
+        uchar *p_dst_y = (uchar *)dst_planes[0];
+        uchar *p_dst_u = (uchar *)dst_planes[1];
+        uchar *p_dst_v = (uchar *)dst_planes[2];
 
         int src_luma[4] = {0};
         for (int i = 0; i < img_h / 2; i++) {
@@ -726,12 +740,15 @@ void dump_csc_regs(const char *filename, unsigned int base_addr, const struct po
 
 int main(int argc, char *const argv[])
 {
-    void *p_src = NULL, *p_dst = NULL, *p_src_raw = NULL;
+    void *p_src_raw = NULL;
+    pixfmt_frame_t src_frame = {0};
+    pixfmt_frame_t mid_src_frame = {0};
+    pixfmt_frame_t mid_dst_frame = {0};
+    pixfmt_frame_t dst_frame = {0};
     FILE *fp_src = NULL, *fp_dst = NULL, *fp_crc = NULL;
     int crc_val = -1;
     pixfmt_e mid_fmt = PIXFMT_YUV444P_YU24;
-    int mid_fmt_bpp = 24;
-    int mid_fmt_size = 0;
+    pixfmt_e mid_dst_fmt = PIXFMT_INVALID;
     int mid_stride = 0;
     int ret = 0;
 
@@ -896,9 +913,6 @@ int main(int argc, char *const argv[])
         }
         return ret;
     }
-    size_t frame_size_max = 0;
-
-
     /* alloc i/o/t memories */
     const bool is_src_stb_img = is_stb_image(config.input_file);
     if (is_src_stb_img) {
@@ -932,12 +946,20 @@ int main(int argc, char *const argv[])
         }
     }
 
-    frame_size_max = config.src_wid * config.src_hgt * 4 * 2; // 4 channels x 16bpp
-    p_src = calloc(frame_size_max, 1);
-    p_dst = calloc(frame_size_max, 1);
-    if (!p_src || !p_dst) {
+    mid_fmt = pixfmt_get_def_planar(config.src_fmt, pixel_depth);
+    mid_dst_fmt = mid_fmt;
+    if (pixfmt_is_rgb(config.src_fmt) != pixfmt_is_rgb(config.dst_fmt))
+        mid_dst_fmt = pixfmt_get_def_planar(config.dst_fmt, pixel_depth);
+    if (common_verify_arg_get_frame(&config, false, &src_frame) != 0 ||
+        common_verify_arg_get_frame(&config, true, &dst_frame) != 0)
         goto EXIT;
-    }
+    if (pixfmt_frame_init(&mid_src_frame, mid_fmt, config.src_wid, config.src_hgt,
+            PIXFMT_LAYOUT_TYPE_RASTER) != 0 ||
+        pixfmt_frame_init(&mid_dst_frame, mid_dst_fmt, config.src_wid, config.src_hgt,
+            PIXFMT_LAYOUT_TYPE_RASTER) != 0)
+        goto EXIT;
+    if (pixfmt_frame_alloc(&mid_src_frame) != 0 || pixfmt_frame_alloc(&mid_dst_frame) != 0)
+        goto EXIT;
     fp_dst = fopen(config.output_file, "wb");
     if (!fp_dst) {
         LOGE("Failed to open the output file '%s'! %s\n", config.output_file, strerror(errno));
@@ -950,40 +972,27 @@ int main(int argc, char *const argv[])
 
     ret = 0;
     crc_val = -1;
-    mid_fmt = pixfmt_get_def_planar(config.src_fmt, pixel_depth);
-    mid_fmt_bpp = pixfmt_bpp(mid_fmt);
-    mid_fmt_size = (config.src_wid * config.src_hgt * mid_fmt_bpp + 7) / 8;
-    frame_size_max = config.src_wid_vir * config.src_hgt_vir * 4 * sizeof(uint16_t);
-    LOGI("mid_fmt: %#x(%s), bpp: %d, frame_size: %d\n", mid_fmt, pixfmt_short_name(mid_fmt), mid_fmt_bpp, mid_fmt_size);
+    LOGI("mid_fmt: %#x(%s), bpp: %d, frame_size: %zu\n", mid_fmt, pixfmt_short_name(mid_fmt),
+        pixfmt_bpp(mid_fmt), mid_src_frame.frame_size);
 
     for (int k = 0; k < config.nb_frame; k++) {
         if (is_src_stb_img) {
-            if (pixel_depth == 8) { // to RGB_planar
-                ret = imgcvt_to_planar_8bit_pixfmt((uint8_t *)p_src_raw, (uint8_t *)p_src, config.src_wid,
-                    config.src_hgt, config.src_wid_vir, config.src_hgt_vir, config.src_wid, config.src_hgt,
-                    config.src_fmt, false, 0);
-                mid_stride = config.src_wid;
-            }
-            else if (pixel_depth == 10) { // to RGB10l_planar
-                ret = imgcvt_to_planar_10bit_pixfmt((uint8_t *)p_src_raw, (uint16_t *)p_src, config.src_wid,
-                    config.src_hgt, config.src_wid_vir, config.src_hgt_vir, config.src_wid * 2, config.src_hgt,
-                    config.src_fmt, false, 0);
-                mid_stride = config.src_wid * sizeof(uint16_t);
-            }
-            else {
+            if (pixel_depth != 8 && pixel_depth != 10) {
                 LOGE("unsupported pixel depth: %d\n", pixel_depth);
                 break;
             }
+            src_frame.bos[0].addr = p_src_raw;
+            ret = imgcvt_to_planar_frame(&src_frame, &mid_src_frame, 0);
         }
         else {
-            ret = image_read_to_planar_pixfmt(fp_src, p_src, k, config.src_wid, config.src_hgt, config.src_wid_vir,
-                config.src_hgt_vir, config.src_fmt, config.src_layout, pixel_depth, config.dither_up);
-            mid_stride = config.src_wid * (pixel_depth > 8 ? 2 : 1);
+            ret = image_read_to_planar_frame(
+                fp_src, &src_frame, &mid_src_frame, k, config.dither_up);
         }
         if (ret) {
             LOGE("Failed to read frame #%d from input file '%s'! %s\n", k, config.input_file, strerror(errno));
             break;
         }
+        mid_stride = (int)mid_src_frame.u.raster.planes[0].row_pitch;
 
         // write planar src data
         if (VERIFY_DBG_DUMP_ENABLED(config.dump_flag, VERIFY_DBG_DUMP_MED_IMG)) {
@@ -991,25 +1000,25 @@ int main(int argc, char *const argv[])
             snprintf(filename, 1023, "%s_midFmt_%s.%s", config.output_file, pixfmt_short_name(mid_fmt),
                 pixfmt_exten_str(mid_fmt));
             FILE *fp = fopen(filename, "wb");
-            fwrite(p_src, 1, mid_fmt_size, fp);
+            fwrite(mid_src_frame.bos[0].addr, 1, mid_src_frame.frame_size, fp);
             fclose(fp);
         }
 
         if (pixel_depth == 10) {
-            crc_val = calc_crc32_rtl_10bit_planar(p_src, config.src_wid, config.src_hgt, mid_stride, bIsInputYuv);
+            crc_val = calc_crc32_rtl_10bit_planar(
+                mid_src_frame.bos[0].addr, config.src_wid, config.src_hgt, mid_stride, bIsInputYuv);
             LOGI("src CRC (%s MSB order) of frame #%04d: 0x%08X\n", bIsInputYuv ? "VYU" : "RGB", k, crc_val);
         }
 
         if (0 == csc_mode.coef_precision)
-            run_csc_with_coef_float(p_src, p_dst, config.src_wid, config.src_hgt, mid_fmt, &csc_coefs_fp, &csc_mode);
+            run_csc_with_coef_float(&mid_src_frame, &mid_dst_frame, &csc_coefs_fp, &csc_mode);
         else {
-            run_csc_with_coef(p_src, p_dst, config.src_wid, config.src_hgt, mid_fmt, &csc_coefs, &csc_mode);
+            run_csc_with_coef(&mid_src_frame, &mid_dst_frame, &csc_coefs, &csc_mode);
             dump_csc_regs(NULL, 0x0, &csc_coefs, bIsPostCsc);
         }
 
-        ret = image_write_from_planar_pixfmt(fp_dst, (ushort *)p_dst, k, config.dst_wid, config.dst_hgt,
-            config.dst_wid_vir, config.dst_hgt_vir, config.src_fmt, config.dst_fmt, config.dst_layout, pixel_depth,
-            config.dither_dn);
+        ret = image_write_from_planar_frame(
+            fp_dst, &mid_dst_frame, &dst_frame, k, config.dither_dn);
         if (ret) {
             break;
         }
@@ -1017,7 +1026,9 @@ int main(int argc, char *const argv[])
 
         // get CRC
         if (pixel_depth == 10) {
-            crc_val = calc_crc32_rtl_10bit_planar(p_dst, config.dst_wid, config.dst_hgt, mid_stride, bIsOutputYuv);
+            crc_val = calc_crc32_rtl_10bit_planar(
+                mid_dst_frame.bos[0].addr, config.dst_wid, config.dst_hgt, mid_stride,
+                bIsOutputYuv);
             LOGI("dst CRC (%s MSB order) of frame #%04d: 0x%08X\n", bIsOutputYuv ? "VYU" : "RGB", k, crc_val);
             if (fp_crc) {
                 if (mode_idx >= 0 && mode_idx < CSC_MODE_MAX) {
@@ -1049,11 +1060,9 @@ EXIT:
     if (fp_crc)
         fclose(fp_crc);
     if (p_src_raw)
-        free_stb_image_auto(p_src_raw);
-    if (p_src)
-        free(p_src);
-    if (p_dst)
-        free(p_dst);
+        free_stb_image_auto((uint8_t *)p_src_raw);
+    pixfmt_frame_free(&mid_src_frame);
+    pixfmt_frame_free(&mid_dst_frame);
 
     return ret;
 }

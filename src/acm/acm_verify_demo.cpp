@@ -66,10 +66,22 @@ int main(int argc, char *const argv[])
     }
 
     /* alloc i/o/t memories */
-    const size_t frame_size_max = config.src_wid * config.src_hgt * 4 * 2; // 4 channels x 16bpp
-    void *p_src = calloc(frame_size_max, 1);
-    void *p_dst = calloc(frame_size_max, 1);
-    if (!p_src || !p_dst) {
+    pixfmt_frame_t src_raw_frame = {};
+    pixfmt_frame_t src_frame = {};
+    pixfmt_frame_t dst_frame = {};
+    const pixfmt_e mid_fmt = pixfmt_get_def_planar(config.src_fmt, 10);
+    if (common_verify_arg_get_frame(&config, false, &src_raw_frame) != 0) {
+        return -1;
+    }
+    if (pixfmt_frame_init(&src_frame, mid_fmt, config.src_wid, config.src_hgt,
+            PIXFMT_LAYOUT_TYPE_RASTER) != 0 ||
+        pixfmt_frame_init(&dst_frame, mid_fmt, config.src_wid, config.src_hgt,
+            PIXFMT_LAYOUT_TYPE_RASTER) != 0) {
+        return -1;
+    }
+    if (pixfmt_frame_alloc(&src_frame) != 0 || pixfmt_frame_alloc(&dst_frame) != 0) {
+        pixfmt_frame_free(&src_frame);
+        pixfmt_frame_free(&dst_frame);
         return -1;
     }
 
@@ -91,23 +103,27 @@ int main(int argc, char *const argv[])
     /* start to process */
     int crc_val = -1;
     for (int k = 0; k < config.nb_frame; k++) {
-        ret = image_read_to_10bit_planar(fp_src, (ushort *)p_src, k, config.src_wid, config.src_hgt, config.src_wid_vir,
-            config.src_hgt_vir, config.src_fmt, config.dither_up);
+        ret = image_read_to_planar_frame(fp_src, &src_raw_frame, &src_frame, k, config.dither_up);
         if (ret) {
             LOGE("Failed to read frame #%d from input file '%s'! %s\n", k, config.input_file, strerror(errno));
             break;
         }
 
         const int mid_stride = config.src_wid * 2;
-        crc_val = calc_crc32_rtl_10bit_planar(p_src, config.src_wid, config.src_hgt, mid_stride, bIsInputYuv);
+        crc_val = calc_crc32_rtl_10bit_planar(
+            src_frame.bos[0].addr, config.src_wid, config.src_hgt, mid_stride, bIsInputYuv);
         LOGI("src CRC (%s MSB order) of frame #%04d: 0x%08X\n", bIsInputYuv ? "VYU" : "RGB", k, crc_val);
 
-        void *p_src_y = p_src;
-        void *p_src_u = (void *)((unsigned short *)p_src + config.src_wid * config.src_hgt);
-        void *p_src_v = (void *)((unsigned short *)p_src + config.src_wid * config.src_hgt * 2);
-        void *p_dst_y = p_dst;
-        void *p_dst_u = (void *)((unsigned short *)p_dst + config.src_wid * config.src_hgt);
-        void *p_dst_v = (void *)((unsigned short *)p_dst + config.src_wid * config.src_hgt * 2);
+        void *src_planes[3] = {NULL, NULL, NULL};
+        void *dst_planes[3] = {NULL, NULL, NULL};
+        pixfmt_frame_get_addr(&src_frame, 0, src_planes);
+        pixfmt_frame_get_addr(&dst_frame, 0, dst_planes);
+        void *p_src_y = src_planes[0];
+        void *p_src_u = src_planes[1];
+        void *p_src_v = src_planes[2];
+        void *p_dst_y = dst_planes[0];
+        void *p_dst_u = dst_planes[1];
+        void *p_dst_v = dst_planes[2];
 
         proc_param.src_info.img_bits = 10;
         proc_param.src_info.plane_num = 3;
@@ -161,11 +177,12 @@ int main(int argc, char *const argv[])
         proc_param.frame_num = config.nb_frame;
 
         ret = acmVerifyProc(handle, &proc_param);
-        fwrite(p_dst, 2, config.src_wid * config.src_hgt * 3, fp_dst);
-        fwrite(p_src, 2, config.src_wid * config.src_hgt * 3, fp_dst); // write src after dst
+        fwrite(dst_frame.bos[0].addr, 1, dst_frame.frame_size, fp_dst);
+        fwrite(src_frame.bos[0].addr, 1, src_frame.frame_size, fp_dst); // write src after dst
 
         // get CRC
-        crc_val = calc_crc32_rtl_10bit_planar(p_dst, config.dst_wid, config.dst_hgt, mid_stride, bIsOutputYuv);
+        crc_val = calc_crc32_rtl_10bit_planar(
+            dst_frame.bos[0].addr, config.dst_wid, config.dst_hgt, mid_stride, bIsOutputYuv);
         LOGI("dst CRC (%s MSB order) of frame #%04d: 0x%08X\n", bIsOutputYuv ? "VYU" : "RGB", k, crc_val);
         if (fp_crc) {
             fprintf(fp_crc, "input: %s, cmd_config: %s, crc (%s MSB order) of frame #%04d: 0x%08X\n",
@@ -180,8 +197,8 @@ int main(int argc, char *const argv[])
     fclose(fp_dst);
     if (fp_crc)
         fclose(fp_crc);
-    free(p_src);
-    free(p_dst);
+    pixfmt_frame_free(&src_frame);
+    pixfmt_frame_free(&dst_frame);
 
     return ret;
 }

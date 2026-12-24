@@ -160,6 +160,16 @@ extern "C" {
 /// @brief: Fill all derived geometry fields when given fmt/wid/hgt
 extern bool pixfmt_frame_fill(pixfmt_frame_t *frame);
 
+/// @brief: Initialize a frame descriptor and fill its geometry
+extern int pixfmt_frame_init(pixfmt_frame_t *frame, pixfmt_e fmt, int wid, int hgt,
+                             pixfmt_layout_type_e layout);
+
+/// @brief: Allocate zero-filled bos buffers whose addr is NULL
+extern int pixfmt_frame_alloc(pixfmt_frame_t *frame);
+
+/// @brief: Free bos buffers whose addr is non-NULL
+extern void pixfmt_frame_free(pixfmt_frame_t *frame);
+
 /// @brief: Check if the frame attributes are valid
 extern bool pixfmt_frame_check(const pixfmt_frame_t *frame);
 

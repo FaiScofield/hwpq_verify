@@ -119,26 +119,14 @@ static void verify_imgio_frame_apply_virtual(pixfmt_frame_t *frame, int row_pitc
 }
 
 /**
- * @brief: Initialize a raster frame descriptor and fill its geometry
+ * @brief: Initialize a frame descriptor and fill its geometry
  */
 static int verify_imgio_frame_init(
     pixfmt_frame_t *frame, pixfmt_e fmt, int wid, int hgt, pixfmt_layout_type_e layout, int row_pitch, int vir_height)
 {
-    if (!frame || fmt == PIXFMT_INVALID || wid <= 0 || hgt <= 0)
+    if (pixfmt_frame_init(frame, fmt, wid, hgt, layout) != 0)
         return -1;
 
-    memset(frame, 0, sizeof(*frame));
-    frame->fmt         = fmt;
-    frame->wid         = (uint32_t)wid;
-    frame->hgt         = (uint32_t)hgt;
-    frame->layout_type = layout;
-    frame->clrspc      = PIXFMT_CLRSPC_UNKNOWN;
-    frame->clrrng      = PIXFMT_CLRRNG_AUTO;
-
-    if (!pixfmt_frame_fill(frame)) {
-        LOGE_f("failed to fill frame geometry, fmt=%d, %dx%d, layout=%d!\n", fmt, wid, hgt, (int)layout);
-        return -1;
-    }
     verify_imgio_frame_apply_virtual(frame, row_pitch, vir_height);
     return 0;
 }
@@ -179,42 +167,14 @@ static int verify_imgio_frame_get_planes(const pixfmt_frame_t *frame,
 }
 
 /**
- * @brief: Allocate bos buffers whose addr is NULL
+ * @brief: Free bos buffers newly allocated for a temporary frame copy
  */
-static int verify_imgio_frame_alloc(pixfmt_frame_t *frame, bool zero_fill, bool allocated[PIXFMT_MAX_BOS])
+static void verify_imgio_frame_free_tmp(pixfmt_frame_t *tmp, const pixfmt_frame_t *origin)
 {
-    for (uint32_t i = 0; i < PIXFMT_MAX_BOS; i++) {
-        if (allocated)
-            allocated[i] = false;
-    }
-    if (!frame)
-        return -1;
-
-    for (uint32_t i = 0; i < frame->nb_bos && i < PIXFMT_MAX_BOS; i++) {
-        if (frame->bos[i].size == 0 || frame->bos[i].addr)
-            continue;
-        frame->bos[i].addr = zero_fill ? calloc(frame->bos[i].size, 1) : malloc(frame->bos[i].size);
-        if (!frame->bos[i].addr) {
-            LOGE_f("failed to allocate bos[%u] size %zu!\n", i, frame->bos[i].size);
-            return -1;
-        }
-        if (allocated)
-            allocated[i] = true;
-    }
-    return 0;
-}
-
-/**
- * @brief: Free bos buffers allocated by verify_imgio_frame_alloc()
- */
-static void verify_imgio_frame_free(pixfmt_frame_t *frame, const bool allocated[PIXFMT_MAX_BOS])
-{
-    if (!frame || !allocated)
-        return;
-    for (uint32_t i = 0; i < frame->nb_bos && i < PIXFMT_MAX_BOS; i++) {
-        if (allocated[i] && frame->bos[i].addr) {
-            free(frame->bos[i].addr);
-            frame->bos[i].addr = NULL;
+    for (uint32_t i = 0; i < tmp->nb_bos && i < PIXFMT_MAX_BOS; i++) {
+        if (tmp->bos[i].addr && tmp->bos[i].addr != origin->bos[i].addr) {
+            free(tmp->bos[i].addr);
+            tmp->bos[i].addr = NULL;
         }
     }
 }
@@ -401,18 +361,15 @@ int image_read_to_planar_frame(
         return -1;
     }
 
-    pixfmt_frame_t tmp                       = *src_frame;
-    bool           allocated[PIXFMT_MAX_BOS] = {false};
-    if (verify_imgio_frame_alloc(&tmp, false, allocated) != 0) {
-        verify_imgio_frame_free(&tmp, allocated);
+    pixfmt_frame_t tmp = *src_frame;
+    if (pixfmt_frame_alloc(&tmp) != 0)
         return -1;
-    }
 
     int ret = image_read_frame(fp, &tmp, frmidx);
     if (ret == 0)
         ret = verify_imgio_cvt_frames(&tmp, dst_frame, dither);
 
-    verify_imgio_frame_free(&tmp, allocated);
+    verify_imgio_frame_free_tmp(&tmp, src_frame);
     return ret;
 }
 
@@ -424,18 +381,15 @@ int image_write_from_planar_frame(
         return -1;
     }
 
-    pixfmt_frame_t tmp                       = *dst_frame;
-    bool           allocated[PIXFMT_MAX_BOS] = {false};
-    if (verify_imgio_frame_alloc(&tmp, true, allocated) != 0) {
-        verify_imgio_frame_free(&tmp, allocated);
+    pixfmt_frame_t tmp = *dst_frame;
+    if (pixfmt_frame_alloc(&tmp) != 0)
         return -1;
-    }
 
     int ret = verify_imgio_cvt_frames(src_frame, &tmp, dither);
     if (ret == 0)
         ret = image_write_frame(fp, &tmp, frmidx);
 
-    verify_imgio_frame_free(&tmp, allocated);
+    verify_imgio_frame_free_tmp(&tmp, dst_frame);
     return ret;
 }
 
