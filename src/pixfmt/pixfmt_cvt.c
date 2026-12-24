@@ -518,6 +518,50 @@ static uint32_t pixfmt_cvt_rgb_scale_prop(uint32_t val, int src_bits, int dst_bi
 }
 
 /**
+ * @brief: Round right shift, sign term compensates arithmetic right shift for negatives
+ */
+static int64_t pixfmt_cvt_round_shift(int64_t val, int shift)
+{
+    if (shift <= 0)
+        return val;
+    int64_t sign = (val < 0) ? -1 : 0;
+    return (val + ((int64_t)1 << (shift - 1)) + sign) >> shift;
+}
+
+/**
+ * @brief: Scale one RGB component between bit depths according to dither mode
+ * @note: dither: 0-shift, 1-scale, 2-fill MSB (up only), 3-round shift (down only)
+ */
+static uint32_t pixfmt_cvt_rgb_scale_dither(uint32_t val, int src_bits, int dst_bits, int dither)
+{
+    if (src_bits == dst_bits)
+        return val;
+
+    if (dither == PIXFMT_DITHER_SCALE)
+        return pixfmt_cvt_rgb_scale_prop(val, src_bits, dst_bits);
+
+    uint32_t dst_max = pixfmt_cvt_comp_mask(dst_bits);
+    if (src_bits < dst_bits) {
+        int sh = dst_bits - src_bits;
+        if (sh >= src_bits)
+            return (val << sh) & dst_max;
+        if (dither == PIXFMT_DITHER_FILL_MSB) /* up only */
+            return ((val << sh) | (val >> (src_bits - sh))) & dst_max;
+        /* PIXFMT_DITHER_SHIFT and unsupported down-only modes fall back to left shift */
+        return (val << sh) & dst_max;
+    }
+
+    int sh = src_bits - dst_bits;
+    if (sh <= 0)
+        return val & dst_max;
+    if (dither == PIXFMT_DITHER_ROUND_SHIFT) { /* down only */
+        return (uint32_t)pixfmt_cvt_round_shift((int64_t)val, sh);
+    }
+    /* PIXFMT_DITHER_SHIFT and unsupported up-only modes use plain right shift */
+    return val >> sh;
+}
+
+/**
  * @brief: Read one RGB component from a planar plane
  */
 static uint32_t pixfmt_cvt_rgb_read_planar_comp(const uint8_t *ptr, int comp_bytes, uint32_t mask)
@@ -568,7 +612,6 @@ int pixfmt_cvt_rgb(const void *src,
                    int         hgt,
                    int         dither)
 {
-    (void)dither;
     if (!src || !dst || sstride <= 0 || dstride <= 0 || wid <= 0 || hgt <= 0) {
         LOGE("pixfmt_cvt_rgb: invalid arguments!\n");
         return -1;
@@ -693,13 +736,16 @@ int pixfmt_cvt_rgb(const void *src,
                                                     s_packed, s_pbytes);
             }
 
-            out[0] = pixfmt_cvt_rgb_scale_prop(v[0], sdesc->comp_bits[0], ddesc->comp_bits[0]);
-            out[1] = pixfmt_cvt_rgb_scale_prop(v[1], sdesc->comp_bits[1], ddesc->comp_bits[1]);
-            out[2] = pixfmt_cvt_rgb_scale_prop(v[2], sdesc->comp_bits[2], ddesc->comp_bits[2]);
+            out[0] = pixfmt_cvt_rgb_scale_dither(v[0], sdesc->comp_bits[0], ddesc->comp_bits[0],
+                                                 dither);
+            out[1] = pixfmt_cvt_rgb_scale_dither(v[1], sdesc->comp_bits[1], ddesc->comp_bits[1],
+                                                 dither);
+            out[2] = pixfmt_cvt_rgb_scale_dither(v[2], sdesc->comp_bits[2], ddesc->comp_bits[2],
+                                                 dither);
             if (d_has_alpha) {
                 if (s_has_alpha)
-                    out[3] = pixfmt_cvt_rgb_scale_prop(v[3], sdesc->comp_bits[3],
-                                                       ddesc->comp_bits[3]);
+                    out[3] = pixfmt_cvt_rgb_scale_dither(v[3], sdesc->comp_bits[3],
+                                                         ddesc->comp_bits[3], dither);
                 else
                     out[3] = d_alpha_max;
             }
@@ -1066,7 +1112,7 @@ static int pixfmt_cvt_yuv_encode_plane(const pixfmt_attr_t *attr,
  */
 static int pixfmt_cvt_yuv_decode(const void *srcs[3],
                                  int         sfmt,
-                                 int         sstrides[3],
+                                 const int   sstrides[3],
                                  int         wid,
                                  int         hgt,
                                  uint16_t  **ret_y,
@@ -1422,7 +1468,7 @@ fail:
  */
 static int pixfmt_cvt_yuv_encode(int             dfmt,
                                  void           *dsts[3],
-                                 int             dstrides[3],
+                                 const int       dstrides[3],
                                  int             wid,
                                  int             hgt,
                                  const uint16_t *y,
@@ -1727,21 +1773,42 @@ static int pixfmt_cvt_yuv_encode(int             dfmt,
 /**
  * @brief: Scale one sample between bit depths with full-range mapping
  */
-static uint32_t pixfmt_cvt_yuv_scale_sample(uint32_t val, int src_depth, int dst_depth)
+static uint32_t pixfmt_cvt_yuv_scale_sample(uint32_t val, int src_depth, int dst_depth, int dither)
 {
     if (src_depth == dst_depth)
         return val;
+
     uint32_t src_max = pixfmt_cvt_yuv_depth_mask(src_depth);
     uint32_t dst_max = pixfmt_cvt_yuv_depth_mask(dst_depth);
     if (src_max == 0)
         return 0;
-    return (uint32_t)(((uint64_t)val * dst_max + src_max / 2) / src_max);
+
+    val &= src_max;
+    if (dither == PIXFMT_DITHER_SCALE)
+        return (uint32_t)(((uint64_t)val * dst_max + src_max / 2) / src_max);
+
+    if (src_depth < dst_depth) {
+        int sh = dst_depth - src_depth;
+        if (sh >= src_depth)
+            return (val << sh) & dst_max;
+        if (dither == PIXFMT_DITHER_FILL_MSB)
+            return ((val << sh) | (val >> (src_depth - sh))) & dst_max;
+        return (val << sh) & dst_max;
+    }
+
+    int sh = src_depth - dst_depth;
+    if (sh <= 0)
+        return val & dst_max;
+    if (dither == PIXFMT_DITHER_ROUND_SHIFT)
+        return (uint32_t)pixfmt_cvt_round_shift((int64_t)val, sh) & dst_max;
+    return (val >> sh) & dst_max;
 }
 
 /**
  * @brief: Quantize a resampled floating sample to destination depth
  */
-static uint16_t pixfmt_cvt_yuv_quantize_resampled(double val, int src_depth, int dst_depth)
+static uint16_t pixfmt_cvt_yuv_quantize_resampled(
+    double val, int src_depth, int dst_depth, int dither)
 {
     double src_max = (double)pixfmt_cvt_yuv_depth_mask(src_depth);
     double dst_max = (double)pixfmt_cvt_yuv_depth_mask(dst_depth);
@@ -1750,11 +1817,23 @@ static uint16_t pixfmt_cvt_yuv_quantize_resampled(double val, int src_depth, int
     if (val > src_max)
         val = src_max;
 
-    double out = (src_depth == dst_depth) ? (val + 0.5) : (val * (dst_max / src_max) + 0.5);
-    uint32_t iv = (uint32_t)out;
-    if (iv > (uint32_t)dst_max)
-        iv = (uint32_t)dst_max;
-    return (uint16_t)iv;
+    if (src_depth == dst_depth) {
+        uint32_t iv = (uint32_t)(val + 0.5);
+        if (iv > (uint32_t)dst_max)
+            iv = (uint32_t)dst_max;
+        return (uint16_t)iv;
+    }
+    if (dither == PIXFMT_DITHER_SCALE) {
+        double   out = val * (dst_max / src_max) + 0.5;
+        uint32_t iv  = (uint32_t)out;
+        if (iv > (uint32_t)dst_max)
+            iv = (uint32_t)dst_max;
+        return (uint16_t)iv;
+    }
+    uint32_t src_iv = (uint32_t)(val + 0.5);
+    if (src_iv > (uint32_t)src_max)
+        src_iv = (uint32_t)src_max;
+    return (uint16_t)pixfmt_cvt_yuv_scale_sample(src_iv, src_depth, dst_depth, dither);
 }
 
 /**
@@ -1768,11 +1847,13 @@ static int pixfmt_cvt_yuv_resample_plane(const uint16_t *src,
                                          int             dh,
                                          int             src_depth,
                                          int             dst_depth,
-                                         int             sample)
+                                         int             sample,
+                                         int             dither)
 {
     if (sw == dw && sh == dh) {
         for (int i = 0; i < dw * dh; i++)
-            dst[i] = (uint16_t)pixfmt_cvt_yuv_scale_sample(src[i], src_depth, dst_depth);
+            dst[i] = (uint16_t)pixfmt_cvt_yuv_scale_sample(
+                src[i], src_depth, dst_depth, dither);
         return 0;
     }
 
@@ -1787,7 +1868,7 @@ static int pixfmt_cvt_yuv_resample_plane(const uint16_t *src,
                     sx = sw - 1;
                 uint32_t val = src[(size_t)sy * sw + sx];
                 dst[(size_t)dy * dw + dx] =
-                    (uint16_t)pixfmt_cvt_yuv_scale_sample(val, src_depth, dst_depth);
+                    (uint16_t)pixfmt_cvt_yuv_scale_sample(val, src_depth, dst_depth, dither);
             }
         }
         return 0;
@@ -1839,7 +1920,7 @@ static int pixfmt_cvt_yuv_resample_plane(const uint16_t *src,
             double top = (double)row0[a0] * (1.0 - fx) + (double)row0[a1] * fx;
             double bot = (double)row1[a0] * (1.0 - fx) + (double)row1[a1] * fx;
             double val = top * (1.0 - fy) + bot * fy;
-            drow[dx]   = pixfmt_cvt_yuv_quantize_resampled(val, src_depth, dst_depth);
+            drow[dx]   = pixfmt_cvt_yuv_quantize_resampled(val, src_depth, dst_depth, dither);
         }
     }
 
@@ -1858,6 +1939,7 @@ static int pixfmt_cvt_yuv_prepare(const pixfmt_cvt_yuv_info_t *sinfo,
                                   const uint16_t              *sv,
                                   const pixfmt_cvt_yuv_info_t *dinfo,
                                   int                          sample,
+                                  int                          dither,
                                   uint16_t                   **ret_dy,
                                   uint16_t                   **ret_du,
                                   uint16_t                   **ret_dv)
@@ -1889,7 +1971,8 @@ static int pixfmt_cvt_yuv_prepare(const pixfmt_cvt_yuv_info_t *sinfo,
         }
         else {
             for (size_t i = 0; i < y_count; i++)
-                dy[i] = (uint16_t)pixfmt_cvt_yuv_scale_sample(sy[i], sinfo->depth, dinfo->depth);
+                dy[i] = (uint16_t)pixfmt_cvt_yuv_scale_sample(
+                    sy[i], sinfo->depth, dinfo->depth, dither);
         }
     }
 
@@ -1903,9 +1986,9 @@ static int pixfmt_cvt_yuv_prepare(const pixfmt_cvt_yuv_info_t *sinfo,
         }
         else {
             if (pixfmt_cvt_yuv_resample_plane(su, sinfo->cw, sinfo->ch, du, dinfo->cw, dinfo->ch,
-                                              sinfo->depth, dinfo->depth, sample) != 0 ||
+                                              sinfo->depth, dinfo->depth, sample, dither) != 0 ||
                 pixfmt_cvt_yuv_resample_plane(sv, sinfo->cw, sinfo->ch, dv, dinfo->cw, dinfo->ch,
-                                              sinfo->depth, dinfo->depth, sample) != 0)
+                                              sinfo->depth, dinfo->depth, sample, dither) != 0)
                 goto fail;
         }
     }
@@ -1925,15 +2008,16 @@ fail:
 /**
  * @brief: Convert one YUV raster frame to another YUV raster format
  */
-int pixfmt_cvt_yuv_raster(const void *srcs[3],
-                          int         sfmt,
-                          int         sstrides[3],
-                          void       *dsts[3],
-                          int         dfmt,
-                          int         dstrides[3],
-                          int         wid,
-                          int         hgt,
-                          int         sample)
+static int pixfmt_cvt_yuv_raster_internal(const void *srcs[3],
+                                          int         sfmt,
+                                          const int   sstrides[3],
+                                          void       *dsts[3],
+                                          int         dfmt,
+                                          const int   dstrides[3],
+                                          int         wid,
+                                          int         hgt,
+                                          int         sample,
+                                          int         dither)
 {
     if (!srcs || !dsts || !sstrides || !dstrides || wid <= 0 || hgt <= 0) {
         LOGE("pixfmt_cvt_yuv_raster: invalid arguments!\n");
@@ -1958,9 +2042,444 @@ int pixfmt_cvt_yuv_raster(const void *srcs[3],
 
     if (pixfmt_cvt_yuv_decode(srcs, sfmt, sstrides, wid, hgt, &sy, &su, &sv) != 0)
         goto done;
-    if (pixfmt_cvt_yuv_prepare(&sinfo, sy, su, sv, &dinfo, sample, &dy, &du, &dv) != 0)
+    if (pixfmt_cvt_yuv_prepare(&sinfo, sy, su, sv, &dinfo, sample, dither, &dy, &du, &dv) != 0)
         goto done;
     ret = pixfmt_cvt_yuv_encode(dfmt, dsts, dstrides, wid, hgt, dy, du, dv);
+
+done:
+    free(sy);
+    free(su);
+    free(sv);
+    free(dy);
+    free(du);
+    free(dv);
+    return ret;
+}
+
+int pixfmt_cvt_yuv_raster(const void *srcs[3],
+                          int         sfmt,
+                          int         sstrides[3],
+                          void       *dsts[3],
+                          int         dfmt,
+                          int         dstrides[3],
+                          int         wid,
+                          int         hgt,
+                          int         sample)
+{
+    return pixfmt_cvt_yuv_raster_internal(
+        srcs, sfmt, sstrides, dsts, dfmt, dstrides, wid, hgt, sample, PIXFMT_DITHER_SCALE);
+}
+
+int pixfmt_cvt_yuv_raster_dither(const void *srcs[3],
+                                 int         sfmt,
+                                 const int   sstrides[3],
+                                 void       *dsts[3],
+                                 int         dfmt,
+                                 const int   dstrides[3],
+                                 int         wid,
+                                 int         hgt,
+                                 int         sample,
+                                 int         dither)
+{
+    return pixfmt_cvt_yuv_raster_internal(
+        srcs, sfmt, sstrides, dsts, dfmt, dstrides, wid, hgt, sample, dither);
+}
+
+typedef struct pixfmt_cvt_yuv_tile_desc {
+    const pixfmt_attr_t     *attr;
+    const pixfmt_yuv_desc_t *desc;
+    int                      tile_w;
+    int                      tile_h;
+    int                      ctw;
+    int                      cth;
+    int                      y_count;
+    int                      uv_count;
+    int                      sample_bytes;
+    int                      tile_bytes;
+    int                      uv_offset;
+    int                      tile_row_bytes;
+    int                      nb_tile_w;
+    int                      nb_tile_h;
+    bool                     bit10;
+} pixfmt_cvt_yuv_tile_desc_t;
+
+/**
+ * @brief: Resolve tile layout parameters for a semiplanar YUV format
+ */
+static int pixfmt_cvt_yuv_tile_init(pixfmt_e             fmt,
+                                    int                  wid,
+                                    int                  hgt,
+                                    const pixfmt_layout_tile_t *tile_in,
+                                    pixfmt_cvt_yuv_tile_desc_t *td)
+{
+    memset(td, 0, sizeof(*td));
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
+    if (!attr || attr->base_type != PIXFMT_TYPE_YUV || !attr->desc.yuv ||
+        !pixfmt_is_layout_supported(fmt, PIXFMT_LAYOUT_TYPE_TILE)) {
+        LOGE("pixfmt_cvt_yuv_tile: unsupported YUV tile format %d!\n", fmt);
+        return -1;
+    }
+    const pixfmt_yuv_desc_t *desc = attr->desc.yuv;
+    int tile_w = (tile_in && tile_in->tile_w) ? (int)tile_in->tile_w : 4;
+    int tile_h = (tile_in && tile_in->tile_h) ? (int)tile_in->tile_h : 4;
+    if (tile_w <= 0 || tile_h <= 0)
+        return -1;
+
+    bool has_luma   = (desc->sampling != PIXFMT_YUV_SAMPLING_044);
+    bool has_chroma = (desc->sampling != PIXFMT_YUV_SAMPLING_400);
+    int  hor        = (int)(desc->uv_sample_ratio_hor ? desc->uv_sample_ratio_hor : 1);
+    int  ver        = (int)(desc->uv_sample_ratio_ver ? desc->uv_sample_ratio_ver : 1);
+    int  ctw        = 0, cth = 0;
+    if (has_chroma) {
+        if (hor <= 0 || ver <= 0 || tile_w % hor != 0 || tile_h % ver != 0) {
+            LOGE("pixfmt_cvt_yuv_tile: tile %dx%d not aligned for chroma ratio %dx%d!\n", tile_w,
+                 tile_h, hor, ver);
+            return -1;
+        }
+        ctw = tile_w / hor;
+        cth = tile_h / ver;
+        if (ctw <= 0 || cth <= 0)
+            return -1;
+    }
+
+    int y_count   = has_luma ? tile_w * tile_h : 0;
+    int uv_count  = has_chroma ? 2 * ctw * cth : 0;
+    bool bit10    = (attr->bit_align == PIXFMT_BIT_PACKED && attr->depth == 10);
+    if (attr->bit_align == PIXFMT_BIT_PACKED && attr->depth != 10) {
+        LOGE("pixfmt_cvt_yuv_tile: unsupported bit-packed depth %d!\n", attr->depth);
+        return -1;
+    }
+    int sample_bytes = (attr->depth > 8) ? 2 : 1;
+    int y_bytes = 0, uv_bytes = 0;
+    if (bit10) {
+        if ((y_count * 10) % 8 != 0 || (uv_count * 10) % 8 != 0 || (y_count % 4) != 0 ||
+            (uv_count % 4) != 0) {
+            LOGE("pixfmt_cvt_yuv_tile: tile %dx%d bit10 alignment invalid!\n", tile_w, tile_h);
+            return -1;
+        }
+        y_bytes  = y_count * 10 / 8;
+        uv_bytes = uv_count * 10 / 8;
+    }
+    else {
+        y_bytes  = y_count * sample_bytes;
+        uv_bytes = uv_count * sample_bytes;
+    }
+
+    int tile_bytes = y_bytes + uv_bytes;
+    if (tile_in && tile_in->tile_bytes && (int)tile_in->tile_bytes != tile_bytes) {
+        LOGE("pixfmt_cvt_yuv_tile: tile_bytes=%u mismatch expected=%d!\n", tile_in->tile_bytes,
+             tile_bytes);
+        return -1;
+    }
+    if (tile_in && tile_in->tile_uv_offset && (int)tile_in->tile_uv_offset != y_bytes) {
+        LOGE("pixfmt_cvt_yuv_tile: tile_uv_offset=%u mismatch expected=%d!\n",
+             tile_in->tile_uv_offset, y_bytes);
+        return -1;
+    }
+
+    int nb_tile_w = (tile_in && tile_in->nb_tile_w) ? (int)tile_in->nb_tile_w
+                                                    : (wid + tile_w - 1) / tile_w;
+    int nb_tile_h = (tile_in && tile_in->nb_tile_h) ? (int)tile_in->nb_tile_h
+                                                    : (hgt + tile_h - 1) / tile_h;
+    int tile_row_bytes = (tile_in && tile_in->tile_row_bytes)
+                             ? (int)tile_in->tile_row_bytes
+                             : nb_tile_w * tile_bytes;
+    if (nb_tile_w <= 0 || nb_tile_h <= 0 || tile_row_bytes < nb_tile_w * tile_bytes) {
+        LOGE("pixfmt_cvt_yuv_tile: invalid tile row geometry!\n");
+        return -1;
+    }
+
+    td->attr           = attr;
+    td->desc           = desc;
+    td->tile_w         = tile_w;
+    td->tile_h         = tile_h;
+    td->ctw            = ctw;
+    td->cth            = cth;
+    td->y_count        = y_count;
+    td->uv_count       = uv_count;
+    td->sample_bytes   = sample_bytes;
+    td->tile_bytes     = tile_bytes;
+    td->uv_offset      = y_bytes;
+    td->tile_row_bytes = tile_row_bytes;
+    td->nb_tile_w      = nb_tile_w;
+    td->nb_tile_h      = nb_tile_h;
+    td->bit10          = bit10;
+    return 0;
+}
+
+/**
+ * @brief: Write sequential samples into a tile sub-region
+ */
+static void pixfmt_cvt_tile_write_samples(uint8_t                    *region,
+                                          const uint16_t             *vals,
+                                          int                         count,
+                                          const pixfmt_attr_t        *attr,
+                                          const pixfmt_cvt_yuv_tile_desc_t *td)
+{
+    if (td->bit10) {
+        for (int i = 0; i < count; i += 4) {
+            uint32_t v[4] = {0, 0, 0, 0};
+            for (int k = 0; k < 4 && i + k < count; k++)
+                v[k] = vals[i + k];
+            pixfmt_cvt_yuv_pack_bit10_4(region + (i / 4) * 5, v);
+        }
+    }
+    else {
+        for (int i = 0; i < count; i++)
+            pixfmt_cvt_yuv_write_scalar(region + (size_t)i * td->sample_bytes, attr, vals[i]);
+    }
+}
+
+/**
+ * @brief: Read sequential samples from a tile sub-region
+ */
+static void pixfmt_cvt_tile_read_samples(const uint8_t              *region,
+                                         uint16_t                   *vals,
+                                         int                         count,
+                                         const pixfmt_attr_t        *attr,
+                                         const pixfmt_cvt_yuv_tile_desc_t *td)
+{
+    if (td->bit10) {
+        for (int i = 0; i < count; i += 4) {
+            uint32_t v[4] = {0, 0, 0, 0};
+            pixfmt_cvt_yuv_unpack_bit10_4(region + (i / 4) * 5, v);
+            for (int k = 0; k < 4 && i + k < count; k++)
+                vals[i + k] = (uint16_t)v[k];
+        }
+    }
+    else {
+        for (int i = 0; i < count; i++)
+            vals[i] = (uint16_t)pixfmt_cvt_yuv_read_scalar(region + (size_t)i * td->sample_bytes, attr);
+    }
+}
+
+/**
+ * @brief: Write normalized YUV planes into YUV tile layout
+ */
+static int pixfmt_cvt_yuv_write_tile(uint8_t                   *dst,
+                                     pixfmt_e                   dfmt,
+                                     const pixfmt_cvt_yuv_info_t *info,
+                                     const uint16_t            *y,
+                                     const uint16_t            *u,
+                                     const uint16_t            *v,
+                                     int                        wid,
+                                     int                        hgt,
+                                     const pixfmt_layout_tile_t *tile_in)
+{
+    pixfmt_cvt_yuv_tile_desc_t td;
+    if (pixfmt_cvt_yuv_tile_init(dfmt, wid, hgt, tile_in, &td) != 0)
+        return -1;
+
+    uint16_t *yvals  = td.y_count ? (uint16_t *)calloc((size_t)td.y_count, sizeof(uint16_t)) : NULL;
+    uint16_t *uvvals = td.uv_count ? (uint16_t *)calloc((size_t)td.uv_count, sizeof(uint16_t)) : NULL;
+    if ((td.y_count && !yvals) || (td.uv_count && !uvvals)) {
+        free(yvals);
+        free(uvvals);
+        return -1;
+    }
+
+    char c1 = pixfmt_cvt_yuv_order_char(td.desc->order, 1);
+    char c2 = pixfmt_cvt_yuv_order_char(td.desc->order, 2);
+    int  ret = 0;
+
+    for (int ty = 0; ty < td.nb_tile_h && ret == 0; ty++) {
+        for (int tx = 0; tx < td.nb_tile_w; tx++) {
+            uint8_t *tile_base = dst + (size_t)ty * td.tile_row_bytes + (size_t)tx * td.tile_bytes;
+            if (td.y_count) {
+                for (int row = 0; row < td.tile_h; row++) {
+                    int gy = ty * td.tile_h + row;
+                    for (int col = 0; col < td.tile_w; col++) {
+                        int gx = tx * td.tile_w + col;
+                        yvals[row * td.tile_w + col] =
+                            (info->has_luma && gy < hgt && gx < wid) ? y[(size_t)gy * wid + gx] : 0;
+                    }
+                }
+                pixfmt_cvt_tile_write_samples(tile_base, yvals, td.y_count, td.attr, &td);
+            }
+            if (td.uv_count) {
+                for (int row = 0; row < td.cth; row++) {
+                    int cy = ty * td.cth + row;
+                    for (int col = 0; col < td.ctw; col++) {
+                        int      cx      = tx * td.ctw + col;
+                        int      pair    = (row * td.ctw + col) * 2;
+                        uint16_t uval    = (info->has_chroma && cy < info->ch && cx < info->cw)
+                                               ? u[(size_t)cy * info->cw + cx]
+                                               : 0;
+                        uint16_t vval    = (info->has_chroma && cy < info->ch && cx < info->cw)
+                                               ? v[(size_t)cy * info->cw + cx]
+                                               : 0;
+                        uvvals[pair + 0] = (c1 == 'U') ? uval : vval;
+                        uvvals[pair + 1] = (c1 == 'U') ? vval : uval;
+                        (void)c2;
+                    }
+                }
+                pixfmt_cvt_tile_write_samples(
+                    tile_base + td.uv_offset, uvvals, td.uv_count, td.attr, &td);
+            }
+        }
+    }
+
+    free(yvals);
+    free(uvvals);
+    return ret;
+}
+
+/**
+ * @brief: Read YUV tile layout into normalized YUV planes
+ */
+static int pixfmt_cvt_yuv_read_tile(const uint8_t                   *src,
+                                    pixfmt_e                         sfmt,
+                                    const pixfmt_cvt_yuv_info_t     *info,
+                                    const pixfmt_layout_tile_t      *tile_in,
+                                    int                              wid,
+                                    int                              hgt,
+                                    uint16_t                       **ret_y,
+                                    uint16_t                       **ret_u,
+                                    uint16_t                       **ret_v)
+{
+    *ret_y = *ret_u = *ret_v = NULL;
+    pixfmt_cvt_yuv_tile_desc_t td;
+    if (pixfmt_cvt_yuv_tile_init(sfmt, wid, hgt, tile_in, &td) != 0)
+        return -1;
+
+    uint16_t *y  = info->has_luma ? (uint16_t *)calloc((size_t)wid * hgt, sizeof(uint16_t)) : NULL;
+    uint16_t *u  = info->has_chroma ? (uint16_t *)calloc((size_t)info->cw * info->ch, sizeof(uint16_t)) : NULL;
+    uint16_t *v  = info->has_chroma ? (uint16_t *)calloc((size_t)info->cw * info->ch, sizeof(uint16_t)) : NULL;
+    uint16_t *yvals  = td.y_count ? (uint16_t *)calloc((size_t)td.y_count, sizeof(uint16_t)) : NULL;
+    uint16_t *uvvals = td.uv_count ? (uint16_t *)calloc((size_t)td.uv_count, sizeof(uint16_t)) : NULL;
+    if ((info->has_luma && !y) || (info->has_chroma && (!u || !v)) ||
+        (td.y_count && !yvals) || (td.uv_count && !uvvals)) {
+        free(y);
+        free(u);
+        free(v);
+        free(yvals);
+        free(uvvals);
+        return -1;
+    }
+
+    char c1 = pixfmt_cvt_yuv_order_char(td.desc->order, 1);
+    for (int ty = 0; ty < td.nb_tile_h; ty++) {
+        for (int tx = 0; tx < td.nb_tile_w; tx++) {
+            const uint8_t *tile_base =
+                src + (size_t)ty * td.tile_row_bytes + (size_t)tx * td.tile_bytes;
+            if (td.y_count) {
+                pixfmt_cvt_tile_read_samples(tile_base, yvals, td.y_count, td.attr, &td);
+                for (int row = 0; row < td.tile_h; row++) {
+                    int gy = ty * td.tile_h + row;
+                    for (int col = 0; col < td.tile_w; col++) {
+                        int gx = tx * td.tile_w + col;
+                        if (info->has_luma && gy < hgt && gx < wid)
+                            y[(size_t)gy * wid + gx] = yvals[row * td.tile_w + col];
+                    }
+                }
+            }
+            if (td.uv_count) {
+                pixfmt_cvt_tile_read_samples(
+                    tile_base + td.uv_offset, uvvals, td.uv_count, td.attr, &td);
+                for (int row = 0; row < td.cth; row++) {
+                    int cy = ty * td.cth + row;
+                    for (int col = 0; col < td.ctw; col++) {
+                        int cx   = tx * td.ctw + col;
+                        int pair = (row * td.ctw + col) * 2;
+                        if (info->has_chroma && cy < info->ch && cx < info->cw) {
+                            uint16_t a = uvvals[pair + 0];
+                            uint16_t b = uvvals[pair + 1];
+                            u[(size_t)cy * info->cw + cx] = (c1 == 'U') ? a : b;
+                            v[(size_t)cy * info->cw + cx] = (c1 == 'U') ? b : a;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    free(yvals);
+    free(uvvals);
+    *ret_y = y;
+    *ret_u = u;
+    *ret_v = v;
+    return 0;
+}
+
+/**
+ * @brief: Convert YUV raster planes into YUV tile layout
+ */
+int pixfmt_cvt_yuv_raster2tile(const void                 *srcs[3],
+                               pixfmt_e                    sfmt,
+                               const int                   sstrides[3],
+                               void                       *dst,
+                               pixfmt_e                    dfmt,
+                               int                         wid,
+                               int                         hgt,
+                               const pixfmt_layout_tile_t *tile,
+                               int                         sample,
+                               int                         dither)
+{
+    if (!srcs || !sstrides || !dst || wid <= 0 || hgt <= 0) {
+        LOGE("pixfmt_cvt_yuv_raster2tile: invalid arguments!\n");
+        return -1;
+    }
+
+    pixfmt_cvt_yuv_info_t sinfo, dinfo;
+    if (pixfmt_cvt_yuv_info_init(sfmt, wid, hgt, &sinfo) != 0 ||
+        pixfmt_cvt_yuv_info_init(dfmt, wid, hgt, &dinfo) != 0)
+        return -1;
+
+    uint16_t *sy = NULL, *su = NULL, *sv = NULL;
+    uint16_t *dy = NULL, *du = NULL, *dv = NULL;
+    int       ret = -1;
+
+    if (pixfmt_cvt_yuv_decode(srcs, (int)sfmt, sstrides, wid, hgt, &sy, &su, &sv) != 0)
+        goto done;
+    if (pixfmt_cvt_yuv_prepare(&sinfo, sy, su, sv, &dinfo, sample, dither, &dy, &du, &dv) != 0)
+        goto done;
+    ret = pixfmt_cvt_yuv_write_tile(
+        (uint8_t *)dst, dfmt, &dinfo, dy, du, dv, wid, hgt, tile);
+
+done:
+    free(sy);
+    free(su);
+    free(sv);
+    free(dy);
+    free(du);
+    free(dv);
+    return ret;
+}
+
+/**
+ * @brief: Convert YUV tile layout into YUV raster planes
+ */
+int pixfmt_cvt_yuv_tile2raster(const void                 *src,
+                               pixfmt_e                    sfmt,
+                               void                       *dsts[3],
+                               pixfmt_e                    dfmt,
+                               const int                   dstrides[3],
+                               int                         wid,
+                               int                         hgt,
+                               const pixfmt_layout_tile_t *tile,
+                               int                         sample,
+                               int                         dither)
+{
+    if (!src || !dsts || !dstrides || wid <= 0 || hgt <= 0) {
+        LOGE("pixfmt_cvt_yuv_tile2raster: invalid arguments!\n");
+        return -1;
+    }
+
+    pixfmt_cvt_yuv_info_t sinfo, dinfo;
+    if (pixfmt_cvt_yuv_info_init(sfmt, wid, hgt, &sinfo) != 0 ||
+        pixfmt_cvt_yuv_info_init(dfmt, wid, hgt, &dinfo) != 0)
+        return -1;
+
+    uint16_t *sy = NULL, *su = NULL, *sv = NULL;
+    uint16_t *dy = NULL, *du = NULL, *dv = NULL;
+    int       ret = -1;
+
+    if (pixfmt_cvt_yuv_read_tile(
+            (const uint8_t *)src, sfmt, &sinfo, tile, wid, hgt, &sy, &su, &sv) != 0)
+        goto done;
+    if (pixfmt_cvt_yuv_prepare(&sinfo, sy, su, sv, &dinfo, sample, dither, &dy, &du, &dv) != 0)
+        goto done;
+    ret = pixfmt_cvt_yuv_encode((int)dfmt, dsts, dstrides, wid, hgt, dy, du, dv);
 
 done:
     free(sy);

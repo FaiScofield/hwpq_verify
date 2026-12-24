@@ -478,3 +478,118 @@ static void test_pixfmt_yuv_common_fmt(void)
     TEST_ASSERT(pixfmt_get_common_fmt(PIXFMT_YUV420P_YU12, PIXFMT_YUV_LAYOUT_INTERLEAVED, false) == PIXFMT_INVALID,
                 "YU12 interleaved common is INVALID");
 }
+
+/* ============ YUV raster <-> tile conversion ============ */
+static void test_pixfmt_yuv_tile_cvt(void)
+{
+    printf("\n=== Test: YUV Raster/Tile Conversion ===\n");
+
+    const int w = 8, h = 8;
+    uint8_t   src_y[w * h], src_uv[w * h * 2];
+    uint8_t   dst_tile[4 * 48], back_y[w * h], back_uv[w * h * 2];
+
+    for (int i = 0; i < w * h; i++) {
+        src_y[i]          = (uint8_t)i;
+        src_uv[i * 2]     = (uint8_t)(0x40 + i);
+        src_uv[i * 2 + 1] = (uint8_t)(0x90 + i);
+    }
+
+    pixfmt_frame_t tf = {0};
+    tf.fmt            = PIXFMT_YUV444SP_NV24;
+    tf.wid            = w;
+    tf.hgt            = h;
+    tf.layout_type    = PIXFMT_LAYOUT_TYPE_TILE;
+    TEST_ASSERT(pixfmt_frame_fill(&tf), "NV24 tile frame fill OK");
+    TEST_ASSERT(tf.u.tile.tile_bytes == 48 && tf.u.tile.tile_uv_offset == 16,
+                "NV24 tile4x4: 16 Y bytes + 16 interleaved UV bytes");
+
+    const void *srcs[3]     = {src_y, src_uv, NULL};
+    int         sstrides[3] = {w, w * 2, 0};
+    int         ret = pixfmt_cvt_yuv_raster2tile(srcs, PIXFMT_YUV444SP_NV24, sstrides, dst_tile,
+                                                 PIXFMT_YUV444SP_NV24, w, h, &tf.u.tile,
+                                                 PIXFMT_SAMPLE_NEAREST, PIXFMT_DITHER_SHIFT);
+    TEST_ASSERT(ret == 0, "NV24 raster2tile OK");
+
+    bool layout_ok = true;
+    for (int ty = 0; ty < 2; ty++) {
+        for (int tx = 0; tx < 2; tx++) {
+            const uint8_t *tile = dst_tile + (ty * 2 + tx) * 48;
+            for (int row = 0; row < 4; row++) {
+                for (int col = 0; col < 4; col++) {
+                    int y = ty * 4 + row;
+                    int x = tx * 4 + col;
+                    if (tile[row * 4 + col] != src_y[y * w + x])
+                        layout_ok = false;
+                    if (tile[16 + (row * 4 + col) * 2] != src_uv[(y * w + x) * 2] ||
+                        tile[16 + (row * 4 + col) * 2 + 1] != src_uv[(y * w + x) * 2 + 1])
+                        layout_ok = false;
+                }
+            }
+        }
+    }
+    TEST_ASSERT(layout_ok, "NV24 tile4x4 UV data interleaved right after Y data");
+
+    void *dsts[3]     = {back_y, back_uv, NULL};
+    int   dstrides[3] = {w, w * 2, 0};
+    ret = pixfmt_cvt_yuv_tile2raster(dst_tile, PIXFMT_YUV444SP_NV24, dsts, PIXFMT_YUV444SP_NV24, dstrides,
+                                     w, h, &tf.u.tile, PIXFMT_SAMPLE_NEAREST, PIXFMT_DITHER_SHIFT);
+    TEST_ASSERT(ret == 0, "NV24 tile2raster OK");
+    TEST_ASSERT(memcmp(back_y, src_y, sizeof(src_y)) == 0 && memcmp(back_uv, src_uv, sizeof(src_uv)) == 0,
+                "NV24 raster -> tile -> raster round-trip");
+
+    /* luma-only tile: no chroma data behind Y */
+    pixfmt_frame_t yf = {0};
+    yf.fmt            = PIXFMT_YUV400_R8;
+    yf.wid            = w;
+    yf.hgt            = h;
+    yf.layout_type    = PIXFMT_LAYOUT_TYPE_TILE;
+    TEST_ASSERT(pixfmt_frame_fill(&yf), "YUV400_R8 tile frame fill OK");
+    TEST_ASSERT(yf.u.tile.tile_bytes == 16 && yf.u.tile.tile_uv_offset == 0,
+                "YUV400_R8 tile4x4: 16 Y bytes and no UV");
+
+    pixfmt_frame_t y10 = {0};
+    y10.fmt            = PIXFMT_YUV400_Y10BP;
+    y10.wid            = w;
+    y10.hgt            = h;
+    y10.layout_type    = PIXFMT_LAYOUT_TYPE_TILE;
+    TEST_ASSERT(pixfmt_frame_fill(&y10), "YUV400_Y10BP tile frame fill OK");
+    TEST_ASSERT(y10.u.tile.tile_bytes == 20 && y10.u.tile.tile_uv_offset == 0,
+                "YUV400_Y10BP tile4x4: 20 Y bytes and no UV");
+
+    uint8_t y8_src[w * h], y8_tile[4 * 16], y8_back[w * h];
+    uint8_t y10_src[w * h * 10 / 8], y10_tile[4 * 20], y10_back[w * h * 10 / 8];
+    for (int i = 0; i < w * h; i++)
+        y8_src[i] = (uint8_t)(i * 3);
+    for (int i = 0; i < w * h * 10 / 8; i++)
+        y10_src[i] = (uint8_t)(i * 13);
+    const void *y8_srcs[3]    = {y8_src, NULL, NULL};
+    int         y8_strides[3] = {w, 0, 0};
+    TEST_ASSERT(pixfmt_cvt_yuv_raster2tile(y8_srcs, PIXFMT_YUV400_R8, y8_strides, y8_tile,
+                                           PIXFMT_YUV400_R8, w, h, &yf.u.tile,
+                                           PIXFMT_SAMPLE_NEAREST, PIXFMT_DITHER_SHIFT) == 0,
+                "YUV400_R8 raster2tile OK");
+    void *y8_dsts[3]     = {y8_back, NULL, NULL};
+    int   y8_dstrides[3] = {w, 0, 0};
+    TEST_ASSERT(pixfmt_cvt_yuv_tile2raster(y8_tile, PIXFMT_YUV400_R8, y8_dsts, PIXFMT_YUV400_R8,
+                                           y8_dstrides, w, h, &yf.u.tile, PIXFMT_SAMPLE_NEAREST,
+                                           PIXFMT_DITHER_SHIFT) == 0,
+                "YUV400_R8 tile2raster OK");
+    TEST_ASSERT(memcmp(y8_back, y8_src, sizeof(y8_src)) == 0,
+                "YUV400_R8 raster -> tile -> raster round-trip");
+
+    const int   y10_pitch      = w * 10 / 8;
+    const void *y10_srcs[3]    = {y10_src, NULL, NULL};
+    int         y10_strides[3] = {y10_pitch, 0, 0};
+    TEST_ASSERT(pixfmt_cvt_yuv_raster2tile(y10_srcs, PIXFMT_YUV400_Y10BP, y10_strides, y10_tile,
+                                           PIXFMT_YUV400_Y10BP, w, h, &y10.u.tile,
+                                           PIXFMT_SAMPLE_NEAREST, PIXFMT_DITHER_SHIFT) == 0,
+                "YUV400_Y10BP raster2tile OK");
+    void *y10_dsts[3]     = {y10_back, NULL, NULL};
+    int   y10_dstrides[3] = {y10_pitch, 0, 0};
+    TEST_ASSERT(pixfmt_cvt_yuv_tile2raster(y10_tile, PIXFMT_YUV400_Y10BP, y10_dsts,
+                                           PIXFMT_YUV400_Y10BP, y10_dstrides, w, h, &y10.u.tile,
+                                           PIXFMT_SAMPLE_NEAREST, PIXFMT_DITHER_SHIFT) == 0,
+                "YUV400_Y10BP tile2raster OK");
+    TEST_ASSERT(memcmp(y10_back, y10_src, sizeof(y10_src)) == 0,
+                "YUV400_Y10BP raster -> tile -> raster round-trip");
+}

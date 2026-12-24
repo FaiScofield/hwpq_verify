@@ -10,89 +10,81 @@
 #define __VERIFY_IMG_IO_H__
 
 #include "verify_com.h"
-#include "verify_img_fmt.h"
+#include "pixfmt_cvt.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+/********** Frame-based image IO functions **********/
+
+// read raw frame data from fp into frame->bos[].addr
+int image_read_frame(FILE *fp, pixfmt_frame_t *frame, int frmidx);
+// write raw frame data from frame->bos[].addr to fp
+int image_write_frame(FILE *fp, const pixfmt_frame_t *frame, int frmidx);
+
+// convert a frame into a planar raster frame
+int imgcvt_to_planar_frame(const pixfmt_frame_t *src_frame, pixfmt_frame_t *dst_frame, int dither);
+// convert a planar raster frame into a destination frame
+int imgcvt_from_planar_frame(const pixfmt_frame_t *src_frame, pixfmt_frame_t *dst_frame, int dither);
+
+// read one raw frame from fp and convert it into a planar frame
+int image_read_to_planar_frame(
+    FILE *fp, const pixfmt_frame_t *src_frame, pixfmt_frame_t *dst_frame, int frmidx, int dither);
+// convert a planar frame and write the destination frame to fp
+int image_write_from_planar_frame(
+    FILE *fp, const pixfmt_frame_t *src_frame, pixfmt_frame_t *dst_frame, int frmidx, int dither);
+
 /********** RAW file image IO functions **********/
 
 // read image data from fp
-int image_read(FILE *fp, void *p_buf, int frmidx, int w, int h, int fmt);
+int image_read(FILE *fp, void *p_buf, int frmidx, int w, int h, pixfmt_e fmt);
 // write image data to fp
-int image_write(FILE *fp, void *p_buf, int frmidx, int w, int h, int fmt);
+int image_write(FILE *fp, void *p_buf, int frmidx, int w, int h, pixfmt_e fmt);
 
-// read image data from fp, then convert to U8/U10bit YUV444P or planar RGB
-int image_read_to_planar(
-    FILE *fp, void *p_buf, int frmidx, int w, int h, int wstrd, int hstrd, int src_fmt, int depth, int dither);
-// write 8/10bit image data to fp from U8/U10bit YUV444P or planar RGB
-int image_write_from_plannar(
-    FILE *fp, void *p_buf, int frmidx, int w, int h, int wstrd, int hstrd, int dst_fmt, int depth, int dither);
+// read image data from fp, then convert to planar intermediate format
+int image_read_to_planar(FILE     *fp,
+                         void     *p_buf,
+                         int       frmidx,
+                         int       w,
+                         int       h,
+                         int       wstrd,
+                         int       hstrd,
+                         pixfmt_e  src_fmt,
+                         int       depth,
+                         int       dither);
+// write image data to fp from planar intermediate format
+int image_write_from_plannar(FILE     *fp,
+                             void     *p_buf,
+                             int       frmidx,
+                             int       w,
+                             int       h,
+                             int       wstrd,
+                             int       hstrd,
+                             pixfmt_e  dst_fmt,
+                             int       depth,
+                             int       dither);
 
-// read image data from fp (then shift) to U10bit YUV444P or planar RGB
-int image_read_to_10bit_planar(
-    FILE *fp, void *p_buf, int frmidx, int w, int h, int wstrd, int hstrd, int src_fmt, int dither);
-// write 10bit image data to fp from U10bit YUV444P or planar RGB
-int image_write_from_10bit_plannar(
-    FILE *fp, void *p_buf, int frmidx, int w, int h, int wstrd, int hstrd, int dst_fmt, int dither);
-
-
-// pack an 10bit-lsb image format
-int imgcvt_pack_10bit(
-    uint16_t const *p_src, uint8_t *p_dst, int w, int h, int src_strd, int dst_strd, int src_fmt);
-// unpack an 10bit-packed image format
-int imgcvt_unpack_10bit(
-    uint8_t const *p_src, uint16_t *p_dst, int w, int h, int src_strd, int dst_strd, int src_fmt);
-
-// convert image to 10bit lsb planar format from any 8/10bit input format
-int imgcvt_to_planar_10bit_lsb(uint8_t const *p_src,
-                               uint16_t      *p_dst,
-                               int            w,
-                               int            h,
-                               int            sw_strd,
-                               int            sh_strd,
-                               int            dw_strd,
-                               int            dh_strd,
-                               int            src_fmt,
-                               bool           has_alpha,
-                               int            dither);
-// convert image to any 10bit output format from 10bit lsb planar format
-int imgcvt_from_planar_10bit_lsb(uint16_t const *p_src,
-                                 uint8_t        *p_dst,
-                                 int             w,
-                                 int             h,
-                                 int             sw_strd,
-                                 int             sh_strd,
-                                 int             dw_strd,
-                                 int             dh_strd,
-                                 int             dst_fmt,
-                                 bool            has_alpha,
-                                 int             dither);
-// convert image to 8bit lsb planar format from any 8bit input format
-int imgcvt_to_planar_8bit_lsb(uint8_t const *p_src,
-                              uint8_t       *p_dst,
-                              int            w,
-                              int            h,
-                              int            sw_strd,
-                              int            sh_strd,
-                              int            dw_strd,
-                              int            dh_strd,
-                              int            src_fmt,
-                              bool           has_alpha,
-                              int            dither);
-// convert image to any 8bit output format from 8bit lsb planar format
-int imgcvt_from_planar_8bit_lsb(uint8_t const *p_src,
-                                uint8_t       *p_dst,
-                                int            w,
-                                int            h,
-                                int            sw_strd,
-                                int            sh_strd,
-                                int            dw_strd,
-                                int            dh_strd,
-                                int            dst_fmt,
-                                bool           has_alpha,
-                                int            dither);
+// read image data from fp to 10bit planar intermediate format
+int image_read_to_10bit_planar(FILE     *fp,
+                               void     *p_buf,
+                               int       frmidx,
+                               int       w,
+                               int       h,
+                               int       wstrd,
+                               int       hstrd,
+                               pixfmt_e  src_fmt,
+                               int       dither);
+// write 10bit image data to fp from 10bit planar intermediate format
+int image_write_from_10bit_plannar(FILE     *fp,
+                                   void     *p_buf,
+                                   int       frmidx,
+                                   int       w,
+                                   int       h,
+                                   int       wstrd,
+                                   int       hstrd,
+                                   pixfmt_e  dst_fmt,
+                                   int       dither);
 
 /* pixfmt-based conversion interfaces for migrated tools */
 int imgcvt_to_planar_8bit_pixfmt(uint8_t const *p_src,

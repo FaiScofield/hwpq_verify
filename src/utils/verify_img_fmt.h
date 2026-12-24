@@ -62,25 +62,6 @@ enum common_verify_imgfmt {
     YUV420P_10PACKED  = YUV420P + 0x20,  //
     YUV420SP_10PACKED = YUV420SP + 0x20, // NV15, [19:0]=[V10:U10] for chroma plane. DRM_FORMAT_NV15
     YUV400_10PACKED   = YUV400 + 0x20,
-
-    /* 8bit tile 4x4 */
-    YUV444SP_TILE4X4 = YUV444SP + 0x30,
-    YUV422SP_TILE4X4 = YUV422SP + 0x30,
-    YUV420SP_TILE4X4 = YUV420SP + 0x30,
-    YUV400_TILE4X4   = YUV400 + 0x30,
-
-    /* 10bit tile 4x4 */
-    YUV444SP_TILE4X4_10PACKED = YUV444SP + 0x40,
-    YUV422SP_TILE4X4_10PACKED = YUV422SP + 0x40,
-    YUV420SP_TILE4X4_10PACKED = YUV420SP + 0x40,
-    YUV400_TILE4X4_10PACKED   = YUV400 + 0x40,
-};
-
-/* dither type definition */
-enum common_verify_dither_type {
-    DITHER_NONE     = 0, // roud + shift
-    DITHER_SCALE    = 1, // up/down
-    DITHER_FILL_MSB = 2, // up
 };
 
 #ifdef __cplusplus

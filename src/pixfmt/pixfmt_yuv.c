@@ -342,9 +342,6 @@ int pixfmt_yuv_get_min_align_width(const pixfmt_attr_t *attr, int wid, int *retA
 {
     assert(attr && attr->base_type == PIXFMT_TYPE_YUV);
 
-    if (attr->fmt_id == PIXFMT_YUV420I_LEGACY)
-        return ALIGN_2(wid) / 2 * 3;
-
     const pixfmt_yuv_desc_t *desc  = attr->desc.yuv;
     int                      align = 1;
 
@@ -368,7 +365,7 @@ int pixfmt_yuv_get_min_align_width(const pixfmt_attr_t *attr, int wid, int *retA
         default:                   LOGW("Unknown bitpacked format for %s!", __func__); break;
         }
     }
-    else if (desc->layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR) {
+    else if (desc->layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR || attr->fmt_id == PIXFMT_YUV420I_LEGACY) {
         // no YUV400 included
         align = desc->uv_sample_ratio_hor;
     }
@@ -389,16 +386,16 @@ int pixfmt_yuv_get_min_align_height(const pixfmt_attr_t *attr, int hgt, int *ret
 {
     assert(attr && attr->base_type == PIXFMT_TYPE_YUV);
 
-    if (attr->fmt_id == PIXFMT_YUV420I_LEGACY)
-        return hgt;
-
     const pixfmt_yuv_desc_t *desc  = attr->desc.yuv;
     int                      align = 1;
 
-    if (desc->layout == PIXFMT_YUV_LAYOUT_INTERLEAVED || desc->sampling == PIXFMT_YUV_SAMPLING_400) {
+    if ((desc->layout == PIXFMT_YUV_LAYOUT_INTERLEAVED && attr->fmt_id != PIXFMT_YUV420I_LEGACY) ||
+        desc->sampling == PIXFMT_YUV_SAMPLING_400)
+    {
         align = 1;
     }
-    else if (desc->layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR || desc->layout == PIXFMT_YUV_LAYOUT_PLANAR)
+    else if (desc->layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR ||
+             desc->layout == PIXFMT_YUV_LAYOUT_PLANAR || attr->fmt_id == PIXFMT_YUV420I_LEGACY)
     {
         // no YUV400 included
         align = desc->uv_sample_ratio_ver;
@@ -427,7 +424,8 @@ int pixfmt_yuv_get_min_pitches(const pixfmt_attr_t *attr, int wid, int *retPitch
     wid = pixfmt_yuv_get_min_align_width(attr, wid, NULL);
 
     if (PIXFMT_YUV_LAYOUT_INTERLEAVED == desc->layout) {
-        retPitchesx3[0] = attr->bpp * wid / 8;
+        // YUV420I_LEGACY packs 2 pixels (Y U V for even line, Y V U for odd line) in 3 bytes
+        retPitchesx3[0] = (attr->fmt_id == PIXFMT_YUV420I_LEGACY) ? (wid * 3 / 2) : (attr->bpp * wid / 8);
         retPitchesx3[1] = retPitchesx3[2] = 0;
     }
     else {

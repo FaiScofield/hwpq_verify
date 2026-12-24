@@ -7,14 +7,18 @@
   - 输入/输出图像的解析、转换与读写全部由 test_verify_com.exe 完成，本脚本
     不读取、不解析、不写入任何图像数据；
   - 输出文件名由 test_verify_com.exe 生成（verify_out_<W>x<H>_<fmt>.<ext>）；
-  - 输入为 RGB 时输出全部 24 种 RGB 格式，输入为 YUV 时输出全部 50 种 YUV 格式；
-  - 输出目录写入 manifest.json 结果总结文件；
+  - 命令显式传入 --dup 1 --ddn 1（PIXFMT_DITHER_SCALE）；
+  - 输入为 RGB 时输出全部 24 种 RGB 格式，输入为 YUV 时输出全部 50 种 YUV 格式
+    以及 8 种支持 tile4x4 布局的 YUV 格式；
+  - 输出目录写入 manifest_<family>.json 结果总结文件（manifest_rgb.json / manifest_yuv.json），
+    每条结果列出输出文件名及 MD5 值（output_file / md5）；
   - --copy_input 会把输入文件原样拷贝到输出目录（普通文件拷贝，不涉及图像处理）。
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -23,6 +27,12 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# 与 src/pixfmt/pixfmt_cvt.h 中 pixfmt_dither_method_e 保持一致
+DITHER_SHIFT = 0
+DITHER_SCALE = 1      # PIXFMT_DITHER_SCALE
+DITHER_FILL_MSB = 2
+DITHER_ROUND_SHIFT = 3
 
 # 与 src/pixfmt/pixfmt.c 中 g_pixfmt_attr_table 保持一致
 # 每项为 (传给 -F 的规范格式名, (其他可用于 -f 的名称/短名/别名...))
@@ -66,6 +76,8 @@ YUV_FORMATS: list[tuple[str, tuple[str, ...]]] = [
     ("yvu444sp8", ("nv42", "yuv444sp_nv42")),
     ("yuv444sp10bp", ("nv30", "yuv444sp_nv30")),
     ("yuv444sp10l", ("yuv444sp10l", "yuv444sp_10lsb")),
+    ("yuv444sp8_tile4x4", ("nv24_tile4x4",)),
+    ("yuv444sp10bp_tile4x4", ("nv30_tile4x4",)),
     # 422
     ("yuyv422i8", ("yuyv", "yuv422i_yuyv")),
     ("yvyu422i8", ("yvyu", "yuv422i_yvyu")),
@@ -84,6 +96,8 @@ YUV_FORMATS: list[tuple[str, tuple[str, ...]]] = [
     ("yvu422sp8", ("nv61", "yuv422sp_nv61")),
     ("yuv422sp10bp", ("nv20", "yuv422sp_nv20")),
     ("yuv422sp10l", ("yuv422sp10l", "yuv422sp_10lsb")),
+    ("yuv422sp8_tile4x4", ("nv16_tile4x4",)),
+    ("yuv422sp10bp_tile4x4", ("nv20_tile4x4",)),
     # 420
     ("yuv420i_legacy", ("yuv420i",)),
     ("yuv420p8", ("yu12", "yuv420p_yu12")),
@@ -93,6 +107,8 @@ YUV_FORMATS: list[tuple[str, tuple[str, ...]]] = [
     ("yvu420sp8", ("nv21", "yuv420sp_nv21")),
     ("yuv420sp10bp", ("nv15", "yuv420sp_nv15")),
     ("yuv420sp10l", ("yuv420sp10l", "yuv420sp_10lsb")),
+    ("yuv420sp8_tile4x4", ("nv12_tile4x4",)),
+    ("yuv420sp10bp_tile4x4", ("nv15_tile4x4",)),
     # 411 / 410
     ("yuv411p8", ("yu11", "yuv411p_yu11")),
     ("yvu411p8", ("yv11", "yuv411p_yv11")),
@@ -107,6 +123,8 @@ YUV_FORMATS: list[tuple[str, tuple[str, ...]]] = [
     ("yuv400r12l", ("y12l",)),
     ("yuv400r16", ("y16",)),
     ("yuv400y10bp", ("y10bp", "yuv400_y10bp", "gray10bp")),
+    ("yuv400r8_tile4x4", ("y8_tile4x4",)),
+    ("yuv400y10bp_tile4x4", ("y10bp_tile4x4",)),
     # 044 chroma only
     ("yuv044uv88", ("uv88", "yuv044_uv88")),
     ("yuv044vu88", ("vu88", "yuv044_vu88")),
@@ -146,6 +164,13 @@ LEGACY_CODE_TO_NAME = {
     0x27: "yuv422sp10bp",
     0x29: "yuv420sp10bp",
     0x2A: "yuv400y10bp",
+    0x34: "yuv444sp8_tile4x4",
+    0x37: "yuv422sp8_tile4x4",
+    0x39: "yuv420sp8_tile4x4",
+    0x3A: "yuv400r8_tile4x4",
+    0x44: "yuv444sp10bp_tile4x4",
+    0x47: "yuv422sp10bp_tile4x4",
+    0x49: "yuv420sp10bp_tile4x4",
 }
 
 
@@ -229,6 +254,35 @@ def extract_error_lines(logs: str, limit: int = 6) -> list[str]:
     return lines[-limit:]
 
 
+def snapshot_outputs(out_dir: Path) -> dict[str, tuple[int, int]]:
+    """记录输出目录内文件的状态 (mtime_ns, size)，用于定位命令生成的输出文件。"""
+    snapshot: dict[str, tuple[int, int]] = {}
+    for path in out_dir.iterdir():
+        if path.is_file():
+            st = path.stat()
+            snapshot[path.name] = (st.st_mtime_ns, st.st_size)
+    return snapshot
+
+
+def find_new_output(before: dict[str, tuple[int, int]], after: dict[str, tuple[int, int]]) -> str | None:
+    """找出命令执行后新增或被改写的输出文件名。"""
+    changed = [name for name, state in after.items() if before.get(name) != state]
+    if len(changed) == 1:
+        return changed[0]
+    if changed:
+        return max(changed, key=lambda name: after[name][0])
+    return None
+
+
+def calc_md5(path: Path) -> str:
+    """分块计算文件的 MD5 值。"""
+    digest = hashlib.md5()
+    with path.open("rb") as fp:
+        for chunk in iter(lambda: fp.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def run_convert(
     exe: Path,
     input_file: Path,
@@ -254,6 +308,10 @@ def run_convert(
         str(out_dir),
         "-F",
         dst_fmt,
+        "--dup",
+        str(DITHER_SCALE),
+        "--ddn",
+        str(DITHER_SCALE),
     ]
     cmd_line = subprocess.list2cmdline(cmd)
     if not quiet:
@@ -330,9 +388,11 @@ def main(argv: list[str] | None = None) -> int:
     failed: list[tuple[str, int, str]] = []
     results: list[dict] = []
     for idx, (dst_fmt, _aliases) in enumerate(formats, 1):
+        before = snapshot_outputs(out_dir)
         cmd_line, ret, logs = run_convert(
             exe, input_file, args.width, args.height, args.src_fmt, out_dir, dst_fmt, args.quiet
         )
+        output_name = find_new_output(before, snapshot_outputs(out_dir)) if ret == 0 else None
         result = {
             "name": dst_fmt,
             "family": family,
@@ -340,6 +400,9 @@ def main(argv: list[str] | None = None) -> int:
             "status": "ok" if ret == 0 else "failed",
             "command": cmd_line,
         }
+        if output_name:
+            result["output_file"] = output_name
+            result["md5"] = calc_md5(out_dir / output_name)
         if ret != 0:
             failed.append((dst_fmt, ret, logs))
             result["errors"] = extract_error_lines(logs)
@@ -376,7 +439,7 @@ def main(argv: list[str] | None = None) -> int:
         "failed": len(failed),
         "results": results,
     }
-    manifest_path = out_dir / "manifest.json"
+    manifest_path = out_dir / f"manifest_{family.lower()}.json"
     manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print("")

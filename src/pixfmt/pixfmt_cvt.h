@@ -15,10 +15,11 @@ extern "C" {
 #endif
 
 typedef enum pixfmt_dither_method {
-    PIXFMT_DITHER_NONE  = 0,
-    PIXFMT_DITHER_SCALE = 1,
-    PIXFMT_DITHER_SHIFT = 2,
-    PIXFMT_DITHER_FS    = 3, // dither down ONLY
+    PIXFMT_DITHER_SHIFT       = 0, // up/down
+    PIXFMT_DITHER_SCALE       = 1, // up/down
+    PIXFMT_DITHER_FILL_MSB    = 2, // up
+    PIXFMT_DITHER_ROUND_SHIFT = 3, // down
+    PIXFMT_DITHER_FS          = 4, // down
 } pixfmt_dither_method_e;
 
 typedef enum pixfmt_sample_method {
@@ -56,10 +57,36 @@ int pixfmt_cvt_rgb(
  */
 int pixfmt_cvt_yuv_raster(
     const void *srcs[3], int sfmt, int sstrides[3], void *dsts[3], int dfmt, int dstrides[3], int wid, int hgt, int sample);
-int pixfmt_cvt_yuv_raster2tile(
-    const void *srcs[3], int sfmt, int sstrides[3], void *dst, int wid, int hgt, void *tile_info);
-int pixfmt_cvt_yuv_tile2raster(
-    const void *src, void *dsts[3], int dfmt, int dstrides[3], int wid, int hgt, void *tile_info);
+int pixfmt_cvt_yuv_raster_dither(const void *srcs[3],
+                                 int         sfmt,
+                                 const int   sstrides[3],
+                                 void       *dsts[3],
+                                 int         dfmt,
+                                 const int   dstrides[3],
+                                 int         wid,
+                                 int         hgt,
+                                 int         sample,
+                                 int         dither);
+int pixfmt_cvt_yuv_raster2tile(const void                    *srcs[3],
+                               pixfmt_e                       sfmt,
+                               const int                      sstrides[3],
+                               void                          *dst,
+                               pixfmt_e                       dfmt,
+                               int                            wid,
+                               int                            hgt,
+                               const pixfmt_layout_tile_t    *tile,
+                               int                            sample,
+                               int                            dither);
+int pixfmt_cvt_yuv_tile2raster(const void                 *src,
+                               pixfmt_e                    sfmt,
+                               void                      *dsts[3],
+                               pixfmt_e                    dfmt,
+                               const int                   dstrides[3],
+                               int                         wid,
+                               int                         hgt,
+                               const pixfmt_layout_tile_t *tile,
+                               int                         sample,
+                               int                         dither);
 
 #ifdef __cplusplus
 }

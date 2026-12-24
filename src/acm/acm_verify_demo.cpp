@@ -9,8 +9,9 @@
 #include "verify_img_io.h"
 #include "verify_cmd_parser.h"
 #include "verify_crc32.h"
-#include "cJSON.h"
 #include "acm_verify_api.h"
+#include "cJSON.h"
+
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>

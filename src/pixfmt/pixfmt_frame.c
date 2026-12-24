@@ -54,7 +54,14 @@ bool pixfmt_is_layout_supported(pixfmt_e fmt, pixfmt_layout_type_e type)
     switch (type) {
     case PIXFMT_LAYOUT_TYPE_RASTER: return true;
     case PIXFMT_LAYOUT_TYPE_TILE:
-        return attr->base_type == PIXFMT_TYPE_YUV && attr->desc.yuv->layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR;
+        if (attr->base_type != PIXFMT_TYPE_YUV || !attr->desc.yuv)
+            return false;
+        if (attr->desc.yuv->layout == PIXFMT_YUV_LAYOUT_SEMIPLANAR)
+            return true;
+        /* luma-only tile: only formats supported by the tile converter */
+        if (attr->desc.yuv->sampling == PIXFMT_YUV_SAMPLING_400)
+            return !pixfmt_is_bitpacked(attr->bit_align) || attr->depth == 10;
+        return false;
     case PIXFMT_LAYOUT_TYPE_FBC: return attr->base_type == PIXFMT_TYPE_YUV;
     default:                     return false;
     }
@@ -183,7 +190,15 @@ static bool pixfmt_frame_build_tile(pixfmt_frame_t *frame, const pixfmt_attr_t *
     uint32_t tile_w         = t->tile_w ? t->tile_w : 4;
     uint32_t tile_h         = t->tile_h ? t->tile_h : 4;
     uint32_t exp_tile_bytes = tile_w * tile_h * attr->bpp / 8;
-    uint32_t exp_uv_offset  = tile_w * tile_h * attr->depth / 8;
+    uint32_t exp_uv_offset  = 0;
+    if (attr->desc.yuv && attr->desc.yuv->sampling == PIXFMT_YUV_SAMPLING_400)
+        exp_uv_offset = 0;
+    else if (pixfmt_is_bitpacked(attr->bit_align))
+        exp_uv_offset = (tile_w * tile_h * attr->depth + 7) / 8;
+    else if (attr->depth > 8)
+        exp_uv_offset = tile_w * tile_h * 2;
+    else
+        exp_uv_offset = tile_w * tile_h;
     if (t->tile_bytes != 0 && t->tile_bytes != exp_tile_bytes) {
         LOGE("pixfmt_frame_build_tile: tile_bytes=%u mismatch expected=%u!\n", t->tile_bytes, exp_tile_bytes);
         return false;
@@ -812,13 +827,13 @@ static const pixfmt_legacy_entry_t g_pixfmt_legacy_table[] = {
     {0x29, PIXFMT_YUV420SP_NV15, PIXFMT_LAYOUT_TYPE_RASTER},
     {0x2a, PIXFMT_YUV400_Y10BP,  PIXFMT_LAYOUT_TYPE_RASTER},
 
-    {0x34, PIXFMT_YUV444SP_NV24, PIXFMT_LAYOUT_TYPE_TILE},
-    {0x37, PIXFMT_YUV422SP_NV16, PIXFMT_LAYOUT_TYPE_TILE},
-    {0x39, PIXFMT_YUV420SP_NV12, PIXFMT_LAYOUT_TYPE_TILE},
-    {0x3a, PIXFMT_YUV400_R8,     PIXFMT_LAYOUT_TYPE_TILE},
-    {0x44, PIXFMT_YUV444SP_NV30, PIXFMT_LAYOUT_TYPE_TILE},
-    {0x47, PIXFMT_YUV422SP_NV20, PIXFMT_LAYOUT_TYPE_TILE},
-    {0x49, PIXFMT_YUV420SP_NV15, PIXFMT_LAYOUT_TYPE_TILE},
+    {0x34, PIXFMT_YUV444SP_NV24, PIXFMT_LAYOUT_TYPE_TILE  },
+    {0x37, PIXFMT_YUV422SP_NV16, PIXFMT_LAYOUT_TYPE_TILE  },
+    {0x39, PIXFMT_YUV420SP_NV12, PIXFMT_LAYOUT_TYPE_TILE  },
+    {0x3a, PIXFMT_YUV400_R8,     PIXFMT_LAYOUT_TYPE_TILE  },
+    {0x44, PIXFMT_YUV444SP_NV30, PIXFMT_LAYOUT_TYPE_TILE  },
+    {0x47, PIXFMT_YUV422SP_NV20, PIXFMT_LAYOUT_TYPE_TILE  },
+    {0x49, PIXFMT_YUV420SP_NV15, PIXFMT_LAYOUT_TYPE_TILE  },
 };
 
 static const pixfmt_legacy_entry_t *pixfmt_find_legacy_entry_by_code(int code)

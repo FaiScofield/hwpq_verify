@@ -336,6 +336,22 @@ static void test_pixfmt_layout_desc(void)
                 "YU12 does not support tile layout");
     TEST_ASSERT(!pixfmt_is_layout_supported(PIXFMT_YUV422I_YUYV, PIXFMT_LAYOUT_TYPE_TILE),
                 "YUYV does not support tile layout");
+    TEST_ASSERT(pixfmt_is_layout_supported(PIXFMT_YUV444SP_NV24, PIXFMT_LAYOUT_TYPE_TILE),
+                "NV24 supports tile layout");
+    TEST_ASSERT(pixfmt_is_layout_supported(PIXFMT_YUV444SP_NV30, PIXFMT_LAYOUT_TYPE_TILE),
+                "NV30 supports tile layout");
+    TEST_ASSERT(pixfmt_is_layout_supported(PIXFMT_YUV422SP_NV16, PIXFMT_LAYOUT_TYPE_TILE),
+                "NV16 supports tile layout");
+    TEST_ASSERT(pixfmt_is_layout_supported(PIXFMT_YUV420SP_NV15, PIXFMT_LAYOUT_TYPE_TILE),
+                "NV15 supports tile layout");
+    TEST_ASSERT(pixfmt_is_layout_supported(PIXFMT_YUV422SP_NV20, PIXFMT_LAYOUT_TYPE_TILE),
+                "NV20 supports tile layout");
+    TEST_ASSERT(pixfmt_is_layout_supported(PIXFMT_YUV400_R8, PIXFMT_LAYOUT_TYPE_TILE),
+                "YUV400_R8 supports tile layout");
+    TEST_ASSERT(pixfmt_is_layout_supported(PIXFMT_YUV400_Y10BP, PIXFMT_LAYOUT_TYPE_TILE),
+                "YUV400_Y10BP supports tile layout");
+    TEST_ASSERT(!pixfmt_is_layout_supported(PIXFMT_YUV400_R4, PIXFMT_LAYOUT_TYPE_TILE),
+                "YUV400_R4 does not support tile layout");
     TEST_ASSERT(strcmp(pixfmt_get_yuv_layout_str(PIXFMT_YUV_LAYOUT_SEMIPLANAR), "Semi-Planar") == 0,
                 "layout string for semiplanar");
     TEST_ASSERT(strcmp(pixfmt_colorrange_str(PIXFMT_CLRRNG_FULL), "Full") == 0,
@@ -899,6 +915,7 @@ int main(void)
     test_pixfmt_yuv_framesize();
     test_pixfmt_yuv_drm();
     test_pixfmt_yuv_common_fmt();
+    test_pixfmt_yuv_tile_cvt();
 
     test_pixfmt_layout_desc();
     test_pixfmt_raster_frame();
