@@ -730,6 +730,8 @@ int main(int argc, char *const argv[])
     FILE *fp_src = NULL, *fp_dst = NULL, *fp_crc = NULL;
     int crc_val = -1;
     pixfmt_e mid_fmt = PIXFMT_YUV444P_YU24;
+    int mid_fmt_bpp = 24;
+    int mid_fmt_size = 0;
     int mid_stride = 0;
     int ret = 0;
 
@@ -737,7 +739,7 @@ int main(int argc, char *const argv[])
     opterr = 0; // disable getopt error message
     struct common_verify_cmd_config config = {0};
     struct cmd_config_addition_csc cmd_config2 = {0};
-    ret = common_verify_arg_get_cmd_config(argc, argv, &config);
+    ret = common_verify_arg_get_cmd_config(argc, argv, &config, true);
     if (ret < 0) {
         print_usage_addition();
         return ret;
@@ -822,11 +824,11 @@ int main(int argc, char *const argv[])
         csc_mode.pixel_depth = p_mode->pixel_depth;
         csc_mode.coef_precision = p_mode->coef_precision;
         csc_mode.is_input_yuv = pixfmt_is_yuv(config.src_fmt);
-        csc_mode.is_input_full_range = (config.src_clrrng == PIXFMT_CLRRNG_FULL);
+        csc_mode.is_input_full_range = (config.src_clrrng != PIXFMT_CLRRNG_LIMIT);
         csc_mode.is_output_yuv = pixfmt_is_yuv(config.dst_fmt);
-        csc_mode.is_output_full_range = (config.dst_clrrng == PIXFMT_CLRRNG_FULL);
-        int src_encoding = common_verify_pixfmt_colorspace_to_kernel_encoding(config.src_clrspc);
-        int dst_encoding = common_verify_pixfmt_colorspace_to_kernel_encoding(config.dst_clrspc);
+        csc_mode.is_output_full_range = (config.dst_clrrng != PIXFMT_CLRRNG_LIMIT);
+        int src_encoding = pixfmt_colorspace_to_kernel_encoding(config.src_clrspc);
+        int dst_encoding = pixfmt_colorspace_to_kernel_encoding(config.dst_clrspc);
         if (csc_mode.is_input_yuv && !csc_mode.is_output_yuv)
             dst_encoding = src_encoding;
         else if (!csc_mode.is_input_yuv && csc_mode.is_output_yuv)
@@ -846,6 +848,23 @@ int main(int argc, char *const argv[])
         LOGI(" - get mode_index: %d(%s) from IO formats.\n", mode_idx, g_supported_csc_mode_str[mode_idx]);
         if (ret || mode_idx < 0 || mode_idx >= CSC_MODE_MAX)
             return ret;
+    }
+
+    // Replace CSC coefficients with custom values from '-a/--array' when valid
+    if (config.reserved[0] >= 12) {
+        LOGI(" - use custom CSC coefs from --array (count=%d)!\n", config.reserved[0]);
+        csc_coefs.csc_coef00 = config.reserved[1];
+        csc_coefs.csc_coef01 = config.reserved[2];
+        csc_coefs.csc_coef02 = config.reserved[3];
+        csc_coefs.csc_coef10 = config.reserved[4];
+        csc_coefs.csc_coef11 = config.reserved[5];
+        csc_coefs.csc_coef12 = config.reserved[6];
+        csc_coefs.csc_coef20 = config.reserved[7];
+        csc_coefs.csc_coef21 = config.reserved[8];
+        csc_coefs.csc_coef22 = config.reserved[9];
+        csc_coefs.csc_dc0    = config.reserved[10];
+        csc_coefs.csc_dc1    = config.reserved[11];
+        csc_coefs.csc_dc2    = config.reserved[12];
     }
 
     if (0 == csc_mode.coef_precision) {
@@ -896,7 +915,7 @@ int main(int argc, char *const argv[])
                 config.dst_hgt = config.src_hgt;
                 config.dst_wid = config.src_wid;
                 config.dst_wid_vir = MAX(config.dst_wid_vir,
-                    ROUND_S32(config.dst_wid * common_verify_imgfmt_pitch_ratio_pixfmt(config.dst_fmt)));
+                    ROUND_S32(config.dst_wid * pixfmt_pitch_ratio(config.dst_fmt)));
                 config.dst_hgt_vir = MAX(config.dst_hgt_vir, config.dst_hgt);
                 LOGW("dst size updated to: %dx%d, the resolution in dst filename '%s' might not match!\n",
                     config.dst_wid, config.dst_hgt, config.output_file);
@@ -931,9 +950,11 @@ int main(int argc, char *const argv[])
 
     ret = 0;
     crc_val = -1;
-    mid_fmt = common_verify_imgfmt_get_def_planar_pixfmt(config.src_fmt, pixel_depth);
-    LOGI("mid_fmt: %d (%s)\n", mid_fmt,
-        common_verify_imgfmt_display_name(mid_fmt, PIXFMT_LAYOUT_TYPE_RASTER));
+    mid_fmt = pixfmt_get_def_planar(config.src_fmt, pixel_depth);
+    mid_fmt_bpp = pixfmt_bpp(mid_fmt);
+    mid_fmt_size = (config.src_wid * config.src_hgt * mid_fmt_bpp + 7) / 8;
+    frame_size_max = config.src_wid_vir * config.src_hgt_vir * 4 * sizeof(uint16_t);
+    LOGI("mid_fmt: %#x(%s), bpp: %d, frame_size: %d\n", mid_fmt, pixfmt_short_name(mid_fmt), mid_fmt_bpp, mid_fmt_size);
 
     for (int k = 0; k < config.nb_frame; k++) {
         if (is_src_stb_img) {
@@ -962,6 +983,16 @@ int main(int argc, char *const argv[])
         if (ret) {
             LOGE("Failed to read frame #%d from input file '%s'! %s\n", k, config.input_file, strerror(errno));
             break;
+        }
+
+        // write planar src data
+        if (VERIFY_DBG_DUMP_ENABLED(config.dump_flag, VERIFY_DBG_DUMP_MED_IMG)) {
+            char filename[1024];
+            snprintf(filename, 1023, "%s_midFmt_%s.%s", config.output_file, pixfmt_short_name(mid_fmt),
+                pixfmt_exten_str(mid_fmt));
+            FILE *fp = fopen(filename, "wb");
+            fwrite(p_src, 1, mid_fmt_size, fp);
+            fclose(fp);
         }
 
         if (pixel_depth == 10) {

@@ -10,6 +10,8 @@
 #include "verify_cmd_parser.h"
 #include "verify_com.h"
 #include "verify_img_fmt.h"
+#include <errno.h>
+#include <limits.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,6 +42,7 @@ const struct option g_common_verify_arg_supported_options[] = {
     {"crc",      ARG_REQ,  NULL, 'C'}, // crc file ('.txt/.dat'), set to 'NULL' if not specified
     {"platform", ARG_REQ,  NULL, 'p'}, // RK3572, RK3576, RK3538..., set to 'RK3572' if not specified
     {"mode",     ARG_REQ,  NULL, 'm'}, // test mode, customized by each model, set to '-1' if not specified
+    {"array",    ARG_REQ,  NULL, 'a'}, // array values, customized using by each model, set to '0' if not specified
     {0,          0,        0,    0  }  // end of option list
 };
 
@@ -76,6 +79,8 @@ void common_verify_arg_print_usage(const char *program)
         "  -m  --mode           [mode_num] | test mode, customized by each model, default: -1\n");
     printf("  -s  --seed        [random_seed] | random seed, customized using by each model, "
            "default: -1\n");
+    printf("  -a  --array      [array_values] | array values, format: \"a b c ...\". customized "
+           "using by each model, default: 0\n");
     printf("      --swvir    [src_wid_stride] | src width  stride\n");
     printf("      --shvir    [src_hgt_stride] | src height stride\n");
     printf("      --dwvir    [dst_wid_stride] | dst width  stride\n");
@@ -132,8 +137,10 @@ static int verify_cmd_parse_clrspc(
     return 0;
 }
 
-int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common_verify_cmd_config *pConfigRet)
+int common_verify_arg_get_cmd_config(
+    int argc, char *const argv[], struct common_verify_cmd_config *pConfigRet, bool bSetDefault)
 {
+    (void)bSetDefault;
     if (!argv || !pConfigRet) {
         return -1;
     }
@@ -142,21 +149,18 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
     struct common_verify_cmd_config config = {0};
     memset(&config.src_wid, 0xFF,
            sizeof(struct common_verify_cmd_config) - offsetof(struct common_verify_cmd_config, src_wid)); // set to -1
-    config.src_fmt    = PIXFMT_INVALID;
-    config.dst_fmt    = PIXFMT_INVALID;
     config.src_layout = PIXFMT_LAYOUT_TYPE_RASTER;
     config.dst_layout = PIXFMT_LAYOUT_TYPE_RASTER;
+    config.src_clrspc = PIXFMT_CLRSPC_BT709;
+    config.src_clrrng = PIXFMT_CLRRNG_FULL;
     memset(&config.src_tile, 0, sizeof(config.src_tile));
     memset(&config.dst_tile, 0, sizeof(config.dst_tile));
-    config.src_clrspc = PIXFMT_CLRSPC_UNKNOWN;
-    config.src_clrrng = PIXFMT_CLRRNG_FULL;
-    config.dst_clrspc = PIXFMT_CLRSPC_UNKNOWN;
-    config.dst_clrrng = PIXFMT_CLRRNG_FULL;
+    memset(config.reserved, 0, sizeof(config.reserved)); // reserved array default to 0
 
     /* parse cmd args */
     int opt = -1;
     int idx = -1;
-    const char *short_option_str = "-hi:w:g:f:r:o:W:G:F:R:n:c:C:p:m:s:"; // -1 for keep unknow option index unchanged
+    const char *short_option_str = "-hi:w:g:f:r:o:W:G:F:R:n:c:C:p:m:s:a:"; // -1 for keep unknow option index unchanged
     while ((opt = getopt_long_only(argc, argv, short_option_str,
                                    g_common_verify_arg_supported_options, &idx)) != -1)
     {
@@ -184,8 +188,8 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
         case 'w': config.src_wid = strtol(optarg, NULL, 0); break;
         case 'g': config.src_hgt = strtol(optarg, NULL, 0); break;
         case 'f': {
-            verify_imgfmt_desc_t desc;
-            if (common_verify_imgfmt_parse(optarg, &desc) != 0) {
+            pixfmt_desc_t desc;
+            if (pixfmt_parse_desc(optarg, &desc) != 0) {
                 return -1;
             }
             config.src_fmt    = desc.fmt;
@@ -199,8 +203,8 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
         case 'W': config.dst_wid = strtol(optarg, NULL, 0); break;
         case 'G': config.dst_hgt = strtol(optarg, NULL, 0); break;
         case 'F': {
-            verify_imgfmt_desc_t desc;
-            if (common_verify_imgfmt_parse(optarg, &desc) != 0) {
+            pixfmt_desc_t desc;
+            if (pixfmt_parse_desc(optarg, &desc) != 0) {
                 return -1;
             }
             config.dst_fmt    = desc.fmt;
@@ -214,7 +218,40 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
         case 'n': config.nb_frame = strtol(optarg, NULL, 0); break;
         case 'm': config.mode = strtol(optarg, NULL, 0); break;
         case 's': config.seed = strtol(optarg, NULL, 0); break;
-        default:  break;
+        case 'a': {
+            int   cnt = 0;
+            char *str = (char *)malloc(strlen(optarg) + 1);
+            if (!str)
+                return -2;
+            strcpy(str, optarg);
+            char *token = strtok(str, " \t");
+            while (token && cnt < 16) { // the max count is 16
+                // skip blank token
+                if (*token == '\0') {
+                    token = strtok(NULL, " \t"); // pass NULL to get next token
+                    continue;
+                }
+
+                // token to integer
+                char *endptr;
+                errno    = 0;
+                long val = strtol(token, &endptr, 10);
+
+                // check the token is valid integer
+                if (errno != 0 || *endptr != '\0' || val < INT_MIN || val > INT_MAX) {
+                    LOGE("Invalid integer in --array: '%s'\n", token);
+                    free(str);
+                    return -2;
+                }
+
+                // store integer and get next token
+                config.reserved[++cnt] = (int)val;
+                token                  = strtok(NULL, " \t");
+            }
+            config.reserved[0] = cnt;
+            free(str);
+        } break;
+        default: break;
         }
     }
 
@@ -228,7 +265,7 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
         config.src_wid = 1920;
     if (config.src_hgt < 0)
         config.src_hgt = 1080;
-    if (config.src_fmt == PIXFMT_INVALID) {
+    if (config.src_fmt < 0) {
         config.src_fmt    = PIXFMT_RGB888;
         config.src_layout = PIXFMT_LAYOUT_TYPE_RASTER;
     }
@@ -236,7 +273,7 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
         config.src_clrspc = PIXFMT_CLRSPC_BT709;
     if (config.src_wid_vir < 0)
         config.src_wid_vir =
-            ROUND_S32(config.src_wid * common_verify_imgfmt_pitch_ratio_pixfmt(config.src_fmt));
+            ROUND_S32(config.src_wid * pixfmt_pitch_ratio(config.src_fmt));
     if (config.src_hgt_vir < 0)
         config.src_hgt_vir = config.src_hgt;
 
@@ -244,15 +281,15 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
         config.dst_wid = config.src_wid;
     if (config.dst_hgt < 0)
         config.dst_hgt = config.src_hgt;
-    if (config.dst_fmt == PIXFMT_INVALID) {
-        config.dst_fmt    = common_verify_imgfmt_default_dst_fmt(config.src_fmt);
+    if (config.dst_fmt < 0) {
+        config.dst_fmt    = pixfmt_default_dst_fmt(config.src_fmt);
         config.dst_layout = config.src_layout;
     }
-    if (config.dst_clrspc < 0)
-        config.dst_clrspc = PIXFMT_CLRSPC_BT709;
+    if (config.dst_clrspc == PIXFMT_CLRSPC_UNKNOWN)
+        config.dst_clrspc = config.src_clrspc;
     if (config.dst_wid_vir < 0)
         config.dst_wid_vir =
-            ROUND_S32(config.dst_wid * common_verify_imgfmt_pitch_ratio_pixfmt(config.dst_fmt));
+            ROUND_S32(config.dst_wid * pixfmt_pitch_ratio(config.dst_fmt));
     if (config.dst_hgt_vir < 0)
         config.dst_hgt_vir = config.dst_hgt;
 
@@ -263,8 +300,8 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
     if (config.output_file[0] == '\0') {
         strncpy(config.output_dir, get_dirname(config.input_file), 1024);
         snprintf(config.output_file, 1024, "%s/verify_out_%dx%d_%s.%s", config.output_dir, config.dst_wid,
-                 config.dst_hgt, common_verify_imgfmt_display_name(config.dst_fmt, config.dst_layout),
-                 common_verify_imgfmt_exten_pixfmt(config.dst_fmt));
+                 config.dst_hgt, pixfmt_display_name(config.dst_fmt, config.dst_layout),
+                 pixfmt_exten_str(config.dst_fmt));
         printf(" - output_file no set, force update to '%s'!\n", config.output_file);
     }
     else {
@@ -275,8 +312,8 @@ int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common
             strncpy(config.output_dir, config.output_file, 1024);
             snprintf(config.output_file, 1024, "%s/verify_out_%dx%d_%s.%s", config.output_dir,
                      config.dst_wid, config.dst_hgt,
-                     common_verify_imgfmt_display_name(config.dst_fmt, config.dst_layout),
-                     common_verify_imgfmt_exten_pixfmt(config.dst_fmt));
+                     pixfmt_display_name(config.dst_fmt, config.dst_layout),
+                     pixfmt_exten_str(config.dst_fmt));
             printf(" - output_file is a directory, force update to: '%s'!\n", config.output_file);
         }
     }
@@ -301,14 +338,14 @@ int common_verify_arg_dump_config(struct common_verify_cmd_config *config)
     LOGI(" - src_wid: %d (%d)\n", config->src_wid, config->src_wid_vir);
     LOGI(" - src_hgt: %d (%d)\n", config->src_hgt, config->src_hgt_vir);
     LOGI(" - src_fmt: %d (%s), layout: %d\n", config->src_fmt,
-         common_verify_imgfmt_display_name(config->src_fmt, config->src_layout), config->src_layout);
+         pixfmt_display_name(config->src_fmt, config->src_layout), config->src_layout);
     LOGI(" - src_clrspc: %d (%s), src_clrrng: %d (%s)\n", config->src_clrspc,
          pixfmt_colorspace_str(config->src_clrspc), config->src_clrrng,
          pixfmt_colorrange_str(config->src_clrrng));
     LOGI(" - dst_wid: %d (%d)\n", config->dst_wid, config->dst_wid_vir);
     LOGI(" - dst_hgt: %d (%d)\n", config->dst_hgt, config->dst_hgt_vir);
     LOGI(" - dst_fmt: %d (%s), layout: %d\n", config->dst_fmt,
-         common_verify_imgfmt_display_name(config->dst_fmt, config->dst_layout), config->dst_layout);
+         pixfmt_display_name(config->dst_fmt, config->dst_layout), config->dst_layout);
     LOGI(" - dst_clrspc: %d (%s), dst_clrrng: %d (%s)\n", config->dst_clrspc,
          pixfmt_colorspace_str(config->dst_clrspc), config->dst_clrrng,
          pixfmt_colorrange_str(config->dst_clrrng));
@@ -317,6 +354,12 @@ int common_verify_arg_dump_config(struct common_verify_cmd_config *config)
     LOGI(" - random seed: %d\n", config->seed);
     LOGI(" - dither up/down: %d / %d\n", config->dither_up, config->dither_dn);
     LOGI(" - dump_flag: %#X\n", config->dump_flag);
+    if (config->reserved[0] > 0) {
+        LOGI(" - reserved array num: %d\n", config->reserved[0]);
+        for (int i = 1; i <= config->reserved[0]; i++) {
+            LOGI(" - reserved array[%2d]: %d\n", i, config->reserved[i]);
+        }
+    }
     LOGI("----------------------------------------\n");
     return 0;
 }

@@ -24,8 +24,9 @@ typedef enum pixfmt_colorspcae {
 const char *pixfmt_colorspace_str(pixfmt_colorspcae_e clrspc);
 
 typedef enum pixfmt_colorrange {
-    PIXFMT_CLRRNG_FULL  = 0,
+    PIXFMT_CLRRNG_AUTO  = 0,
     PIXFMT_CLRRNG_LIMIT = 1,
+    PIXFMT_CLRRNG_FULL  = 2,
 } pixfmt_colorrange_e;
 const char *pixfmt_colorrange_str(pixfmt_colorrange_e clrrng);
 
@@ -181,6 +182,22 @@ extern void pixfmt_frame_dump_data(const pixfmt_frame_t *frame, const char *file
 
 extern void pixfmt_frame_read(const char *filename, pixfmt_frame_t *frame);
 extern void pixfmt_frame_write(const char *filename, pixfmt_frame_t *frame);
+
+/**
+ * @brief: Parsed pixel format descriptor (format + layout info)
+ */
+typedef struct pixfmt_desc {
+    pixfmt_e             fmt;
+    pixfmt_layout_type_e layout;
+    pixfmt_layout_tile_t tile;
+    pixfmt_layout_fbc_t  fbc;
+} pixfmt_desc_t;
+
+extern int         pixfmt_from_legacy_code(int code, pixfmt_desc_t *desc);
+extern int         pixfmt_to_legacy_code(pixfmt_e fmt, pixfmt_layout_type_e layout);
+extern int         pixfmt_parse_desc(const char *text, pixfmt_desc_t *desc);
+extern const char *pixfmt_display_name(pixfmt_e fmt, pixfmt_layout_type_e layout);
+extern int         pixfmt_colorspace_to_kernel_encoding(pixfmt_colorspcae_e clrspc);
 
 #ifdef __cplusplus
 }

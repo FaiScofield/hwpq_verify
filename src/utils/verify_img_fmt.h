@@ -76,65 +76,6 @@ enum common_verify_imgfmt {
     YUV400_TILE4X4_10PACKED   = YUV400 + 0x40,
 };
 
-const char *common_verify_imgfmt_name(int fmt);
-const char *common_verify_imgfmt_full_name(int fmt);
-const char *common_verify_imgfmt_exten_str(int fmt);
-int         common_verify_imgfmt_depth(int fmt);
-int         common_verify_imgfmt_bpp(int fmt);
-// ws/hs set to 0 to use default virtual size
-int   common_verify_imgfmt_framesize(int fmt, int w, int h, int ws, int hs);
-float common_verify_imgfmt_pitch_ratio(int fmt);
-float common_verify_imgfmt_framesize_ratio(int fmt); // get the framesize ratio to the first planesize
-static inline bool common_verify_imgfmt_is_yuv(int fmt)
-{
-    return (fmt & 0xF) >= 3;
-}
-static inline bool common_verify_imgfmt_is_yuv444(int fmt)
-{
-    return (fmt & 0xF) >= 3 && (fmt & 0xF) <= 5;
-}
-static inline bool common_verify_imgfmt_is_yuv422(int fmt)
-{
-    return (fmt & 0xF) >= 6 && (fmt & 0xF) <= 7;
-}
-static inline bool common_verify_imgfmt_is_yuv420(int fmt)
-{
-    return (fmt & 0xF) >= 8 && (fmt & 0xF) <= 9;
-}
-static inline bool common_verify_imgfmt_is_rgb(int fmt)
-{
-    return (fmt & 0xF) < 3;
-}
-static inline bool common_verify_imgfmt_is_raster(int fmt)
-{
-    return fmt < 0x30;
-}
-static inline bool common_verify_imgfmt_is_tile(int fmt)
-{
-    return fmt >= 0x30;
-}
-int common_verify_imgfmt_get_tile_bytes(int fmt);
-int common_verify_imgfmt_get_def_planar(int fmt, int depth);
-
-/* ========== pixfmt migration adapter ========== */
-typedef struct verify_imgfmt_desc {
-    pixfmt_e             fmt;
-    pixfmt_layout_type_e layout;
-    pixfmt_layout_tile_t tile;
-    pixfmt_layout_fbc_t  fbc;
-} verify_imgfmt_desc_t;
-
-int         common_verify_imgfmt_parse(const char *text, verify_imgfmt_desc_t *desc);
-int         common_verify_imgfmt_to_pixfmt(int code, verify_imgfmt_desc_t *desc);
-int         common_verify_imgfmt_from_pixfmt(pixfmt_e fmt, pixfmt_layout_type_e layout);
-const char *common_verify_imgfmt_display_name(pixfmt_e fmt, pixfmt_layout_type_e layout);
-const char *common_verify_imgfmt_exten_pixfmt(pixfmt_e fmt);
-pixfmt_e    common_verify_imgfmt_default_dst_fmt(pixfmt_e fmt);
-pixfmt_e    common_verify_imgfmt_get_def_planar_pixfmt(pixfmt_e fmt, int depth);
-float       common_verify_imgfmt_pitch_ratio_pixfmt(pixfmt_e fmt);
-/* convert pixfmt colorspace to drm_color_encoding, <0 if error */
-int common_verify_pixfmt_colorspace_to_kernel_encoding(pixfmt_colorspcae_e clrspc);
-
 /* dither type definition */
 enum common_verify_dither_type {
     DITHER_NONE     = 0, // roud + shift

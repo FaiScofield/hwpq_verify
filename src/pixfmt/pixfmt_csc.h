@@ -28,7 +28,7 @@ static inline bool pixfmt_colorspcae_is_same(pixfmt_colorspcae_e a, pixfmt_color
  */
 static inline bool pixfmt_colorrange_is_full(pixfmt_colorrange_e r)
 {
-    return r == PIXFMT_CLRRNG_FULL;
+    return r == PIXFMT_CLRRNG_FULL || r == PIXFMT_CLRRNG_AUTO;
 }
 
 

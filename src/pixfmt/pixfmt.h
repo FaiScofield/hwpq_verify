@@ -203,13 +203,20 @@ extern const pixfmt_attr_t *pixfmt_get_attr_by_name(const char *name);
 extern const char *pixfmt_full_name(pixfmt_e fmt);
 extern const char *pixfmt_short_name(pixfmt_e fmt);
 extern const char *pixfmt_alias(pixfmt_e fmt);
+extern const char *pixfmt_exten_str(pixfmt_e fmt);
 extern int         pixfmt_bpp(pixfmt_e fmt);
 extern int         pixfmt_depth(pixfmt_e fmt);
 extern int         pixfmt_nb_comps(pixfmt_e fmt);
 extern int         pixfmt_nb_planes(pixfmt_e fmt);
+extern float       pixfmt_pitch_ratio(pixfmt_e fmt);
+extern float       pixfmt_framesize_ratio(pixfmt_e fmt);
+extern int         pixfmt_framesize(pixfmt_e fmt, int w, int h, int ws, int hs);
 
 /* ========== YUV specific functions ========== */
 extern bool pixfmt_is_yuv(pixfmt_e fmt);
+extern bool pixfmt_is_yuv444(pixfmt_e fmt);
+extern bool pixfmt_is_yuv422(pixfmt_e fmt);
+extern bool pixfmt_is_yuv420(pixfmt_e fmt);
 extern bool pixfmt_is_uv_order(pixfmt_e fmt);
 extern int  pixfmt_get_chroma_subsampling(pixfmt_e fmt, int *h_sub, int *v_sub);
 
@@ -227,6 +234,8 @@ extern pixfmt_e pixfmt_init_common_fmt_rgb(int depth, bool need_alpha);
 extern pixfmt_e pixfmt_init_common_fmt_yuv(
     int depth, pixfmt_yuv_layout_e layout, pixfmt_yuv_sampling_e sampling);
 extern pixfmt_e pixfmt_get_common_fmt(pixfmt_e src_fmt, pixfmt_yuv_layout_e target_layout, bool need_alpha);
+extern pixfmt_e pixfmt_get_def_planar(pixfmt_e fmt, int depth);
+extern pixfmt_e pixfmt_default_dst_fmt(pixfmt_e fmt);
 // extern pixfmt_e *pixfmt_get_supported_input_fmts(int *count);
 // extern pixfmt_e *pixfmt_get_supported_output_fmts(int *count);
 

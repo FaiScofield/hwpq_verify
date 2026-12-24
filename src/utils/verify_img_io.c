@@ -11,6 +11,17 @@
 #include "pixfmt_cvt.h"
 #include <assert.h>
 
+/**
+ * @brief: Resolve a legacy common-verify format code to pixfmt_e for legacy converters
+ */
+static pixfmt_e verify_imgio_legacy_to_pixfmt(int legacy_fmt)
+{
+    pixfmt_desc_t desc;
+    if (pixfmt_from_legacy_code(legacy_fmt, &desc) == 0)
+        return desc.fmt;
+    return PIXFMT_INVALID;
+}
+
 /********** RAW file image IO functions **********/
 int image_read_to_planar(
     FILE *fp, void *p_buf, int frmidx, int w, int h, int wstrd, int hstrd, int fmt, int depth, int dither)
@@ -21,15 +32,15 @@ int image_read_to_planar(
     }
     if (frmidx < 0 || w <= 0 || h <= 0 || wstrd < w || hstrd < h) {
         LOGE_f("invalid argument! frmidx: %d, w: %d, h: %d, wstrd: %d, hstrd: %d, fmt: %#x, %s\n",
-               frmidx, w, h, wstrd, hstrd, fmt, common_verify_imgfmt_name(fmt));
+               frmidx, w, h, wstrd, hstrd, fmt, pixfmt_short_name((pixfmt_e)fmt));
         return -1;
     }
 
     // src format info
     int       ret = 0;
-    const int bpp = common_verify_imgfmt_bpp(fmt);
+    const int bpp = pixfmt_bpp((pixfmt_e)fmt);
     // const int frame_size = (w * h * bpp + 7) / 8;
-    const int frame_size = wstrd * hstrd * common_verify_imgfmt_framesize_ratio(fmt);
+    const int frame_size = wstrd * hstrd * pixfmt_framesize_ratio((pixfmt_e)fmt);
 
     uchar *p_src = (uchar *)malloc(frame_size);
     fseek(fp, frame_size * frmidx, SEEK_SET);
@@ -46,13 +57,13 @@ int image_read_to_planar(
     if (0 == ret) {
         if (depth == 8) {
             const int dst_stride = w * 1;
-            ret = imgcvt_to_planar_8bit_lsb(p_src, (uint8_t *)p_buf, w, h, wstrd, hstrd, dst_stride,
-                                            h, fmt, keep_alpha, dither);
+            ret = imgcvt_to_planar_8bit_pixfmt(p_src, (uint8_t *)p_buf, w, h, wstrd, hstrd, dst_stride,
+                                               h, (pixfmt_e)fmt, keep_alpha, dither);
         }
         else if (depth == 10) {
             const int dst_stride = w * 2;
-            ret = imgcvt_to_planar_10bit_lsb(p_src, (uint16_t *)p_buf, w, h, wstrd, hstrd,
-                                             dst_stride, h, fmt, keep_alpha, dither);
+            ret = imgcvt_to_planar_10bit_pixfmt(p_src, (uint16_t *)p_buf, w, h, wstrd, hstrd,
+                                                dst_stride, h, (pixfmt_e)fmt, keep_alpha, dither);
         }
         else {
             LOGE_f("invalid target depth=%d !\n", depth);
@@ -73,28 +84,28 @@ int image_write_from_plannar(
     }
     if (frmidx < 0 || w <= 0 || h <= 0 || wstrd < w || hstrd < h) {
         LOGE_f("invalid argument! frmidx: %d, w: %d, h: %d, wstrd: %d, hstrd: %d, fmt: %#x, %s\n",
-               frmidx, w, h, wstrd, hstrd, fmt, common_verify_imgfmt_name(fmt));
+               frmidx, w, h, wstrd, hstrd, fmt, pixfmt_short_name((pixfmt_e)fmt));
         return -1;
     }
 
     // dst format info
     int       ret = 0;
-    const int bpp = common_verify_imgfmt_bpp(fmt);
+    const int bpp = pixfmt_bpp((pixfmt_e)fmt);
     // const int frame_size = (w * h * bpp + 7) / 8;
-    const int  frame_size = wstrd * hstrd * common_verify_imgfmt_framesize_ratio(fmt);
+    const int  frame_size = wstrd * hstrd * pixfmt_framesize_ratio((pixfmt_e)fmt);
     const int  dst_wstrd  = wstrd; //common_verify_imgfmt_pitch_ratio(fmt) * w;
     const bool has_alpha  = false; // ignore alpha channel here
 
     ushort *p_dst = (ushort *)calloc(frame_size, 1);
     if (depth == 8) {
         const int src_wstrd = w;
-        ret = imgcvt_from_planar_8bit_lsb((uint8_t *)p_buf, (uint8_t *)p_dst, w, h, src_wstrd, h,
-                                          wstrd, hstrd, fmt, has_alpha, dither);
+        ret = imgcvt_from_planar_8bit_pixfmt((uint8_t *)p_buf, (uint8_t *)p_dst, w, h, src_wstrd, h,
+                                             wstrd, hstrd, (pixfmt_e)fmt, has_alpha, dither);
     }
     else if (depth == 10) {
         const int src_wstrd = w * 2;
-        ret = imgcvt_from_planar_10bit_lsb((uint16_t *)p_buf, (uint8_t *)p_dst, w, h, src_wstrd, h,
-                                           wstrd, hstrd, fmt, has_alpha, dither);
+        ret = imgcvt_from_planar_10bit_pixfmt((uint16_t *)p_buf, (uint8_t *)p_dst, w, h, src_wstrd, h,
+                                              wstrd, hstrd, (pixfmt_e)fmt, has_alpha, dither);
     }
     else {
         LOGE_f("invalid target depth=%d !\n", depth);
@@ -142,9 +153,9 @@ int image_read(FILE *fp, void *p_buf, int frmidx, int w, int h, int fmt)
         return -1;
     }
 
-    const int bpp        = common_verify_imgfmt_bpp(fmt);
+    const int bpp        = pixfmt_bpp((pixfmt_e)fmt);
     const int frame_size = (w * h * bpp + 7) / 8;
-    LOGD("fmt: %#x(%s), bpp: %d, frame_size: %d\n", fmt, common_verify_imgfmt_name(fmt), bpp, frame_size);
+    LOGD("fmt: %#x(%s), bpp: %d, frame_size: %d\n", fmt, pixfmt_short_name((pixfmt_e)fmt), bpp, frame_size);
 
     fseek(fp, frame_size * frmidx, SEEK_SET);
     size_t read_size = fread(p_buf, 1, frame_size, fp);
@@ -168,9 +179,9 @@ int image_write(FILE *fp, void *p_buf, int frmidx, int w, int h, int fmt)
         return -1;
     }
 
-    const int bpp        = common_verify_imgfmt_bpp(fmt);
+    const int bpp        = pixfmt_bpp((pixfmt_e)fmt);
     const int frame_size = (w * h * bpp + 7) / 8;
-    LOGD("fmt: %#x(%s), bpp: %d, frame_size: %d\n", fmt, common_verify_imgfmt_name(fmt), bpp, frame_size);
+    LOGD("fmt: %#x(%s), bpp: %d, frame_size: %d\n", fmt, pixfmt_short_name((pixfmt_e)fmt), bpp, frame_size);
 
     size_t write_size = fwrite(p_buf, 1, frame_size, fp);
     if (write_size != frame_size) {
@@ -406,12 +417,13 @@ int imgcvt_to_planar_10bit_lsb(uint8_t const *p_src,
     assert(dw_strd >= w * 2);
 
     // src format info
-    const int   bpp   = common_verify_imgfmt_bpp(src_fmt);
-    const float ratio = common_verify_imgfmt_framesize_ratio(src_fmt);
+    const pixfmt_e pfmt  = verify_imgio_legacy_to_pixfmt(src_fmt);
+    const int      bpp   = pixfmt_bpp(pfmt);
+    const float    ratio = pixfmt_framesize_ratio(pfmt);
     // const int frame_size = (w * h * bpp + 7) / 8;
     const int frame_size = sw_strd * sh_strd * ratio;
     LOGD_f("src fmt: %#x(%s), bpp: %d, frame_size: %d, plane_size_ratio: %.1f, ditherType: %d\n",
-           src_fmt, common_verify_imgfmt_name(src_fmt), bpp, frame_size, ratio, dither);
+           src_fmt, pixfmt_short_name(pfmt), bpp, frame_size, ratio, dither);
     LOGD_f("src_stride: %dx%d, dst_stride: %dx%d\n", sw_strd, sh_strd, dw_strd, dh_strd);
 
     int       chnl_num     = 3;
@@ -428,7 +440,7 @@ int imgcvt_to_planar_10bit_lsb(uint8_t const *p_src,
     ushort *p_dst_ug = (ushort *)((uint8_t *)p_dst + dw_strd * dh_strd);
     ushort *p_dst_vb = (ushort *)((uint8_t *)p_dst_ug + dwc_strd * dhc_strd);
     ushort *p_dst_a  = keep_alpha ? (ushort *)((uint8_t *)p_dst_vb + dwc_strd * dhc_strd) : NULL;
-    if (common_verify_imgfmt_is_yuv(src_fmt)) {
+    if (pixfmt_is_yuv(pfmt)) {
         LOGT_f("dst u/v offset: %td / %td\n", (uint8_t *)p_dst_ug - (uint8_t *)p_dst_yr,
                (uint8_t *)p_dst_vb - (uint8_t *)p_dst_yr);
     }
@@ -1089,11 +1101,12 @@ int imgcvt_from_planar_10bit_lsb(uint16_t const *p_src,
     assert(sw_strd >= w * 2);
 
     // dst format info
-    const int bpp = common_verify_imgfmt_bpp(dst_fmt);
+    const pixfmt_e pfmt = verify_imgio_legacy_to_pixfmt(dst_fmt);
+    const int      bpp  = pixfmt_bpp(pfmt);
     // const int frame_size = (w * h * bpp + 7) / 8;
-    const int frame_size = dw_strd * dh_strd * common_verify_imgfmt_framesize_ratio(dst_fmt);
+    const int frame_size = dw_strd * dh_strd * pixfmt_framesize_ratio(pfmt);
     LOGD_f("dst fmt: %#x(%s), bpp: %d, frame_size: %d, ditherType: %d\n", dst_fmt,
-           common_verify_imgfmt_name(dst_fmt), bpp, frame_size, dither);
+           pixfmt_short_name(pfmt), bpp, frame_size, dither);
     LOGD_f("src_stride: %dx%d, dst_stride: %dx%d\n", sw_strd, sh_strd, dw_strd, dh_strd);
 
     const int dst_base_fmt = dst_fmt & 0xF;
@@ -1108,7 +1121,7 @@ int imgcvt_from_planar_10bit_lsb(uint16_t const *p_src,
     const ushort *p_src_ug = (ushort *)((uint8_t *)p_src + sw_strd * sh_strd);
     const ushort *p_src_vb = (ushort *)((uint8_t *)p_src_ug + swc_strd * shc_strd);
     const ushort *p_src_a = has_alpha ? (ushort *)((uint8_t *)p_src_vb + swc_strd * shc_strd) : NULL;
-    if (common_verify_imgfmt_is_yuv(dst_fmt)) {
+    if (pixfmt_is_yuv(pfmt)) {
         LOGT_f("src u/v offset: %td / %td\n", (uint8_t *)p_src_ug - (uint8_t *)p_src_yr,
                (uint8_t *)p_src_vb - (uint8_t *)p_src_yr);
     }
@@ -1412,12 +1425,13 @@ int imgcvt_to_planar_8bit_lsb(uint8_t const *p_src,
     assert(dw_strd >= w * 1);
 
     // src format info
-    const int   bpp   = common_verify_imgfmt_bpp(src_fmt);
-    const float ratio = common_verify_imgfmt_framesize_ratio(src_fmt);
+    const pixfmt_e pfmt  = verify_imgio_legacy_to_pixfmt(src_fmt);
+    const int      bpp   = pixfmt_bpp(pfmt);
+    const float    ratio = pixfmt_framesize_ratio(pfmt);
     // const int frame_size = (w * h * bpp + 7) / 8;
     const int frame_size = sw_strd * sh_strd * ratio;
     LOGD_f("src fmt: %#x(%s), bpp: %d, frame_size: %d, plane_size_ratio: %.1f, ditherType: %d\n",
-           src_fmt, common_verify_imgfmt_name(src_fmt), bpp, frame_size, ratio, dither);
+           src_fmt, pixfmt_short_name(pfmt), bpp, frame_size, ratio, dither);
     LOGD_f("src_stride: %dx%d, dst_stride: %dx%d\n", sw_strd, sh_strd, dw_strd, dh_strd);
 
     int       chnl_num     = 3;
@@ -1431,7 +1445,7 @@ int imgcvt_to_planar_8bit_lsb(uint8_t const *p_src,
     uint8_t *p_dst_ug = p_dst + dw_strd * dh_strd;
     uint8_t *p_dst_vb = p_dst_ug + dwc_strd * dhc_strd;
     uint8_t *p_dst_a  = keep_alpha ? (p_dst_vb + dwc_strd * dhc_strd) : NULL;
-    if (common_verify_imgfmt_is_yuv(src_fmt)) {
+    if (pixfmt_is_yuv(pfmt)) {
         LOGT_f("dst u/v offset: %td / %td\n", (uint8_t *)p_dst_ug - (uint8_t *)p_dst_yr,
                (uint8_t *)p_dst_vb - (uint8_t *)p_dst_yr);
     }
@@ -1633,11 +1647,12 @@ int imgcvt_from_planar_8bit_lsb(uint8_t const *p_src,
     assert(dw_strd >= w * 1);
 
     // src format info
-    const int bpp = common_verify_imgfmt_bpp(dst_fmt);
+    const pixfmt_e pfmt = verify_imgio_legacy_to_pixfmt(dst_fmt);
+    const int      bpp  = pixfmt_bpp(pfmt);
     // const int frame_size = (w * h * bpp + 7) / 8;
-    const int frame_size = dw_strd * h * common_verify_imgfmt_framesize_ratio(dst_fmt);
+    const int frame_size = dw_strd * h * pixfmt_framesize_ratio(pfmt);
     LOGD_f("dst fmt: %#x(%s), bpp: %d, frame_size: %d, ditherType: %d\n", dst_fmt,
-           common_verify_imgfmt_name(dst_fmt), bpp, frame_size, dither);
+           pixfmt_short_name(pfmt), bpp, frame_size, dither);
     LOGD_f("src_stride: %dx%d, dst_stride: %dx%d\n", sw_strd, sh_strd, dw_strd, dh_strd);
 
     int       chnl_num     = 3;
@@ -1653,7 +1668,7 @@ int imgcvt_from_planar_8bit_lsb(uint8_t const *p_src,
     const uint8_t *p_src_ug = p_src + sw_strd * sh_strd;
     const uint8_t *p_src_vb = p_src_ug + swc_strd * shc_strd;
     const uint8_t *p_src_a  = has_alpha ? (p_src_vb + swc_strd * shc_strd) : NULL;
-    if (common_verify_imgfmt_is_yuv(dst_fmt)) {
+    if (pixfmt_is_yuv(pfmt)) {
         LOGT_f("src u/v offset: %td / %td\n", (uint8_t *)p_src_ug - (uint8_t *)p_src_yr,
                (uint8_t *)p_src_vb - (uint8_t *)p_src_yr);
     }
@@ -1984,7 +1999,7 @@ static int verify_imgio_map_format(pixfmt_e fmt, pixfmt_layout_type_e layout, ve
         return -1;
     }
     if (layout == PIXFMT_LAYOUT_TYPE_TILE) {
-        int code = common_verify_imgfmt_from_pixfmt(fmt, layout);
+        int code = pixfmt_to_legacy_code(fmt, layout);
         if (code < 0) {
             LOGE_f("unsupported tile layout format %d!\n", fmt);
             return -1;
@@ -1993,7 +2008,7 @@ static int verify_imgio_map_format(pixfmt_e fmt, pixfmt_layout_type_e layout, ve
         return 0;
     }
 
-    int code = common_verify_imgfmt_from_pixfmt(fmt, PIXFMT_LAYOUT_TYPE_RASTER);
+    int code = pixfmt_to_legacy_code(fmt, PIXFMT_LAYOUT_TYPE_RASTER);
     if (code >= 0) {
         out->legacy_fmt = code;
         return 0;
@@ -2220,8 +2235,8 @@ static int verify_imgio_yuv_get_geometry(
 static bool verify_imgio_has_legacy_path(pixfmt_e fmt, pixfmt_layout_type_e layout)
 {
     if (layout != PIXFMT_LAYOUT_TYPE_RASTER)
-        return common_verify_imgfmt_from_pixfmt(fmt, layout) >= 0;
-    if (common_verify_imgfmt_from_pixfmt(fmt, PIXFMT_LAYOUT_TYPE_RASTER) >= 0)
+        return pixfmt_to_legacy_code(fmt, layout) >= 0;
+    if (pixfmt_to_legacy_code(fmt, PIXFMT_LAYOUT_TYPE_RASTER) >= 0)
         return true;
     switch (fmt) {
     case PIXFMT_YUV420SP_NV21:
@@ -2704,7 +2719,7 @@ int image_read_to_planar_pixfmt(FILE                *fp,
     if (verify_imgio_map_format(src_fmt, layout, &map) != 0)
         return -1;
 
-    const int frame_size = wstrd * hstrd * common_verify_imgfmt_framesize_ratio(map.legacy_fmt);
+    const int frame_size = wstrd * hstrd * pixfmt_framesize_ratio(src_fmt);
     if (frame_size <= 0) {
         LOGE_f("invalid frame_size=%d for fmt=%d layout=%d!\n", frame_size, src_fmt, layout);
         return -1;
@@ -2799,7 +2814,7 @@ int image_write_from_planar_pixfmt(FILE                *fp,
     if (verify_imgio_map_format(dst_fmt, layout, &map) != 0)
         return -1;
 
-    const int frame_size = wstrd * hstrd * common_verify_imgfmt_framesize_ratio(map.legacy_fmt);
+    const int frame_size = wstrd * hstrd * pixfmt_framesize_ratio(dst_fmt);
     if (frame_size <= 0) {
         LOGE_f("invalid frame_size=%d for fmt=%d layout=%d!\n", frame_size, dst_fmt, layout);
         return -1;

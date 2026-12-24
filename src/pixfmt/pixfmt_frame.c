@@ -9,6 +9,7 @@
 #include "verify_com.h"
 
 #include <assert.h>
+#include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,6 +37,7 @@ const char *pixfmt_colorrange_str(pixfmt_colorrange_e clrrng)
     switch (clrrng) {
     case PIXFMT_CLRRNG_LIMIT: return "Limited";
     case PIXFMT_CLRRNG_FULL:  return "Full";
+    case PIXFMT_CLRRNG_AUTO:  return "Full";
     default:                  return "UnknownColorRange";
     }
 }
@@ -376,6 +378,8 @@ bool pixfmt_frame_fill(pixfmt_frame_t *frame)
             frame->clrspc = PIXFMT_CLRSPC_BT709;
     }
     /* full range is the zero/default value; limited range is preserved */
+    if (frame->clrrng == PIXFMT_CLRRNG_AUTO)
+        frame->clrrng = PIXFMT_CLRRNG_FULL;
     return true;
 }
 
@@ -492,9 +496,11 @@ bool pixfmt_frame_is_same_color(const pixfmt_frame_t *a, const pixfmt_frame_t *b
 {
     if (!a || !b)
         return false;
+    pixfmt_colorrange_e rng_a = (a->clrrng == PIXFMT_CLRRNG_AUTO) ? PIXFMT_CLRRNG_FULL : a->clrrng;
+    pixfmt_colorrange_e rng_b = (b->clrrng == PIXFMT_CLRRNG_AUTO) ? PIXFMT_CLRRNG_FULL : b->clrrng;
     if (pixfmt_is_rgb(a->fmt) && pixfmt_is_rgb(b->fmt))
-        return a->clrrng == b->clrrng;
-    return a->clrspc == b->clrspc && a->clrrng == b->clrrng;
+        return rng_a == rng_b;
+    return a->clrspc == b->clrspc && rng_a == rng_b;
 }
 
 /**
@@ -766,4 +772,267 @@ void pixfmt_frame_write(const char *filename, pixfmt_frame_t *frame)
     }
 
     fclose(fp);
+}
+
+/* ========== Legacy image format code adapter ========== */
+typedef struct pixfmt_legacy_entry {
+    int                  code;
+    pixfmt_e             fmt;
+    pixfmt_layout_type_e layout;
+} pixfmt_legacy_entry_t;
+
+static const pixfmt_legacy_entry_t g_pixfmt_legacy_table[] = {
+    {0x00, PIXFMT_RGB888,        PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x01, PIXFMT_RGBA8888,      PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x02, PIXFMT_RGB888_P,      PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x03, PIXFMT_YUV444P_YU24,  PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x04, PIXFMT_YUV444SP_NV24, PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x05, PIXFMT_YUV444I_VU24,  PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x06, PIXFMT_YUV422P_YU16,  PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x07, PIXFMT_YUV422SP_NV16, PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x08, PIXFMT_YUV420P_YU12,  PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x09, PIXFMT_YUV420SP_NV12, PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x0a, PIXFMT_YUV400_R8,     PIXFMT_LAYOUT_TYPE_RASTER},
+
+    {0x10, PIXFMT_RGB_10L,       PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x12, PIXFMT_RGB_10LP,      PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x13, PIXFMT_YUV444P_10L,   PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x14, PIXFMT_YUV444SP_10L,  PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x15, PIXFMT_YUV444I_10L,   PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x16, PIXFMT_YUV422P_10L,   PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x17, PIXFMT_YUV422SP_10L,  PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x18, PIXFMT_YUV420P_10L,   PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x19, PIXFMT_YUV420SP_10L,  PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x1a, PIXFMT_YUV400_R10,    PIXFMT_LAYOUT_TYPE_RASTER},
+
+    {0x21, PIXFMT_ABGR2101010,   PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x24, PIXFMT_YUV444SP_NV30, PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x25, PIXFMT_YUV444I_VU30,  PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x27, PIXFMT_YUV422SP_NV20, PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x29, PIXFMT_YUV420SP_NV15, PIXFMT_LAYOUT_TYPE_RASTER},
+    {0x2a, PIXFMT_YUV400_Y10BP,  PIXFMT_LAYOUT_TYPE_RASTER},
+
+    {0x34, PIXFMT_YUV444SP_NV24, PIXFMT_LAYOUT_TYPE_TILE},
+    {0x37, PIXFMT_YUV422SP_NV16, PIXFMT_LAYOUT_TYPE_TILE},
+    {0x39, PIXFMT_YUV420SP_NV12, PIXFMT_LAYOUT_TYPE_TILE},
+    {0x3a, PIXFMT_YUV400_R8,     PIXFMT_LAYOUT_TYPE_TILE},
+    {0x44, PIXFMT_YUV444SP_NV30, PIXFMT_LAYOUT_TYPE_TILE},
+    {0x47, PIXFMT_YUV422SP_NV20, PIXFMT_LAYOUT_TYPE_TILE},
+    {0x49, PIXFMT_YUV420SP_NV15, PIXFMT_LAYOUT_TYPE_TILE},
+};
+
+static const pixfmt_legacy_entry_t *pixfmt_find_legacy_entry_by_code(int code)
+{
+    for (size_t i = 0; i < sizeof(g_pixfmt_legacy_table) / sizeof(g_pixfmt_legacy_table[0]); i++) {
+        if (g_pixfmt_legacy_table[i].code == code)
+            return &g_pixfmt_legacy_table[i];
+    }
+    return NULL;
+}
+
+/**
+ * @brief: Convert a legacy image format code to a pixfmt descriptor
+ */
+int pixfmt_from_legacy_code(int code, pixfmt_desc_t *desc)
+{
+    if (!desc)
+        return -1;
+    memset(desc, 0, sizeof(*desc));
+    const pixfmt_legacy_entry_t *entry = pixfmt_find_legacy_entry_by_code(code);
+    if (!entry) {
+        LOGE("%s: unsupported legacy imgfmt code %#x!\n", __func__, code);
+        return -1;
+    }
+    desc->fmt    = entry->fmt;
+    desc->layout = entry->layout;
+    if (desc->layout == PIXFMT_LAYOUT_TYPE_TILE) {
+        desc->tile.tile_w = 4;
+        desc->tile.tile_h = 4;
+    }
+    return 0;
+}
+
+/**
+ * @brief: Convert a pixfmt format and layout back to a legacy image format code
+ */
+int pixfmt_to_legacy_code(pixfmt_e fmt, pixfmt_layout_type_e layout)
+{
+    for (size_t i = 0; i < sizeof(g_pixfmt_legacy_table) / sizeof(g_pixfmt_legacy_table[0]); i++) {
+        if (g_pixfmt_legacy_table[i].fmt == fmt && g_pixfmt_legacy_table[i].layout == layout)
+            return g_pixfmt_legacy_table[i].code;
+    }
+    return -1;
+}
+
+static bool pixfmt_name_eq(const char *lhs, const char *rhs)
+{
+    if (!lhs || !rhs)
+        return false;
+    return strcmp(lhs, rhs) == 0;
+}
+
+static bool pixfmt_alias_match(const char *alias, const char *name)
+{
+    if (!alias || !name)
+        return false;
+    const char *p = alias;
+    while (*p) {
+        const char *comma = strchr(p, ',');
+        size_t      len   = comma ? (size_t)(comma - p) : strlen(p);
+        if (len == strlen(name) && strncmp(p, name, len) == 0)
+            return true;
+        if (!comma)
+            break;
+        p = comma + 1;
+    }
+    return false;
+}
+
+static pixfmt_e pixfmt_find_by_name(const char *name)
+{
+    if (!name || !*name)
+        return PIXFMT_INVALID;
+
+    for (int i = 0; i < PIXFMT_NB_COUNT; i++) {
+        const pixfmt_attr_t *attr = &g_pixfmt_attr_table[i];
+        if (!attr->full_name)
+            continue;
+        if (pixfmt_name_eq(attr->full_name, name) || pixfmt_name_eq(attr->short_name, name) ||
+            pixfmt_alias_match(attr->alias, name))
+            return (pixfmt_e)i;
+    }
+    return PIXFMT_INVALID;
+}
+
+/**
+ * @brief: Parse a CLI image format string with optional layout suffix
+ */
+int pixfmt_parse_desc(const char *text, pixfmt_desc_t *desc)
+{
+    if (!text || !desc)
+        return -1;
+    memset(desc, 0, sizeof(*desc));
+
+    char   buf[128];
+    size_t len = strlen(text);
+    if (len == 0 || len >= sizeof(buf)) {
+        LOGE("%s: invalid imgfmt string '%s'!\n", __func__, text ? text : "(null)");
+        return -1;
+    }
+
+    const char *src = text;
+    while (*src && isspace((unsigned char)*src))
+        src++;
+    const char *end_src = src + strlen(src);
+    while (end_src > src && isspace((unsigned char)end_src[-1]))
+        end_src--;
+    size_t out_len = (size_t)(end_src - src);
+    if (out_len == 0 || out_len >= sizeof(buf)) {
+        LOGE("%s: invalid imgfmt string '%s'!\n", __func__, text);
+        return -1;
+    }
+    for (size_t i = 0; i < out_len; i++)
+        buf[i] = (char)tolower((unsigned char)src[i]);
+    buf[out_len] = '\0';
+
+    bool          has_layout = false;
+    pixfmt_desc_t layout_desc;
+    memset(&layout_desc, 0, sizeof(layout_desc));
+
+    char *suffix_sep = strrchr(buf, '_');
+    if (suffix_sep && suffix_sep[1]) {
+        const char *suf = suffix_sep + 1;
+        if (strcmp(suf, "tile4x4") == 0) {
+            has_layout              = true;
+            layout_desc.layout      = PIXFMT_LAYOUT_TYPE_TILE;
+            layout_desc.tile.tile_w = 4;
+            layout_desc.tile.tile_h = 4;
+            *suffix_sep             = '\0';
+        }
+        else {
+            unsigned bw = 0, bh = 0;
+            int      consumed = 0;
+            if (sscanf(suf, "fbc%ux%u%n", &bw, &bh, &consumed) == 2 &&
+                consumed == (int)strlen(suf) && bw > 0 && bh > 0 && bw <= 255 && bh <= 255)
+            {
+                has_layout              = true;
+                layout_desc.layout      = PIXFMT_LAYOUT_TYPE_FBC;
+                layout_desc.fbc.block_w = (uint8_t)bw;
+                layout_desc.fbc.block_h = (uint8_t)bh;
+                if (bw == 64 && bh == 4)
+                    layout_desc.fbc.version = PIXFMT_FBC_RKFBC;
+                else if (bw == 32 && bh == 8)
+                    layout_desc.fbc.version = PIXFMT_FBC_AFBC_V2;
+                else
+                    layout_desc.fbc.version = PIXFMT_FBC_AFBC_V1;
+                *suffix_sep = '\0';
+            }
+        }
+    }
+
+    pixfmt_e fmt    = PIXFMT_INVALID;
+    char    *endptr = NULL;
+    long     code   = strtol(buf, &endptr, 0);
+    if (endptr != buf && *endptr == '\0') {
+        pixfmt_desc_t tmp;
+        if (pixfmt_from_legacy_code((int)code, &tmp) != 0) {
+            LOGE("%s: unsupported legacy imgfmt code '%s'!\n", __func__, text);
+            return -1;
+        }
+        fmt = tmp.fmt;
+    }
+    else {
+        fmt = pixfmt_find_by_name(buf);
+        if (fmt == PIXFMT_INVALID) {
+            LOGE("%s: unknown imgfmt '%s'!\n", __func__, text);
+            return -1;
+        }
+    }
+
+    desc->fmt = fmt;
+    if (has_layout) {
+        if (!pixfmt_is_layout_supported(fmt, layout_desc.layout)) {
+            LOGE("%s: layout %d is not supported by format %s!\n", __func__, layout_desc.layout,
+                 pixfmt_short_name(fmt));
+            return -1;
+        }
+        desc->layout = layout_desc.layout;
+        desc->tile   = layout_desc.tile;
+        desc->fbc    = layout_desc.fbc;
+    }
+    else {
+        desc->layout = PIXFMT_LAYOUT_TYPE_RASTER;
+    }
+    return 0;
+}
+
+/**
+ * @brief: Get display name with layout suffix
+ */
+const char *pixfmt_display_name(pixfmt_e fmt, pixfmt_layout_type_e layout)
+{
+    static char name_buf[128];
+    const char *base = pixfmt_short_name(fmt);
+
+    if (layout == PIXFMT_LAYOUT_TYPE_TILE)
+        snprintf(name_buf, sizeof(name_buf), "%s_tile4x4", base);
+    else if (layout == PIXFMT_LAYOUT_TYPE_FBC)
+        snprintf(name_buf, sizeof(name_buf), "%s_fbc", base);
+    else
+        snprintf(name_buf, sizeof(name_buf), "%s", base);
+    return name_buf;
+}
+
+/**
+ * @brief: Convert pixfmt colorspace to kernel drm_color_encoding value
+ */
+int pixfmt_colorspace_to_kernel_encoding(pixfmt_colorspcae_e clrspc)
+{
+    switch (clrspc) {
+    case PIXFMT_CLRSPC_UNKNOWN: return -2;
+    case PIXFMT_CLRSPC_BT601:   return 0;
+    case PIXFMT_CLRSPC_BT709:   return 1;
+    case PIXFMT_CLRSPC_BT2020:  return 2;
+    default:                    LOGE("%s: UnknownClrspc=%d!\n", __func__, clrspc); return -1;
+    }
 }

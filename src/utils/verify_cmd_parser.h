@@ -41,44 +41,47 @@ extern "C" {
 
 /* common verify arguments */
 struct common_verify_cmd_config {
-    char input_file[1024];            // input raw file
-    char output_file[1024];           // output raw file
-    char output_dir[1024];            // parsed from 'output_file'
-    char config_file[1024];           // '.json' config file
-    char crc_file[1024];              // '.txt' file to record CRC values. NOTE: opened by mode 'a'
-    char platform_name[32];           // RK3576/RK3572/...
+    char input_file[1024];  // input raw file
+    char output_file[1024]; // output raw file
+    char output_dir[1024];  // parsed from 'output_file'
+    char config_file[1024]; // '.json' config file
+    char crc_file[1024];    // '.txt' file to record CRC values. NOTE: opened by mode 'a'
+    char platform_name[32]; // RK3576/RK3572/...
 
-    int                  src_wid;     // defaut: 1920
-    int                  src_hgt;     // default: 1080
-    int                  src_wid_vir; // default: src_wid
-    int                  src_hgt_vir; // default: src_hgt
-    pixfmt_e             src_fmt;
-    pixfmt_layout_type_e src_layout;
-    pixfmt_layout_tile_t src_tile;
-    pixfmt_colorspcae_e  src_clrspc;  // low nibble of (colorrange << 4) | colorspace
-    pixfmt_colorrange_e  src_clrrng;  // high nibble of (colorrange << 4) | colorspace
+    int src_wid;            // defaut: 1920
+    int src_hgt;            // default: 1080
+    int src_wid_vir;        // default: src_wid
+    int src_hgt_vir;        // default: src_hgt
+    int src_fmt;            // see pixfmt_e
+    int src_layout;         // see pixfmt_layout_type_e
+    int src_clrspc;  // see pixfmt_colorspcae_e, low  nibble of `(colorrange << 4) | colorspace`
+    int src_clrrng;  // see pixfmt_colorrange_e, high nibble of `(colorrange << 4) | colorspace`
 
-    int                  dst_wid;     // default: 1920
-    int                  dst_hgt;     // default: 1080
-    int                  dst_wid_vir; // default: dst_wid
-    int                  dst_hgt_vir; // default: dst_hgt
-    pixfmt_e             dst_fmt;
-    pixfmt_layout_type_e dst_layout;
-    pixfmt_layout_tile_t dst_tile;
-    pixfmt_colorspcae_e  dst_clrspc;
-    pixfmt_colorrange_e  dst_clrrng;
+    int dst_wid;     // default: 1920
+    int dst_hgt;     // default: 1080
+    int dst_wid_vir; // default: dst_wid
+    int dst_hgt_vir; // default: dst_hgt
+    int dst_fmt;     // see pixfmt_e
+    int dst_layout;  // see pixfmt_layout_type_e
+    int dst_clrspc;  // see pixfmt_colorspcae_e, low  nibble of `(colorrange << 4) | colorspace`
+    int dst_clrrng;  // see pixfmt_colorrange_e, high nibble of `(colorrange << 4) | colorspace`
 
-    int dither_up; // dither up method, default: 0, range: {1-scale, 2-fillMsb, else-shift}
-    int dither_dn; // dither down method, default: 0
+    pixfmt_layout_tile_t src_tile; // valid if src_layout==PIXFMT_LAYOUT_TYPE_TILE
+    pixfmt_layout_tile_t dst_tile; // valid if dst_layout==PIXFMT_LAYOUT_TYPE_TILE
 
-    int nb_frame;  // default: 1
-    int mode;      // default: -1, further parsed for some modules needed
-    int seed;      // random seed, default: -1
-    int dump_flag; // debug dump flag, default: 0x0
+    int dither_up;    // dither up method, default: 0, range: {1-scale, 2-fillMsb, else-shift}
+    int dither_dn;    // dither down method, default: 0
+
+    int nb_frame;     // default: 1
+    int mode;         // default: -1, further parsed for some modules needed
+    int seed;         // random seed, default: -1
+    int dump_flag;    // debug dump flag, default: 0x0
+    int reserved[17]; // reserved array, default: 0. {array_num, elemen0, elemen1,..., elemen7}
 };
 
 void common_verify_arg_print_usage(const char *program);
-int common_verify_arg_get_cmd_config(int argc, char *const argv[], struct common_verify_cmd_config *config);
+int  common_verify_arg_get_cmd_config(
+     int argc, char *const argv[], struct common_verify_cmd_config *config, bool bSetDefault);
 int common_verify_arg_dump_config(struct common_verify_cmd_config *config);
 
 extern const struct option g_common_verify_arg_supported_options[];

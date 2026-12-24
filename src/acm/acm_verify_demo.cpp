@@ -23,7 +23,7 @@ int main(int argc, char *const argv[])
     /* parse cmd parameters */
     // opterr = 0; // disable getopt error message
     struct common_verify_cmd_config config = {0};
-    ret = common_verify_arg_get_cmd_config(argc, argv, &config);
+    ret = common_verify_arg_get_cmd_config(argc, argv, &config, true);
     if (ret < 0) {
         return ret;
     }

@@ -19,7 +19,7 @@ int main(int argc, char *const argv[])
 
     /* parse cmd parameters */
     struct common_verify_cmd_config config = {0};
-    ret = common_verify_arg_get_cmd_config(argc, argv, &config);
+    ret = common_verify_arg_get_cmd_config(argc, argv, &config, true);
     if (ret < 0)
         return ret;
     common_verify_arg_dump_config(&config);
@@ -52,7 +52,7 @@ int main(int argc, char *const argv[])
                 config.dst_hgt = config.src_hgt;
                 config.dst_wid = config.src_wid;
                 config.dst_wid_vir = MAX(config.dst_wid_vir,
-                    ROUND_S32(config.dst_wid * common_verify_imgfmt_pitch_ratio_pixfmt(config.dst_fmt)));
+                    ROUND_S32(config.dst_wid * pixfmt_pitch_ratio(config.dst_fmt)));
                 config.dst_hgt_vir = MAX(config.dst_hgt_vir, config.dst_hgt);
                 LOGW("dst size updated to: %dx%d, the resolution in dst filename '%s' might not match!\n",
                     config.dst_wid, config.dst_hgt, config.output_file);
@@ -69,12 +69,12 @@ int main(int argc, char *const argv[])
         }
     }
 
-    mid_fmt = common_verify_imgfmt_get_def_planar_pixfmt(config.src_fmt, mid_depth);
+    mid_fmt = pixfmt_get_def_planar(config.src_fmt, mid_depth);
     mid_fmt_bpp = pixfmt_bpp(mid_fmt);
     mid_fmt_size = (config.src_wid * config.src_hgt * mid_fmt_bpp + 7) / 8;
     frame_size_max = config.src_wid_vir * config.src_hgt_vir * 4 * sizeof(uint16_t);
     LOGI("mid_fmt: %d(%s), bpp: %d, frame_size: %d\n", mid_fmt,
-        common_verify_imgfmt_display_name(mid_fmt, PIXFMT_LAYOUT_TYPE_RASTER), mid_fmt_bpp, mid_fmt_size);
+        pixfmt_display_name(mid_fmt, PIXFMT_LAYOUT_TYPE_RASTER), mid_fmt_bpp, mid_fmt_size);
 
     p_src = calloc(frame_size_max, 1);
     // p_dst = calloc(frame_size_max, 1);
@@ -121,8 +121,8 @@ int main(int argc, char *const argv[])
         if (VERIFY_DBG_DUMP_ENABLED(config.dump_flag, VERIFY_DBG_DUMP_MED_IMG)) {
             char filename[1024];
             snprintf(filename, 1023, "%s_midFmt_%s.%s", config.output_file,
-                common_verify_imgfmt_display_name(mid_fmt, PIXFMT_LAYOUT_TYPE_RASTER),
-                common_verify_imgfmt_exten_pixfmt(mid_fmt));
+                pixfmt_display_name(mid_fmt, PIXFMT_LAYOUT_TYPE_RASTER),
+                pixfmt_exten_str(mid_fmt));
             FILE *fp = fopen(filename, "wb");
             fwrite(p_src, 1, mid_fmt_size, fp);
             fclose(fp);

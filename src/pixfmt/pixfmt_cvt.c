@@ -2098,7 +2098,8 @@ int pixfmt_cvt_exec(const pixfmt_frame_t *frame0, pixfmt_frame_t *frame1)
                 }
                 break;
             }
-            else if (frame0->clrrng != frame1->clrrng) {
+            else if (pixfmt_colorrange_is_full(frame0->clrrng) !=
+                     pixfmt_colorrange_is_full(frame1->clrrng)) {
                 if (pixfmt_is_rgb(frame0->fmt)) {
                     ret = pixfmt_cvt_range_r2r(frame0, frame1);
                     break;

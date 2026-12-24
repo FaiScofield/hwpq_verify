@@ -1157,6 +1157,17 @@ const char *pixfmt_alias(pixfmt_e fmt)
     return attr ? attr->alias : "InvalidFmt";
 }
 
+/**
+ * @brief: Get the file extension string for a pixel format
+ */
+const char *pixfmt_exten_str(pixfmt_e fmt)
+{
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
+    if (!attr)
+        return "bin";
+    return attr->base_type == PIXFMT_TYPE_RGB ? "rgb" : "yuv";
+}
+
 int pixfmt_bpp(pixfmt_e fmt)
 {
     const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
@@ -1213,6 +1224,98 @@ bool pixfmt_is_yuv(pixfmt_e fmt)
 {
     const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
     return attr ? attr->base_type == PIXFMT_TYPE_YUV : false;
+}
+
+bool pixfmt_is_yuv444(pixfmt_e fmt)
+{
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
+    return attr && attr->base_type == PIXFMT_TYPE_YUV && attr->desc.yuv &&
+           attr->desc.yuv->sampling == PIXFMT_YUV_SAMPLING_444;
+}
+
+bool pixfmt_is_yuv422(pixfmt_e fmt)
+{
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
+    return attr && attr->base_type == PIXFMT_TYPE_YUV && attr->desc.yuv &&
+           attr->desc.yuv->sampling == PIXFMT_YUV_SAMPLING_422;
+}
+
+bool pixfmt_is_yuv420(pixfmt_e fmt)
+{
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
+    return attr && attr->base_type == PIXFMT_TYPE_YUV && attr->desc.yuv &&
+           attr->desc.yuv->sampling == PIXFMT_YUV_SAMPLING_420;
+}
+
+/**
+ * @brief: Get the row pitch ratio (bytes per pixel of the first plane)
+ */
+float pixfmt_pitch_ratio(pixfmt_e fmt)
+{
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
+    if (!attr)
+        return 0.f;
+
+    if (attr->base_type == PIXFMT_TYPE_RGB) {
+        if (attr->desc.rgb && attr->desc.rgb->is_planar) {
+            if (attr->nb_comps <= 0)
+                return 0.f;
+            return (float)(attr->bpp / attr->nb_comps) / 8.f;
+        }
+        return attr->bpp / 8.f;
+    }
+    if (attr->base_type == PIXFMT_TYPE_YUV && attr->desc.yuv) {
+        if (attr->desc.yuv->layout == PIXFMT_YUV_LAYOUT_INTERLEAVED)
+            return attr->bpp / 8.f;
+        if (pixfmt_is_bitpacked(attr->bit_align))
+            return attr->depth / 8.f;
+        return (attr->depth > 8) ? 2.f : 1.f;
+    }
+    return 0.f;
+}
+
+/**
+ * @brief: Get the frame size ratio relative to the first plane size
+ */
+float pixfmt_framesize_ratio(pixfmt_e fmt)
+{
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
+    if (!attr)
+        return 0.f;
+
+    if (attr->base_type == PIXFMT_TYPE_RGB) {
+        if (attr->desc.rgb && attr->desc.rgb->is_planar)
+            return (float)attr->nb_comps;
+        return 1.f;
+    }
+    if (attr->base_type == PIXFMT_TYPE_YUV && attr->desc.yuv) {
+        const pixfmt_yuv_desc_t *desc = attr->desc.yuv;
+        if (desc->layout == PIXFMT_YUV_LAYOUT_INTERLEAVED || desc->sampling == PIXFMT_YUV_SAMPLING_400)
+            return 1.f;
+        int y_bits = pixfmt_is_bitpacked(attr->bit_align) ? attr->depth : ((attr->depth <= 8) ? 8 : 16);
+        return y_bits > 0 ? (float)attr->bpp / (float)y_bits : 1.f;
+    }
+    return 0.f;
+}
+
+/**
+ * @brief: Calculate the frame size for a pixel format (raster)
+ */
+int pixfmt_framesize(pixfmt_e fmt, int w, int h, int ws, int hs)
+{
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
+    if (!attr || w <= 0 || h <= 0)
+        return 0;
+
+    int    eff_h    = (hs > 0) ? hs : h;
+    int    rowpitch = (ws > 0) ? ws : 0;
+    size_t size     = 0;
+
+    if (attr->base_type == PIXFMT_TYPE_RGB)
+        size = pixfmt_rgb_get_framesize(attr, w, eff_h, rowpitch, NULL);
+    else if (attr->base_type == PIXFMT_TYPE_YUV)
+        size = pixfmt_yuv_get_framesize(attr, w, eff_h, rowpitch, NULL);
+    return (int)size;
 }
 
 bool pixfmt_is_rgb(pixfmt_e fmt)
@@ -1409,6 +1512,66 @@ pixfmt_e pixfmt_get_common_fmt(pixfmt_e fmt, pixfmt_yuv_layout_e target_layout, 
     }
 
     return com_fmt;
+}
+
+/**
+ * @brief: Get the default planar format for a pixel format and depth
+ */
+pixfmt_e pixfmt_get_def_planar(pixfmt_e fmt, int depth)
+{
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
+    if (!attr)
+        return PIXFMT_INVALID;
+
+    if (attr->base_type == PIXFMT_TYPE_RGB)
+        return (depth <= 8) ? PIXFMT_RGB888_P : PIXFMT_RGB_10LP;
+
+    pixfmt_yuv_sampling_e sampling = (attr->desc.yuv) ? attr->desc.yuv->sampling : PIXFMT_YUV_SAMPLING_444;
+    switch (sampling) {
+    case PIXFMT_YUV_SAMPLING_400: return (depth <= 8) ? PIXFMT_YUV400_R8 : PIXFMT_YUV400_R10;
+    case PIXFMT_YUV_SAMPLING_420: return (depth <= 8) ? PIXFMT_YUV420P_YU12 : PIXFMT_YUV420P_10L;
+    case PIXFMT_YUV_SAMPLING_422: return (depth <= 8) ? PIXFMT_YUV422P_YU16 : PIXFMT_YUV422P_10L;
+    case PIXFMT_YUV_SAMPLING_411: return (depth <= 8) ? PIXFMT_YUV411P_YU11 : PIXFMT_YUV444P_10L;
+    case PIXFMT_YUV_SAMPLING_410: return (depth <= 8) ? PIXFMT_YUV410P_YUV9 : PIXFMT_YUV444P_10L;
+    case PIXFMT_YUV_SAMPLING_444:
+    default:                      return (depth <= 8) ? PIXFMT_YUV444P_YU24 : PIXFMT_YUV444P_10L;
+    }
+}
+
+/**
+ * @brief: Get the default destination format for an input format
+ */
+pixfmt_e pixfmt_default_dst_fmt(pixfmt_e fmt)
+{
+    const pixfmt_attr_t *attr = pixfmt_get_attr(fmt);
+    if (!attr)
+        return PIXFMT_INVALID;
+    if (attr->depth > 8)
+        return fmt;
+
+    if (attr->base_type == PIXFMT_TYPE_RGB) {
+        if (attr->desc.rgb && attr->desc.rgb->is_planar)
+            return (attr->nb_comps == 4) ? PIXFMT_RGBA_10LP : PIXFMT_RGB_10LP;
+        return (attr->nb_comps == 4) ? PIXFMT_RGBA_10L : PIXFMT_RGB_10L;
+    }
+
+    switch (fmt) {
+    case PIXFMT_YUV444P_YU24:
+    case PIXFMT_YUV444P_YV24:  return PIXFMT_YUV444P_10L;
+    case PIXFMT_YUV444SP_NV24:
+    case PIXFMT_YUV444SP_NV42: return PIXFMT_YUV444SP_10L;
+    case PIXFMT_YUV444I_VU24:  return PIXFMT_YUV444I_10L;
+    case PIXFMT_YUV422P_YU16:
+    case PIXFMT_YUV422P_YV16:  return PIXFMT_YUV422P_10L;
+    case PIXFMT_YUV422SP_NV16:
+    case PIXFMT_YUV422SP_NV61: return PIXFMT_YUV422SP_10L;
+    case PIXFMT_YUV420P_YU12:
+    case PIXFMT_YUV420P_YV12:  return PIXFMT_YUV420P_10L;
+    case PIXFMT_YUV420SP_NV12:
+    case PIXFMT_YUV420SP_NV21: return PIXFMT_YUV420SP_10L;
+    case PIXFMT_YUV400_R8:     return PIXFMT_YUV400_R10;
+    default:                   return fmt;
+    }
 }
 
 #if 0
