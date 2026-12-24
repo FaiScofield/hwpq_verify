@@ -4,7 +4,7 @@ if(NOT WIN32)
 endif()
 # message(STATUS "[UTILS] get VERIFY_UTILS_SRC: ${VERIFY_UTILS_SRC}")
 
-add_library(verify_utils STATIC ${VERIFY_UTILS_SRC})
+add_library(verify_utils STATIC ${VERIFY_UTILS_SRC} $<TARGET_OBJECTS:pixfmt>)
 
 list(APPEND VERIFY_LIBS verify_utils)
 set(VERIFY_LIBS "${VERIFY_LIBS}" PARENT_SCOPE) # set into parent scopes

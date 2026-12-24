@@ -2,6 +2,7 @@ include_directories(${CMAKE_CURRENT_LIST_DIR}/include)
 include_directories(${CMAKE_CURRENT_LIST_DIR}/include/vop)
 include_directories(${CMAKE_CURRENT_LIST_DIR}/utils)
 include_directories(${CMAKE_CURRENT_LIST_DIR}/kernel)
+include_directories(${CMAKE_CURRENT_LIST_DIR}/pixfmt)
 include_directories(${CMAKE_CURRENT_LIST_DIR}/../prebuilt/include)
 
 ## set prebuilt libraries for module verification
@@ -39,6 +40,7 @@ message(STATUS "[SRC] PREBUILT_AVAILABLE: ${PREBUILT_AVAILABLE}")
 # message(STATUS "[SRC] set PREBUILT_LIBS: ${PREBUILT_LIBS}")
 
 ## add common utility libraries
+add_subdirectory(pixfmt)
 add_subdirectory(utils)
 add_subdirectory(kernel)
 add_subdirectory(tests)

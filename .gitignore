@@ -1,3 +1,8 @@
+<<<<<<< HEAD
+.vscode/
+.trae/
+__pycache__
+=======
 .cache/
 .vscode/
 # .trae/
@@ -9,13 +14,18 @@ __pycache__
 build/
 docs/
 dist/
+>>>>>>> dev
 output/
 project/build_*/
 rockchip/
 prebuilt/
+<<<<<<< HEAD
+*.lnk
+=======
 script/verify_tool_app/ui_gen/
 
 compile_commands.json
 *.lnk
 *.pdf
 *.spec
+>>>>>>> dev
